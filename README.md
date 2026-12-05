@@ -1,10 +1,9 @@
-# Fractal Engine
-Fractal Engine is a new and upcoming game engine developed by me! (Blixer12)
+# Amethyst (Formaly Fractal Engine)
+Amethyst is a new and upcoming game engine developed by me! (Blixer12)
 although not feature rich as of now, i hope i will be able to use it for a game
 i am planning to make that will function like Rec Room!
 
-"Fractal" is a mathematical term that i chose since i always thought
-they made some of the coolest patterns, like the mandelbrot set and serpinskis triangle!
+Amethyst is purple, and i love the color purple, plus it refracts light!
 
 # Features
 These are some features currently in the project as of now
@@ -62,7 +61,7 @@ I want to be able to make games, and more than games
 With this engine, i might even do other cool things!
 
 ## Other projects
-I Do want to make an Operating System
+I Do want to make an Operating System (calling it Quartz)
 although probably will not be focused on for
 the forseeable future, but let me know if anyone wats to see that,
 and I mean from scratch, the bootloader all the way to a fuctioning Operating System!
