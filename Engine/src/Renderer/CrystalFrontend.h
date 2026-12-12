@@ -57,8 +57,9 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet);
  * 
  * @deprecated HACK: this should not be exposed outside the engine.
  * @param View The view matrix to be set.
+ * @param ViewPosition The view position to be set
  */
-FAPI void CrystalSetView(Mat4 View);
+FAPI void CrystalSetView(Mat4 View, Vec3 ViewPosition);
 
 /**
  * @brief Creates a new texture.

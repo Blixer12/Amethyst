@@ -12,6 +12,7 @@
 typedef struct TextureSystemState {
     TextureSystemConfig Config;
     Texture DefaultTexture;
+    Texture DefaultSpecularTexture;
 
     // Array of registered textures.
     Texture* RegisteredTextures;
@@ -215,6 +216,16 @@ Texture* TextureSystemGetDefault()
     return nullptr;
 }
 
+Texture* TextureSystemGetDefaultSpecular() 
+{
+    if (StatePtr) {
+        return &StatePtr->DefaultSpecularTexture;
+    }
+
+    FLERROR("TextureSystemGetDefaultSpecular called before texture system initialization! Null pointer returned.");
+    return nullptr;
+}
+
 Bool8 CreateDefaultTextures(TextureSystemState* State)
 {
     (void)State;
@@ -236,14 +247,14 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
         {
             UInt64 Index = (Row * TextureDimensions) + Column;
             UInt64 IndexChannels = Index * Channels;
-            if (Row % 2) {
-                if (Column % 2) {
+            if (Row % 4) {
+                if (Column % 4) {
                     Pixels[IndexChannels + 0] = 128;
                     Pixels[IndexChannels + 1] = 0;
                     Pixels[IndexChannels + 2] = 255;
                 }
             } else {
-                if (!(Column % 2)) {
+                if (!(Column % 4)) {
                     Pixels[IndexChannels + 0] = 128;
                     Pixels[IndexChannels + 1] = 0;
                     Pixels[IndexChannels + 2] = 255;
@@ -263,12 +274,28 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
 
     StatePtr->DefaultTexture.Generation = InvalidID;
 
+    // Specular texture.
+    FLTRACE("Creating default specular texture...");
+    UInt8 SpecularPixels[16 * 16 * 4];
+    // Default spec map is black (no specular)
+    FMSetMemory(SpecularPixels, 0, sizeof(UInt8) * 16 * 16 * 4);
+    StringNcopy(State->DefaultSpecularTexture.Name, DefaultSpecularTextureName, TextureNameMaxLength);
+    State->DefaultSpecularTexture.Width = 16;
+    State->DefaultSpecularTexture.Height = 16;
+    State->DefaultSpecularTexture.ChannelCount = 4;
+    State->DefaultSpecularTexture.Generation = InvalidID;
+    State->DefaultSpecularTexture.HasTransparency = false;
+    CrystalCreateTexture(SpecularPixels, &State->DefaultSpecularTexture);
+    // Manually set the texture generation to invalid since this is a default texture.
+    State->DefaultSpecularTexture.Generation = InvalidID;
+
     return true;
 }
 
 void DestroyDefaultTextures(TextureSystemState* State) {
     if (State) {
         DestroyTexture(&State->DefaultTexture);
+        DestroyTexture(&State->DefaultSpecularTexture);
     }
 }
 

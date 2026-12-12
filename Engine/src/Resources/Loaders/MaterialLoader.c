@@ -129,18 +129,31 @@ Bool8 MaterialLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource
                 FLWARN("Property 'AutoRelease' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
             }
             ResourceData->AutoRelease = StringToBool(TrimmedValue, &ResourceData->AutoRelease);
-        } else if (StringsEqualI(TrimmedVariableName, "BaseColor")) {
+        } else if (StringsEqualI(TrimmedVariableName, "BaseColor") || StringsEqualI(TrimmedVariableName, "DiffuseColor")) {
             if (CurrentSection != MATERIAL_SECTION_PROPERTIES && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
                 FLWARN("Property 'BaseColor' is outside the [Properties] section in file '%s' at line %ui", FullFilePath, LineNumber);
             }
             if (!StringToVec4(TrimmedValue, &ResourceData->BaseColor)) {
                 FLWARN("Error parsing BaseColor in file '%s'. Using default of white instead.", FullFilePath);
             }
-        } else if (StringsEqualI(TrimmedVariableName, "BaseColorMapName") || StringsEqualI(TrimmedVariableName, "DiffuseTexture")) {
+        } else if (StringsEqualI(TrimmedVariableName, "BaseColorMapName") || StringsEqualI(TrimmedVariableName, "DiffuseMap")) {
             if (CurrentSection != MATERIAL_SECTION_TEXTURES && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
                 FLWARN("Property '%s' is outside the [Textures] section in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
             }
             StringNcopy(ResourceData->BaseColorMapName, TrimmedValue, TextureNameMaxLength);
+        } else if (StringsEqualI(TrimmedVariableName, "Shininess")) {
+            if (CurrentSection != MATERIAL_SECTION_PROPERTIES && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property 'Shininess' is outside the [Properties] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            }
+            if (!StringToFloat32(TrimmedValue, &ResourceData->Shininess)) {
+                FLWARN("Error parsing Shininess in file '%s'. Using default of 32.0f.", FullFilePath);
+                ResourceData->Shininess = 32.0f;
+            }
+        } else if (StringsEqualI(TrimmedVariableName, "SpecularMapName")) {
+            if (CurrentSection != MATERIAL_SECTION_TEXTURES && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property '%s' is outside the [Textures] section in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
+            }
+            StringNcopy(ResourceData->SpecularMapName, TrimmedValue, TextureNameMaxLength);
         } else {
             FLWARN("Unrecognized property '%s' in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
         }

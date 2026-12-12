@@ -101,9 +101,15 @@ Bool8 EventOnDebugEvent(UInt16 Code, void* Sender, void* Reciever, EventContext 
         "Paving",
         "Paving2",
         "WhiteStone"};
+    const char* SpecularNames[4] = {
+        "Cobblestone_SPEC",
+        "Paving_SPEC",
+        "Paving2_SPEC",
+        "WhiteStone_SPEC"};
     static Int8 Choice = 3;
 
     const char* OldName = Names[Choice];
+    const char* OldSpecularName = SpecularNames[Choice];
 
     Choice++;
     Choice %= 4;
@@ -112,11 +118,21 @@ Bool8 EventOnDebugEvent(UInt16 Code, void* Sender, void* Reciever, EventContext 
     State->TestGeometry->Material->BaseColorMap.Texture = TextureSystemAcquire(Names[Choice], true);
     if (!State->TestGeometry->Material->BaseColorMap.Texture)
     {
-        FLWARN("EventOnDebugEvent - No Texture! using default!");
+        FLWARN("EventOnDebugEvent - No Diffuse Texture! using default!");
         State->TestGeometry->Material->BaseColorMap.Texture = TextureSystemGetDefault();
     }
 
     TextureSystemRelease(OldName);
+
+    State->TestGeometry->Material->SpecularMap.Texture = TextureSystemAcquire(SpecularNames[Choice], true);
+    if (!State->TestGeometry->Material->SpecularMap.Texture)
+    {
+        FLWARN("EventOnDebugEvent - No Specular Texture! using default!");
+        State->TestGeometry->Material->SpecularMap.Texture = TextureSystemGetDefaultSpecular();
+    }
+
+    TextureSystemRelease(OldSpecularName);
+
     return true;
 }
 

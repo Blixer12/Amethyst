@@ -374,7 +374,7 @@ constexpr UInt32 VulkanShaderMaxAttributes = 16;
 constexpr UInt32 VulkanShaderMaxUniforms = 128;
 
 /** @brief The maximum number of bindings per descriptor set. */
-constexpr UInt32 VulkanShaderMaxBindings = 32;
+constexpr UInt32 VulkanShaderMaxBindings = 8;
 /** @brief The maximum number of push constant ranges for a shader. */
 constexpr UInt32 VulkanShaderMaxPushConstantRanges = 32;
 

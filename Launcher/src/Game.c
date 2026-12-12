@@ -143,7 +143,16 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime)
     RecalculateViewMatrix(State);
 
     // HACK: This should not be available outside the engine
-    CrystalSetView(State->View);
+    CrystalSetView(State->View, State->CameraPosition);
+
+    if (InputIsKeyUp(PKey) && InputWasKeyDown(PKey))
+    {
+        FLDEBUG(
+            "Position:[%.2f, %.2f, %.2f]",
+            State->CameraPosition.x,
+            State->CameraPosition.y,
+            State->CameraPosition.z);
+    }
 
     return true;
 }

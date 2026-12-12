@@ -86,9 +86,10 @@ Material* MaterialSystemGetDefault();
  * @param Projection A constant pointer to a projection matrix.
  * @param View A constant pointer to a view matrix.
  * @param AmbientColor The ambient color of the scene
+ * @param ViewPosition The view position
  * @return True on success; otherwise false.
  */
-Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor);
+Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition);
 
 /**
  * @brief Applies instance-level material data for the given material.

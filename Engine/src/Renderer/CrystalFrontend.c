@@ -19,6 +19,7 @@ typedef struct CrystalState {
     Mat4 Projection;
     Mat4 View;
     Vec4 AmbientColor;
+    Vec3 ViewPosition;
     Mat4 UIProjection;
     Mat4 UIView;
     Float32 NearClip;
@@ -127,7 +128,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor)) {
+        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor, &StatePtr->ViewPosition)) {
             FLERROR("Failed to use apply globals for material shader. Render frame failed.");
             return false;
         }
@@ -174,7 +175,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
         }
 
         // Apply globals
-        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr)) {
+        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr, nullptr)) {
             FLERROR("Failed to use apply globals for UI shader. Render frame failed.");
             return false;
         }
@@ -218,9 +219,10 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
     return true;
 }
 
-void CrystalSetView(Mat4 View)
+void CrystalSetView(Mat4 View, Vec3 ViewPosition)
 {
     StatePtr->View = View;
+    StatePtr->ViewPosition = ViewPosition;
 }
 
 void CrystalCreateTexture(const UInt8* Pixels, Texture* Texture)

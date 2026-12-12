@@ -100,6 +100,8 @@ typedef enum TextureUse {
     TEXTURE_USE_UNKNOWN = 0x00,
     /** @brief The texture is used as a diffuse map. */
     TEXTURE_USE_MAP_DIFFUSE = 0x01,
+    /** @brief The texture is used as a specular map. */
+    TEXTURE_USE_MAP_SPECULAR = 0x02,
 } TextureUse;
 
 /**
@@ -135,6 +137,10 @@ typedef struct MaterialConfig {
     Vec4 BaseColor;
     /** @brief The Base color map name. */
     char BaseColorMapName[TextureNameMaxLength];
+    /** @brief The shininess of the material */
+    Float32 Shininess;
+    /** @brief The Specular map name */
+    char SpecularMapName[TextureNameMaxLength];
 } MaterialConfig;
 
 /**
@@ -155,6 +161,10 @@ typedef struct Material {
     Vec4 BaseColor;
     /** @brief The Base color texture map */
     TextureMap BaseColorMap;
+    /** @brief The Base color specular map */
+    TextureMap SpecularMap;
+    /** @brief The material shininess, determines how concetrated the specular lighting is. */
+    Float32 Shininess;
     /** @brief The material shader. */
     UInt32 ShaderID;
 } Material;

@@ -59,26 +59,28 @@
 [WARN]:  FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation
 [DEBUG]: Graphics pipeline created
 [DEBUG]: Creating Default Texture
+[TRACE]: Creating default specular texture...
 [TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'TestMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Texture 'Amethyst' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'TestUIMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 4.00 KB
-  ARRAY           : 24.00 Bytes
-  VECTOR          : 1.12 KB
+  ARRAY           : 40.00 Bytes
+  VECTOR          : 1.30 KB
   HASHTABLE       : 0.00 Bytes
   DICT            : 0.00 Bytes
   RING_QUEUE      : 0.00 Bytes
   BST             : 0.00 Bytes
-  STRING          : 137.00 Bytes
+  STRING          : 147.00 Bytes
   APPLICATION     : 248.00 Bytes
   JOB             : 0.00 Bytes
-  TEXTURE         : 120.00 Bytes
+  TEXTURE         : 200.00 Bytes
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
-  RENDERER        : 4.13 MB
+  RENDERER        : 3.37 MB
   GAME            : 96.00 Bytes
   TRANSFORM       : 0.00 Bytes
   ENTITY          : 0.00 Bytes
@@ -89,6 +91,7 @@
 
 [DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
 [TRACE]: Destroying material 'Default'...
+[WARN]:  Tried to release non-existent texture: 'Default_SPEC'
 [DEBUG]: Destroying Vulkan device
 [DEBUG]: Destroying command pools...
 [DEBUG]: Destroying logical device...

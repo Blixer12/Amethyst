@@ -6,7 +6,9 @@ layout(set = 1, binding = 0) uniform LocalUniformObject {
     vec4 DiffuseColor;
 } ObjectUBO;
 
-layout(set = 1, binding = 1) uniform sampler2D DiffuseSampler;
+const int SamplerDiffuse = 0;
+
+layout(set = 1, binding = 1) uniform sampler2D Samplers[1];
 
 layout(location = 1) in struct DataTransferObject {
     vec2 TextureCoordinates;
@@ -14,5 +16,5 @@ layout(location = 1) in struct DataTransferObject {
 
 void main()
 {
-    OutColor = ObjectUBO.DiffuseColor * texture(DiffuseSampler, DTO.TextureCoordinates);
+    OutColor = ObjectUBO.DiffuseColor * texture(Samplers[SamplerDiffuse], DTO.TextureCoordinates);
 }
