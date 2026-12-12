@@ -14,6 +14,8 @@ UseLocal = True
 Attribute = Vec3, InPosition
 Attribute = Vec3, InNormal
 Attribute = Vec2, InTextureCoordinates
+Attribute = Vec4, InColor
+Attribute = Vec4, InTangent
 
 # Uniforms: Type, Scope, Name
 # NOTE: For Scope: 0 = Global, 1 = Instance, 2 = Local
@@ -25,5 +27,6 @@ Uniform = Vec3, 0, ViewPosition
 Uniform = Vec4, 1, DiffuseColor
 Uniform = Sampler, 1, DiffuseTexture
 Uniform = Sampler, 1, SpecularTexture
+Uniform = Sampler, 1, NormalTexture
 Uniform = Float32, 1, Shininess
 Uniform = Mat4, 2, Model

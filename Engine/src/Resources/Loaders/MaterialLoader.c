@@ -154,6 +154,11 @@ Bool8 MaterialLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource
                 FLWARN("Property '%s' is outside the [Textures] section in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
             }
             StringNcopy(ResourceData->SpecularMapName, TrimmedValue, TextureNameMaxLength);
+        } else if (StringsEqualI(TrimmedVariableName, "NormalMapName")) {
+            if (CurrentSection != MATERIAL_SECTION_TEXTURES && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property '%s' is outside the [Textures] section in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
+            }
+            StringNcopy(ResourceData->NormalMapName, TrimmedValue, TextureNameMaxLength);
         } else {
             FLWARN("Unrecognized property '%s' in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
         }

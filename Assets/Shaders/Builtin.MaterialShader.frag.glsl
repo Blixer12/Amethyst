@@ -20,8 +20,9 @@ DirectionalLight MainLight = {
 
 const int SamplerDiffuse = 0;
 const int SamplerSpecular = 1;
+const int SamplerNormal = 2;
 
-layout(set = 1, binding = 1) uniform sampler2D Samplers[2];
+layout(set = 1, binding = 1) uniform sampler2D Samplers[3];
 
 layout(location = 1) in struct DataTransferObject {
     vec4 Ambient;
@@ -29,14 +30,28 @@ layout(location = 1) in struct DataTransferObject {
     vec3 Normal;
     vec3 ViewPosition;
     vec3 FragmentPosition;
+    vec4 Color;
+    vec4 Tangent;
 } DTO;
+
+mat3 TBN;
 
 vec4 CalculateDirectionalLight(DirectionalLight Light, vec3 Normal, vec3 ViewDirection);
 
 void main()
 {
+    vec3 Normal = DTO.Normal;
+    vec3 Tangent = DTO.Tangent.xyz;
+    Tangent = (Tangent - dot(Tangent, Normal) * Normal);
+    vec3 Bitangent = cross(DTO.Normal, DTO.Tangent.xyz) * DTO.Tangent.w;
+    TBN = mat3(Tangent, Bitangent, Normal);
+
+    // Update the normal to use a sample from the normal map.
+    vec3 LocalNormal = 2.0 * texture(Samplers[SamplerNormal], DTO.TextureCoordinates).rgb - 1.0;
+    Normal = normalize(TBN * LocalNormal);
+
     vec3 ViewDirection = normalize(DTO.ViewPosition - DTO.FragmentPosition);
-    OutColor = CalculateDirectionalLight(MainLight, DTO.Normal, ViewDirection); // texture(Samplers[SamplerDiffuse], DTO.TextureCoordinates);
+    OutColor = CalculateDirectionalLight(MainLight, Normal, ViewDirection); // texture(Samplers[SamplerDiffuse], DTO.TextureCoordinates);
 }
 
 vec4 CalculateDirectionalLight(DirectionalLight Light, vec3 Normal, vec3 ViewDirection) {

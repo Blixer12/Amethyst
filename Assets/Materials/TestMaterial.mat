@@ -12,3 +12,4 @@ Shininess = 64
 [Textures]
 BaseColorMapName = OrangeLines512
 SpecularMapName = OrangeLines512_SPEC
+NormalMapName = OrangeLines512_NRM

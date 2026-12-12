@@ -189,6 +189,10 @@ typedef struct Vertex3D {
     Vec3 Normal;
     /** @brief The 2D texture coordinates (UVs) of the vertex. */
     Vec2 TextureCoordinates;
+    /** @brief The color of the vertex. */
+    Vec4 Color;
+    /** @brief The tangent of the vertex. */
+    Vec4 Tangent;
 } Vertex3D;
 
 /**

@@ -11,8 +11,10 @@
 
 typedef struct TextureSystemState {
     TextureSystemConfig Config;
+
     Texture DefaultTexture;
     Texture DefaultSpecularTexture;
+    Texture DefaultNormalTexture;
 
     // Array of registered textures.
     Texture* RegisteredTextures;
@@ -226,6 +228,16 @@ Texture* TextureSystemGetDefaultSpecular()
     return nullptr;
 }
 
+Texture* TextureSystemGetDefaultNormal() 
+{
+    if (StatePtr) {
+        return &StatePtr->DefaultSpecularTexture;
+    }
+
+    FLERROR("TextureSystemGetDefaultNormal called before texture system initialization! Null pointer returned.");
+    return nullptr;
+}
+
 Bool8 CreateDefaultTextures(TextureSystemState* State)
 {
     (void)State;
@@ -289,6 +301,32 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultSpecularTexture.Generation = InvalidID;
 
+    // Normal texture.
+    FLTRACE("Creating default normal texture...");
+    UInt8 NormalPixels[16 * 16 * 4];  // w * h * channels
+    FMSetMemory(NormalPixels, 0, sizeof(UInt8) * 16 * 16 * 4);
+
+    // Each pixel.
+    for (UInt64 Row = 0; Row < 16; ++Row) {
+        for (UInt64 Column = 0; Column < 16; ++Column) {
+            UInt64 Index = (Row * 16) + Column;
+            UInt64 IndexBPP = Index * Channels;
+            // Set blue, z-axis by default and alpha.
+            NormalPixels[IndexBPP + 2] = 255;
+            NormalPixels[IndexBPP + 3] = 255;
+        }
+    }
+
+    StringNcopy(State->DefaultNormalTexture.Name, DefaultNormalTextureName, TextureNameMaxLength);
+    State->DefaultNormalTexture.Width = 16;
+    State->DefaultNormalTexture.Height = 16;
+    State->DefaultNormalTexture.ChannelCount = 4;
+    State->DefaultNormalTexture.Generation = InvalidID;
+    State->DefaultNormalTexture.HasTransparency = false;
+    CrystalCreateTexture(NormalPixels, &State->DefaultNormalTexture);
+    // Manually set the texture generation to invalid since this is a default texture.
+    State->DefaultNormalTexture.Generation = InvalidID;
+
     return true;
 }
 
@@ -296,6 +334,7 @@ void DestroyDefaultTextures(TextureSystemState* State) {
     if (State) {
         DestroyTexture(&State->DefaultTexture);
         DestroyTexture(&State->DefaultSpecularTexture);
+        DestroyTexture(&State->DefaultNormalTexture);
     }
 }
 

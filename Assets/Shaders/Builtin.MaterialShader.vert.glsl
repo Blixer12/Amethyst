@@ -3,12 +3,15 @@
 layout(location = 0) in vec3 InPosition;
 layout(location = 1) in vec3 InNormal;
 layout(location = 2) in vec2 TextureCoordinates;
+layout(location = 3) in vec4 InColor;
+layout(location = 4) in vec4 InTangent;
 
 layout(set = 0, binding = 0) uniform GlobalUniformObject {
     mat4 Projection;
     mat4 View;
     vec4 AmbientColor;
     vec3 ViewPosition;
+    // int Mode;
 } GlobalUBO;
 
 layout(push_constant) uniform PushConstants
@@ -24,13 +27,19 @@ layout(location = 1) out struct DataTransferObject {
     vec3 Normal;
     vec3 ViewPosition;
     vec3 FragmentPosition;
+    vec4 Color;
+    vec4 Tangent;
 } OutDTO;
 
 void main()
 {
     OutDTO.TextureCoordinates = TextureCoordinates;
-    OutDTO.FragmentPosition = (PushConstant.Model * vec4(InPosition, 1.0)).xyz;
-    OutDTO.Normal = mat3(PushConstant.Model) * InNormal;
+    OutDTO.Color = InColor;
+    OutDTO.FragmentPosition = vec3(PushConstant.Model * vec4(InPosition, 1.0));
+    
+    mat3 M3Model = mat3(PushConstant.Model);
+    OutDTO.Normal = M3Model * InNormal;
+    OutDTO.Tangent = vec4(normalize(M3Model * InTangent.xyz), InTangent.w);
     OutDTO.Ambient = GlobalUBO.AmbientColor;
     OutDTO.ViewPosition = GlobalUBO.ViewPosition;
     gl_Position = GlobalUBO.Projection * GlobalUBO.View * PushConstant.Model * vec4(InPosition, 1.0);

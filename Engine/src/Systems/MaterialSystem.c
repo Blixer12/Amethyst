@@ -22,6 +22,7 @@ typedef struct MaterialShaderUniformLocations {
     UInt16 DiffuseColor;
     UInt16 DiffuseTexture;
     UInt16 SpecularTexture;
+    UInt16 NormalTexture;
     UInt16 Shininess;
     UInt16 Model;
 } MaterialShaderUniformLocations;
@@ -87,10 +88,11 @@ Bool8 MaterialSystemInitialize(UInt64* MemoryRequirement, void* State, MaterialS
 
     StatePtr->MaterialShaderID = InvalidID;
     StatePtr->MaterialLocations.DiffuseColor = InvalidIDUInt16;
-    StatePtr->MaterialLocations.DiffuseTexture = InvalidIDUInt16;
-    
-    StatePtr->MaterialLocations.SpecularTexture = InvalidIDUInt16;
     StatePtr->MaterialLocations.Shininess = InvalidIDUInt16;
+
+    StatePtr->MaterialLocations.DiffuseTexture = InvalidIDUInt16;
+    StatePtr->MaterialLocations.SpecularTexture = InvalidIDUInt16;
+    StatePtr->MaterialLocations.NormalTexture = InvalidIDUInt16;
 
     StatePtr->UIShaderID = InvalidID;
     StatePtr->UILocations.DiffuseColor = InvalidIDUInt16;
@@ -218,6 +220,7 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
                 StatePtr->MaterialLocations.DiffuseColor = ShaderSystemUniformIndex(ShaderPtr, "DiffuseColor");
                 StatePtr->MaterialLocations.DiffuseTexture = ShaderSystemUniformIndex(ShaderPtr, "DiffuseTexture");
                 StatePtr->MaterialLocations.SpecularTexture = ShaderSystemUniformIndex(ShaderPtr, "SpecularTexture");
+                StatePtr->MaterialLocations.NormalTexture = ShaderSystemUniformIndex(ShaderPtr, "NormalTexture");
                 StatePtr->MaterialLocations.Shininess = ShaderSystemUniformIndex(ShaderPtr, "Shininess");
                 StatePtr->MaterialLocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
             } else if (StatePtr->UIShaderID == InvalidID && StringsEqual(Config.ShaderName, BuiltinShaderNameUI)) {
@@ -319,9 +322,10 @@ Bool8 MaterialSystemApplyInstance(Material* MaterialPtr) {
     if (MaterialPtr->ShaderID == StatePtr->MaterialShaderID) {
         // Material shader
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseColor, &MaterialPtr->BaseColor));
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Shininess, &MaterialPtr->Shininess));
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.SpecularTexture, MaterialPtr->SpecularMap.Texture));
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Shininess, &MaterialPtr->Shininess));
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.NormalTexture, MaterialPtr->NormalMap.Texture));
     } else if (MaterialPtr->ShaderID == StatePtr->UIShaderID) {
         // UI shader
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseColor, &MaterialPtr->BaseColor));
@@ -396,8 +400,24 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
         M->SpecularMap.Texture = TextureSystemAcquire(Config.SpecularMapName, true);
         if (!M->SpecularMap.Texture)
         {
-            FLWARN("Unable to load texture '%s' for material '%s', using default", Config.SpecularMapName, M->Name);
-            M->SpecularMap.Texture = TextureSystemGetDefault();
+            FLWARN("Unable to load specular texture '%s' for material '%s', using default", Config.SpecularMapName, M->Name);
+            M->SpecularMap.Texture = TextureSystemGetDefaultSpecular();
+        }
+    } else {
+        // NOTE: Sets for clarity
+        M->SpecularMap.Use = TEXTURE_USE_UNKNOWN;
+        M->SpecularMap.Texture = 0;
+    }
+
+    // Normal Map
+    if (StringLength(Config.NormalMapName) > 0)
+    {
+        M->NormalMap.Use = TEXTURE_USE_MAP_NORMAL;
+        M->NormalMap.Texture = TextureSystemAcquire(Config.NormalMapName, true);
+        if (!M->NormalMap.Texture)
+        {
+            FLWARN("Unable to load normal texture '%s' for material '%s', using default", Config.NormalMapName, M->Name);
+            M->NormalMap.Texture = TextureSystemGetDefaultNormal();
         }
     } else {
         // NOTE: Sets for clarity
@@ -436,6 +456,11 @@ void DestroyMaterial(Material* M)
         TextureSystemRelease(M->SpecularMap.Texture->Name);
     }
 
+    if (M->NormalMap.Texture)
+    {
+        TextureSystemRelease(M->NormalMap.Texture->Name);
+    }
+
 
     if (M->ShaderID != InvalidID && M->InternalID != InvalidID) {
         CrystalShaderReleaseInstanceResources(ShaderSystemGetByID(M->ShaderID), M->InternalID);
@@ -461,6 +486,9 @@ Bool8 CreateDefaultMaterial(MaterialSystemState* State)
     State->DefaultMaterial.Shininess = 0.0f;
     State->DefaultMaterial.SpecularMap.Use = TEXTURE_USE_MAP_SPECULAR;
     State->DefaultMaterial.SpecularMap.Texture = TextureSystemGetDefaultSpecular();
+
+    State->DefaultMaterial.NormalMap.Use = TEXTURE_USE_MAP_NORMAL;
+    State->DefaultMaterial.NormalMap.Texture = TextureSystemGetDefaultNormal();
 
     Shader* Shader = ShaderSystemGet(BuiltinShaderNameMaterial);
     if (!CrystalShaderAcquireInstanceResources(Shader, &State->DefaultMaterial.InternalID))

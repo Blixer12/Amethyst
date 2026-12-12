@@ -60,24 +60,26 @@
 [DEBUG]: Graphics pipeline created
 [DEBUG]: Creating Default Texture
 [TRACE]: Creating default specular texture...
+[TRACE]: Creating default normal texture...
 [TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'TestMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Texture 'Amethyst' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'TestUIMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 4.00 KB
-  ARRAY           : 40.00 Bytes
-  VECTOR          : 1.30 KB
+  ARRAY           : 56.00 Bytes
+  VECTOR          : 1.37 KB
   HASHTABLE       : 0.00 Bytes
   DICT            : 0.00 Bytes
   RING_QUEUE      : 0.00 Bytes
   BST             : 0.00 Bytes
-  STRING          : 147.00 Bytes
+  STRING          : 165.00 Bytes
   APPLICATION     : 248.00 Bytes
   JOB             : 0.00 Bytes
-  TEXTURE         : 200.00 Bytes
+  TEXTURE         : 280.00 Bytes
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
   RENDERER        : 3.37 MB
@@ -89,8 +91,44 @@
   RESOURCE        : 0.00 Bytes
   LINEAR_ALLOCATOR: 64.00 MB
 
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Cobblestone' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'OrangeLines512'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'Cobblestone_SPEC' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'OrangeLines512_SPEC'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'Cobblestone_NRM' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'OrangeLines512_NRM'., Texture unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Cobblestone'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'Paving_SPEC' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Cobblestone_SPEC'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'Paving_NRM' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Cobblestone_NRM'., Texture unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving2' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Paving'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'Paving2_SPEC' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Paving_SPEC'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'Paving2_NRM' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Paving_NRM'., Texture unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Paving2'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'WhiteStone_SPEC' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Paving2_SPEC'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'WhiteStone_NRM' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'Paving2_NRM'., Texture unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'WhiteStone'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'WhiteStone_SPEC'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Released texture 'WhiteStone_NRM'., Texture unloaded because reference count=0 and AutoRelease=true.
 [DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
 [TRACE]: Destroying material 'Default'...
+[WARN]:  Tried to release non-existent texture: 'Default_SPEC'
 [WARN]:  Tried to release non-existent texture: 'Default_SPEC'
 [DEBUG]: Destroying Vulkan device
 [DEBUG]: Destroying command pools...

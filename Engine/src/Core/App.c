@@ -23,6 +23,7 @@
 #include "Systems/ShaderSystem.h"
 
 #include "Math/FMath.h"
+#include "Math/GeometryUtils.h"
 
 /** @brief The Application state while running. */
 typedef struct AppState {
@@ -96,23 +97,32 @@ Bool8 EventOnDebugEvent(UInt16 Code, void* Sender, void* Reciever, EventContext 
     (void)Reciever;
     (void)Data;
 
-    const char* Names[4] = {
+    const char* Names[5] = {
         "Cobblestone",
         "Paving",
         "Paving2",
-        "WhiteStone"};
-    const char* SpecularNames[4] = {
+        "WhiteStone",
+        "OrangeLines512"};
+    const char* SpecularNames[5] = {
         "Cobblestone_SPEC",
         "Paving_SPEC",
         "Paving2_SPEC",
-        "WhiteStone_SPEC"};
-    static Int8 Choice = 3;
+        "WhiteStone_SPEC",
+        "OrangeLines512_SPEC"};
+    const char* NormalNames[5] = {
+        "Cobblestone_NRM",
+        "Paving_NRM",
+        "Paving2_NRM",
+        "WhiteStone_NRM",
+        "OrangeLines512_NRM"};
+    static Int8 Choice = 4;
 
     const char* OldName = Names[Choice];
     const char* OldSpecularName = SpecularNames[Choice];
+    const char* OldNormalName = NormalNames[Choice];
 
     Choice++;
-    Choice %= 4;
+    Choice %= 5;
 
     // Acquire the new texture
     State->TestGeometry->Material->BaseColorMap.Texture = TextureSystemAcquire(Names[Choice], true);
@@ -132,6 +142,15 @@ Bool8 EventOnDebugEvent(UInt16 Code, void* Sender, void* Reciever, EventContext 
     }
 
     TextureSystemRelease(OldSpecularName);
+
+    State->TestGeometry->Material->NormalMap.Texture = TextureSystemAcquire(NormalNames[Choice], true);
+    if (!State->TestGeometry->Material->NormalMap.Texture)
+    {
+        FLWARN("EventOnDebugEvent - No Normal Texture! using default!");
+        State->TestGeometry->Material->NormalMap.Texture = TextureSystemGetDefaultNormal();
+    }
+
+    TextureSystemRelease(OldNormalName);
 
     return true;
 }
@@ -283,6 +302,7 @@ Bool8 AppCreate(Game* Instance)
     }
 
     GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "TestMaterial");
+    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
     State->TestGeometry = GeometrySystemAcquireFromConfig(GConfig, true);
 
     FMFree(GConfig.Vertices, sizeof(Vertex3D) * GConfig.VertexCount, MEMORY_TAG_ARRAY);
