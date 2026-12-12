@@ -25,6 +25,7 @@ typedef struct MaterialShaderUniformLocations {
     UInt16 NormalTexture;
     UInt16 Shininess;
     UInt16 Model;
+    UInt16 RenderMode;
 } MaterialShaderUniformLocations;
 
 typedef struct UIShaderUniformLocations {
@@ -87,16 +88,23 @@ Bool8 MaterialSystemInitialize(UInt64* MemoryRequirement, void* State, MaterialS
     StatePtr->Config = Config;
 
     StatePtr->MaterialShaderID = InvalidID;
+    StatePtr->MaterialLocations.View = InvalidIDUInt16;
+    StatePtr->MaterialLocations.Projection = InvalidIDUInt16;
     StatePtr->MaterialLocations.DiffuseColor = InvalidIDUInt16;
-    StatePtr->MaterialLocations.Shininess = InvalidIDUInt16;
-
     StatePtr->MaterialLocations.DiffuseTexture = InvalidIDUInt16;
     StatePtr->MaterialLocations.SpecularTexture = InvalidIDUInt16;
     StatePtr->MaterialLocations.NormalTexture = InvalidIDUInt16;
+    StatePtr->MaterialLocations.AmbientColor = InvalidIDUInt16;
+    StatePtr->MaterialLocations.Shininess = InvalidIDUInt16;
+    StatePtr->MaterialLocations.Model = InvalidIDUInt16;
+    StatePtr->MaterialLocations.RenderMode = InvalidIDUInt16;
 
     StatePtr->UIShaderID = InvalidID;
     StatePtr->UILocations.DiffuseColor = InvalidIDUInt16;
     StatePtr->UILocations.DiffuseTexture = InvalidIDUInt16;
+    StatePtr->UILocations.View = InvalidIDUInt16;
+    StatePtr->UILocations.Projection = InvalidIDUInt16;
+    StatePtr->UILocations.Model = InvalidIDUInt16;
 
     // The array block is after the state. Already allocated, so just set the pointer.
     void* ArrayBlock = State + StructRequirement;
@@ -223,6 +231,7 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
                 StatePtr->MaterialLocations.NormalTexture = ShaderSystemUniformIndex(ShaderPtr, "NormalTexture");
                 StatePtr->MaterialLocations.Shininess = ShaderSystemUniformIndex(ShaderPtr, "Shininess");
                 StatePtr->MaterialLocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
+                StatePtr->MaterialLocations.RenderMode = ShaderSystemUniformIndex(ShaderPtr, "RenderMode");
             } else if (StatePtr->UIShaderID == InvalidID && StringsEqual(Config.ShaderName, BuiltinShaderNameUI)) {
                 StatePtr->UIShaderID = ShaderPtr->ID;
                 StatePtr->UILocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
@@ -299,12 +308,13 @@ void MaterialSystemRelease(const char* Name)
         return false;                                 \
     }
 
-Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition) {
+Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition, const UInt32 RenderMode) {
     if (ShaderID == StatePtr->MaterialShaderID) {
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Projection, Projection));
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.View, View));
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.AmbientColor, AmbientColor));
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.ViewPosition, ViewPosition));
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.RenderMode, &RenderMode));
     } else if (ShaderID == StatePtr->UIShaderID) {
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.Projection, Projection));
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.View, View));

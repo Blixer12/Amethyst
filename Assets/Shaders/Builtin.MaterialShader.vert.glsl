@@ -11,7 +11,7 @@ layout(set = 0, binding = 0) uniform GlobalUniformObject {
     mat4 View;
     vec4 AmbientColor;
     vec3 ViewPosition;
-    // int Mode;
+    int RenderMode;
 } GlobalUBO;
 
 layout(push_constant) uniform PushConstants
@@ -19,7 +19,7 @@ layout(push_constant) uniform PushConstants
     mat4 Model; // 64 Bytes
 } PushConstant;
 
-// layout(location = 0) out int Mode;
+layout(location = 0) out int OutRenderMode;
 
 layout(location = 1) out struct DataTransferObject {
     vec4 Ambient;
@@ -43,4 +43,6 @@ void main()
     OutDTO.Ambient = GlobalUBO.AmbientColor;
     OutDTO.ViewPosition = GlobalUBO.ViewPosition;
     gl_Position = GlobalUBO.Projection * GlobalUBO.View * PushConstant.Model * vec4(InPosition, 1.0);
+
+    OutRenderMode = GlobalUBO.RenderMode;
 }

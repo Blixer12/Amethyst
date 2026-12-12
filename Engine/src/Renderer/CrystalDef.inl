@@ -31,6 +31,12 @@ typedef enum BuiltinRenderpass {
     BUILTIN_RENDERPASS_UI = 0x02
 } BuiltinRenderpass; 
 
+typedef enum RendererDebugViewMode {
+    RENDERER_VIEW_MODE_DEFAULT = 0,
+    RENDERER_VIEW_MODE_LIGHTING = 1,
+    RENDERER_VIEW_MODE_NORMALS = 2
+} RendererDebugViewMode;
+
 /**
  * @brief A generic "interface" for the backend. Crystal backend
  * is what is responsible for making calls to the graphics API such as

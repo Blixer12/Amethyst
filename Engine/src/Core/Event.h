@@ -166,6 +166,12 @@ typedef enum SystemEventCode {
      */
     EVENT_RESIZED      = 0x08,
 
+    /** @brief Change the renderer mode, for debugging purposes
+     * Context usage:
+     * Int32 Mode = Context.Data.Int32[0]
+     */
+    EVENT_SET_RENDER_MODE      = 0x0A,
+
     /** @brief Special-purpose debugging event. Context will vary over time. */
     EVENT_DEBUG0       = 0x10,
 

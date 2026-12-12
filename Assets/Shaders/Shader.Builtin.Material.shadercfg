@@ -24,6 +24,7 @@ Uniform = Mat4, 0, Projection
 Uniform = Mat4, 0, View
 Uniform = Vec4, 0, AmbientColor
 Uniform = Vec3, 0, ViewPosition
+Uniform = UInt32, 0, RenderMode
 Uniform = Vec4, 1, DiffuseColor
 Uniform = Sampler, 1, DiffuseTexture
 Uniform = Sampler, 1, SpecularTexture

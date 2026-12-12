@@ -14,6 +14,9 @@
 #include "Systems/MaterialSystem.h"
 #include "Systems/ShaderSystem.h"
 
+#include "Core/FString.h"
+#include "Core/Event.h"
+
 typedef struct CrystalState {
     CrystalBackend Backend;
     Mat4 Projection;
@@ -26,9 +29,38 @@ typedef struct CrystalState {
     Float32 FarClip;
     UInt32 MaterialShaderID;
     UInt32 UIShaderID;
+    UInt32 RenderMode;
 } CrystalState;
 
 static CrystalState* StatePtr;
+
+Bool8 CrystalOnEvent(UInt16 Code, void* Sender, void* ReceiverInst, EventContext Context) {
+    (void)Sender;
+    switch (Code) {
+        case EVENT_SET_RENDER_MODE: {
+            CrystalState* State = (CrystalState*)ReceiverInst;
+            Int32 Mode = Context.Data.Int32[0];
+            switch (Mode) {
+                default:
+                case RENDERER_VIEW_MODE_DEFAULT:
+                    FLDEBUG("Renderer mode set to default.");
+                    State->RenderMode = RENDERER_VIEW_MODE_DEFAULT;
+                    break;
+                case RENDERER_VIEW_MODE_LIGHTING:
+                    FLDEBUG("Renderer mode set to lighting.");
+                    State->RenderMode = RENDERER_VIEW_MODE_LIGHTING;
+                    break;
+                case RENDERER_VIEW_MODE_NORMALS:
+                    FLDEBUG("Renderer mode set to normals.");
+                    State->RenderMode = RENDERER_VIEW_MODE_NORMALS;
+                    break;
+            }
+            return true;
+        }
+    }
+
+    return false;
+}
 
 #define CriticalInitialization(Operation, Message) \
     if (!Operation) {                              \
@@ -47,6 +79,9 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     //TODO: Make this Configurable
     CrystalBackendCreate(CRYSTAL_BACKEND_TYPE_VULKAN, &StatePtr->Backend);
     StatePtr->Backend.FrameNumber = 0;
+    StatePtr->RenderMode = RENDERER_VIEW_MODE_DEFAULT;
+
+    EventRegister(EVENT_SET_RENDER_MODE, State, CrystalOnEvent);
 
     // Initialize the Backend
     CriticalInitialization(StatePtr->Backend.Initialize(&StatePtr->Backend, AppName), "Crystal Backend failed to Initialize! Shutting down Application")
@@ -128,7 +163,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor, &StatePtr->ViewPosition)) {
+        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor, &StatePtr->ViewPosition, StatePtr->RenderMode)) {
             FLERROR("Failed to use apply globals for material shader. Render frame failed.");
             return false;
         }
@@ -175,7 +210,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
         }
 
         // Apply globals
-        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr, nullptr)) {
+        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr, nullptr, 0)) {
             FLERROR("Failed to use apply globals for UI shader. Render frame failed.");
             return false;
         }

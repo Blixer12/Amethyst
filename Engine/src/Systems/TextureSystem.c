@@ -173,7 +173,7 @@ Texture* TextureSystemAcquire(const char* Name, Bool8 AutoRelease)
 void TextureSystemRelease(const char* Name)
 {
     // Ignore release requests for the default texture.
-    if (StringsEqualI(Name, DefaultTextureName)) {
+    if (StringsEqualI(Name, DefaultTextureName) || StringsEqualI(Name, DefaultSpecularTextureName) || StringsEqualI(Name, DefaultNormalTextureName)) {
         return;
     }
     TextureReference Reference;
@@ -231,7 +231,7 @@ Texture* TextureSystemGetDefaultSpecular()
 Texture* TextureSystemGetDefaultNormal() 
 {
     if (StatePtr) {
-        return &StatePtr->DefaultSpecularTexture;
+        return &StatePtr->DefaultNormalTexture;
     }
 
     FLERROR("TextureSystemGetDefaultNormal called before texture system initialization! Null pointer returned.");

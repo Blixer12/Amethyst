@@ -89,7 +89,7 @@ Material* MaterialSystemGetDefault();
  * @param ViewPosition The view position
  * @return True on success; otherwise false.
  */
-Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition);
+Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition, const UInt32 RenderMode);
 
 /**
  * @brief Applies instance-level material data for the given material.

@@ -154,6 +154,25 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime)
             State->CameraPosition.z);
     }
 
+    // RENDERER DEBUG FUNCTIONS
+    if (InputIsKeyUp('1') && InputWasKeyDown('1')) {
+        EventContext Data = {};
+        Data.Data.Int32[0] = RENDERER_VIEW_MODE_LIGHTING;
+        EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
+    }
+
+    if (InputIsKeyUp('2') && InputWasKeyDown('2')) {
+        EventContext Data = {};
+        Data.Data.Int32[0] = RENDERER_VIEW_MODE_NORMALS;
+        EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
+    }
+
+    if (InputIsKeyUp('0') && InputWasKeyDown('0')) {
+        EventContext Data = {};
+        Data.Data.Int32[0] = RENDERER_VIEW_MODE_DEFAULT;
+        EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
+    }
+
     return true;
 }
 
