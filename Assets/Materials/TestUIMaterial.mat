@@ -1,9 +1,7 @@
-# Material file example? looks like TOML
-
-# Material file example i guess
+# Material file example
 
 [Info]
-Version = 0.1
+Version = 1.0
 Name = TestUIMaterial
 Shader = Shader.Builtin.UI
 
@@ -11,4 +9,4 @@ Shader = Shader.Builtin.UI
 BaseColor = 1.0 1.0 1.0 1.0
 
 [Textures]
-BaseColorMapName = OrangeLines512
+BaseColorMapName = Amethyst

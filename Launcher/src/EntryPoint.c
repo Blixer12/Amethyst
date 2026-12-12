@@ -9,7 +9,7 @@ Bool8 CreateGame(Game* TargetGame)
     TargetGame->Config.StartY = 400;
     TargetGame->Config.StartWidth = 1280;
     TargetGame->Config.StartHeight = 720;
-    TargetGame->Config.Name = "Fractal Engine Launcher";
+    TargetGame->Config.Name = "Amethyst";
     TargetGame->Initialize = GameInitialize;
     TargetGame->Update = GameUpdate;
     TargetGame->Render = GameRender;

@@ -123,3 +123,17 @@ Geometry* GeometrySystemGetDefault2D();
  * @return A geometry configuration which can then be fed into geometry_system_acquire_from_config().
  */
 GeometryConfig GeometrySystemGeneratePlaneConfig(Float32 Width, Float32 Height, UInt32 XSegmentCount, UInt32 YSegmentCount, Float32 TileX, Float32 TileY, const char* Name, const char* MaterialName);
+
+/**
+ * @brief 
+ * 
+ * @param Width 
+ * @param Height 
+ * @param Depth 
+ * @param TileX 
+ * @param TileY 
+ * @param Name 
+ * @param MaterialName 
+ * @return GeometryConfig 
+ */
+GeometryConfig GeometrySystemGenerateCubeConfig(Float32 Width, Float32 Height, Float32 Depth, Float32 TileX, Float32 TileY, const char* Name, const char* MaterialName);

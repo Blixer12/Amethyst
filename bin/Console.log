@@ -59,20 +59,20 @@
 [WARN]:  FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation
 [DEBUG]: Graphics pipeline created
 [DEBUG]: Creating Default Texture
-[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Material 'TestMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Material 'TestMaterial' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'Amethyst' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'TestUIMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 4.00 KB
   ARRAY           : 24.00 Bytes
-  VECTOR          : 1.09 KB
+  VECTOR          : 1.12 KB
   HASHTABLE       : 0.00 Bytes
   DICT            : 0.00 Bytes
   RING_QUEUE      : 0.00 Bytes
   BST             : 0.00 Bytes
-  STRING          : 128.00 Bytes
+  STRING          : 137.00 Bytes
   APPLICATION     : 248.00 Bytes
   JOB             : 0.00 Bytes
   TEXTURE         : 120.00 Bytes

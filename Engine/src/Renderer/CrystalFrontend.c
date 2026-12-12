@@ -18,6 +18,7 @@ typedef struct CrystalState {
     CrystalBackend Backend;
     Mat4 Projection;
     Mat4 View;
+    Vec4 AmbientColor;
     Mat4 UIProjection;
     Mat4 UIView;
     Float32 NearClip;
@@ -72,10 +73,12 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     StatePtr->FarClip = 1000.0f;
     Mat4Perspective(DegreesToRadians(45.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip, &StatePtr->Projection);
 
-    // TODO: configurable camera starting position maybe
+    // TODO: configurable camera starting position maybe, in general, a scene
     Vec3 Position = {.x = 0.0f, .y =0.0f, .z = 30.0f}; // 30.0f
     Mat4Translation(Position, &StatePtr->View);
     Mat4Inverse(&StatePtr->View);
+    // TODO: Get from Scene
+    StatePtr->AmbientColor = (Vec4){.r = 0.2f, .g = 0.2f, .b = 0.2f, .a = 1.0f};
 
     // UI Projection
     Mat4Orthographic(0, 1280.0f, 720.0f, 0, -100.0f, 100.0f, &StatePtr->UIProjection);
@@ -124,7 +127,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View)) {
+        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor)) {
             FLERROR("Failed to use apply globals for material shader. Render frame failed.");
             return false;
         }
@@ -171,8 +174,8 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
         }
 
         // Apply globals
-        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView)) {
-            FLERROR("Failed to use apply globals for material shader. Render frame failed.");
+        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr)) {
+            FLERROR("Failed to use apply globals for UI shader. Render frame failed.");
             return false;
         }
 
@@ -188,12 +191,12 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
 
             // Apply the material
             if (!MaterialSystemApplyInstance(MaterialPtr)) {
-                FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
+                FLWARN("Failed to apply UI material '%s'. Skipping draw.", MaterialPtr->Name);
                 continue;
             }
 
             // Apply the locals
-            MaterialSystemApplyLocal(MaterialPtr, &Packet->Geometries[i].Model);
+            MaterialSystemApplyLocal(MaterialPtr, &Packet->UIGeometries[i].Model);
 
             StatePtr->Backend.DrawGeometry(Packet->UIGeometries[i]);
         }

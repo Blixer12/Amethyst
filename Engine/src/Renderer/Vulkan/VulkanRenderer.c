@@ -803,7 +803,7 @@ void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture)
     VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount;
 
     // NOTE: assumes 8 bits p[er channel
-    VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_SRGB;
 
     VkBufferUsageFlags Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     VkMemoryPropertyFlags MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;

@@ -266,7 +266,7 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    GeometryConfig GConfig = GeometrySystemGeneratePlaneConfig(10.0f, 10.0f, 5, 5, 2.0f, 2.0f, "Test Geometry", "TestMaterial");
+    GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "TestMaterial");
     State->TestGeometry = GeometrySystemAcquireFromConfig(GConfig, true);
 
     FMFree(GConfig.Vertices, sizeof(Vertex3D) * GConfig.VertexCount, MEMORY_TAG_ARRAY);
@@ -284,25 +284,29 @@ Bool8 AppCreate(Game* Instance)
     Vertex2D Vertices2D[4];
     FMZeroMemory(Vertices2D, sizeof(Vertex2D) * 4);
 
-    const Float32 F = 512.0f;
 
-    Vertices2D[0].Position.x = 0.0f;
-    Vertices2D[0].Position.y = 0.0f;
+    const Float32 XStarting = 0.0f;
+    const Float32 YStarting = 0.0f;
+    const Float32 Width = XStarting + 128.0f;
+    const Float32 Height = YStarting + 32.0f;
+
+    Vertices2D[0].Position.x = XStarting;
+    Vertices2D[0].Position.y = YStarting;
     Vertices2D[0].TextureCoordinates.u = 0.0f;
     Vertices2D[0].TextureCoordinates.v = 0.0f;
 
-    Vertices2D[1].Position.x = F;
-    Vertices2D[1].Position.y = F;
+    Vertices2D[1].Position.x = Width;
+    Vertices2D[1].Position.y = Height;
     Vertices2D[1].TextureCoordinates.u = 1.0f;
     Vertices2D[1].TextureCoordinates.v = 1.0f;
 
-    Vertices2D[2].Position.x = 0.0f;
-    Vertices2D[2].Position.y = F;
+    Vertices2D[2].Position.x = XStarting;
+    Vertices2D[2].Position.y = Height;
     Vertices2D[2].TextureCoordinates.u = 0.0f;
     Vertices2D[2].TextureCoordinates.v = 1.0f;
 
-    Vertices2D[3].Position.x = F;
-    Vertices2D[3].Position.y = 0.0f;
+    Vertices2D[3].Position.x = Width;
+    Vertices2D[3].Position.y = YStarting;
     Vertices2D[3].TextureCoordinates.u = 1.0f;
     Vertices2D[3].TextureCoordinates.v = 0.0f;
 
@@ -373,7 +377,11 @@ Bool8 AppRun()
 
                 GeometryRenderData TestRender;
                 TestRender.Geometry = State->TestGeometry;
-                Mat4Identity(&TestRender.Model);
+                // Mat4Identity(&TestRender.Model);
+                static Float32 Angle = 0;
+                Angle += (1.0f * DeltaTime);
+                Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, Angle, true);
+                QuaternionToMat4(Rotation, &TestRender.Model);  //  quat_to_rotation_matrix(rotation, vec3_zero());
 
                 Packet.GeometryCount = 1;
                 Packet.Geometries = &TestRender;

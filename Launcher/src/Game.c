@@ -32,7 +32,7 @@ void CameraPitch(GameState* State, Float32 Amount)
     State->CameraEuler.x += Amount;
 
     Float32 Limit = DegreesToRadians(89.0f);
-    State->CameraEuler.x = FCLAMP(Amount, -Limit, Limit);
+    State->CameraEuler.x = FCLAMP(State->CameraEuler.x, -Limit, Limit);
 
     State->CameraViewUpdated = true;
 }

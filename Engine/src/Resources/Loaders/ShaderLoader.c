@@ -225,7 +225,7 @@ Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* 
                     Attribute.Size = 4;
                 } else {
                     FLERROR("ShaderLoaderLoad: Invalid file layout. Attribute type must be Float32, Vec2, Vec3, Vec4, Int8, Int16, Int32, UInt8, UInt16, or UInt32.");
-                    FLWARN("Defaulting to f32.");
+                    FLWARN("Defaulting to Float32.");
                     Attribute.Type = SHADER_ATTRIBUTE_TYPE_FLOAT32;
                     Attribute.Size = 4;
                 }

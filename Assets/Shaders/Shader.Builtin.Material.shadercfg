@@ -12,6 +12,7 @@ UseLocal = True
 # Attributes: Type, Name
 [Attributes]
 Attribute = Vec3, InPosition
+Attribute = Vec3, InNormal
 Attribute = Vec2, InTexcoord
 
 # Uniforms: Type, Scope, Name
@@ -19,6 +20,7 @@ Attribute = Vec2, InTexcoord
 [Uniforms]
 Uniform = Mat4, 0, Projection
 Uniform = Mat4, 0, View
+Uniform = Vec4, 0, AmbientColor
 Uniform = Vec4, 1, DiffuseColor
 Uniform = Sampler, 1, DiffuseTexture
 Uniform = Mat4, 2, Model

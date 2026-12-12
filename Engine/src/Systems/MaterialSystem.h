@@ -85,9 +85,10 @@ Material* MaterialSystemGetDefault();
  * @param ShaderID The identifier of the shader to apply globals for.
  * @param Projection A constant pointer to a projection matrix.
  * @param View A constant pointer to a view matrix.
+ * @param AmbientColor The ambient color of the scene
  * @return True on success; otherwise false.
  */
-Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View);
+Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor);
 
 /**
  * @brief Applies instance-level material data for the given material.

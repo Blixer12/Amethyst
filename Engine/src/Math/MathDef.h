@@ -178,12 +178,15 @@ typedef union Mat4U {
     Float32 Data[16];
 } Mat4;
 
+// kinda feels like they can be merged but maybe not
 /**
  * @brief Represents a single vertex in 3D space.
  */
 typedef struct Vertex3D {
     /** @brief The 3D position of the vertex. */
     Vec3 Position;
+    /** @brief The normal of the vertex */
+    Vec3 Normal;
     /** @brief The 2D texture coordinates (UVs) of the vertex. */
     Vec2 TextureCoordinates;
 } Vertex3D;

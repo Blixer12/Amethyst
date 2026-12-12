@@ -1,7 +1,7 @@
 # Material file example
 
 [Info]
-Version = 0.1
+Version = 1.0
 Name = TestMaterial
 Shader = Shader.Builtin.Material
 
@@ -9,4 +9,4 @@ Shader = Shader.Builtin.Material
 BaseColor = 1.0 1.0 1.0 1.0
 
 [Textures]
-BaseColorMapName = WhiteStone
+BaseColorMapName = OrangeLines512

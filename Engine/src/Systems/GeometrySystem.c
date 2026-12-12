@@ -109,7 +109,7 @@ Geometry* GeometrySystemAcquireFromConfig(GeometryConfig Config, Bool8 AutoRelea
 
     if (!G)
     {
-        FLERROR("Unable to obtain free slot for geometry. adjust config to allow more space, returning nullptr");
+        FLERROR("Unable to obtain free slot for geometry. adjust Config to allow more space, returning nullptr");
         return nullptr;
     }
 
@@ -405,6 +405,164 @@ GeometryConfig GeometrySystemGeneratePlaneConfig(Float32 Width, Float32 Height, 
         StringNcopy(Config.MaterialName, MaterialName, GeometryNameMaxLength);
     } else {
         StringNcopy(Config.Name, DefaultMaterialName, MaterialNameMaxLength);
+    }
+
+    return Config;
+}
+
+GeometryConfig GeometrySystemGenerateCubeConfig(Float32 Width, Float32 Height, Float32 Depth, Float32 TileX, Float32 TileY, const char* Name, const char* MaterialName) {
+    if (Width == 0) {
+        FLWARN("Width must be nonzero. Defaulting to one.");
+        Width = 1.0f;
+    }
+    if (Height == 0) {
+        FLWARN("Height must be nonzero. Defaulting to one.");
+        Height = 1.0f;
+    }
+    if (Depth == 0) {
+        FLWARN("Depth must be nonzero. Defaulting to one.");
+        Depth = 1;
+    }
+    if (TileX == 0) {
+        FLWARN("TileX must be nonzero. Defaulting to one.");
+        TileX = 1.0f;
+    }
+    if (TileY == 0) {
+        FLWARN("TileY must be nonzero. Defaulting to one.");
+        TileY = 1.0f;
+    }
+
+    GeometryConfig Config;
+    Config.VertexSize = sizeof(Vertex3D);
+    Config.VertexCount = 4 * 6;  // 4 verts per side, 6 sides
+    Config.Vertices = FMAllocate(sizeof(Vertex3D) * Config.VertexCount, MEMORY_TAG_ARRAY);
+    Config.IndexSize = sizeof(UInt32);
+    Config.IndexCount = 6 * 6;  // 6 indices per side, 6 sides
+    Config.Indices = FMAllocate(sizeof(UInt32) * Config.IndexCount, MEMORY_TAG_ARRAY);
+
+    Float32 HalfWidth = Width * 0.5f;
+    Float32 HalfHeight = Height * 0.5f;
+    Float32 HalfDepth = Depth * 0.5f;
+    Float32 MinX = -HalfWidth;
+    Float32 MinY = -HalfHeight;
+    Float32 MinZ = -HalfDepth;
+    Float32 MaxX = HalfWidth;
+    Float32 MaxY = HalfHeight;
+    Float32 MaxZ = HalfDepth;
+    Float32 MinUVX = 0.0f;
+    Float32 MinUVY = 0.0f;
+    Float32 MaxUVX = TileX;
+    Float32 MaxUVY = TileY;
+
+    Vertex3D Vertices[24];
+
+    // Front face (+Z)
+    Vertices[(0 * 4) + 0].Position = (Vec3){.x = MinX, .y = MinY, .z = MaxZ};
+    Vertices[(0 * 4) + 1].Position = (Vec3){.x = MaxX, .y = MaxY, .z = MaxZ};
+    Vertices[(0 * 4) + 2].Position = (Vec3){.x = MinX, .y = MaxY, .z = MaxZ};
+    Vertices[(0 * 4) + 3].Position = (Vec3){.x = MaxX, .y = MinY, .z = MaxZ};
+    Vertices[(0 * 4) + 0].TextureCoordinates = (Vec2){.u = MinUVX, .v = MinUVY};
+    Vertices[(0 * 4) + 1].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MaxUVY};
+    Vertices[(0 * 4) + 2].TextureCoordinates = (Vec2){.u = MinUVX, .v = MaxUVY};
+    Vertices[(0 * 4) + 3].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MinUVY};
+    Vertices[(0 * 4) + 0].Normal = (Vec3){.x = 0, .y = 0, .z = 1};
+    Vertices[(0 * 4) + 1].Normal = (Vec3){.x = 0, .y = 0, .z = 1};
+    Vertices[(0 * 4) + 2].Normal = (Vec3){.x = 0, .y = 0, .z = 1};
+    Vertices[(0 * 4) + 3].Normal = (Vec3){.x = 0, .y = 0, .z = 1};
+
+    // Back face (-Z)
+    Vertices[(1 * 4) + 0].Position = (Vec3){.x = MaxX, .y = MinY, .z = MinZ};
+    Vertices[(1 * 4) + 1].Position = (Vec3){.x = MinX, .y = MaxY, .z = MinZ};
+    Vertices[(1 * 4) + 2].Position = (Vec3){.x = MaxX, .y = MaxY, .z = MinZ};
+    Vertices[(1 * 4) + 3].Position = (Vec3){.x = MinX, .y = MinY, .z = MinZ};
+    Vertices[(1 * 4) + 0].TextureCoordinates = (Vec2){.u = MinUVX, .v = MinUVY};
+    Vertices[(1 * 4) + 1].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MaxUVY};
+    Vertices[(1 * 4) + 2].TextureCoordinates = (Vec2){.u = MinUVX, .v = MaxUVY};
+    Vertices[(1 * 4) + 3].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MinUVY};
+    Vertices[(1 * 4) + 0].Normal = (Vec3){.x = 0, .y = 0, .z = -1};
+    Vertices[(1 * 4) + 1].Normal = (Vec3){.x = 0, .y = 0, .z = -1};
+    Vertices[(1 * 4) + 2].Normal = (Vec3){.x = 0, .y = 0, .z = -1};
+    Vertices[(1 * 4) + 3].Normal = (Vec3){.x = 0, .y = 0, .z = -1};
+
+    // Left face (-X)
+    Vertices[(2 * 4) + 0].Position = (Vec3){.x = MinX, .y = MinY, .z = MinZ};
+    Vertices[(2 * 4) + 1].Position = (Vec3){.x = MinX, .y = MaxY, .z = MaxZ};
+    Vertices[(2 * 4) + 2].Position = (Vec3){.x = MinX, .y = MaxY, .z = MinZ};
+    Vertices[(2 * 4) + 3].Position = (Vec3){.x = MinX, .y = MinY, .z = MaxZ};
+    Vertices[(2 * 4) + 0].TextureCoordinates = (Vec2){.u = MinUVX, .v = MinUVY};
+    Vertices[(2 * 4) + 1].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MaxUVY};
+    Vertices[(2 * 4) + 2].TextureCoordinates = (Vec2){.u = MinUVX, .v = MaxUVY};
+    Vertices[(2 * 4) + 3].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MinUVY};
+    Vertices[(2 * 4) + 0].Normal = (Vec3){.x = -1, .y = 0, .z = 0};
+    Vertices[(2 * 4) + 1].Normal = (Vec3){.x = -1, .y = 0, .z = 0};
+    Vertices[(2 * 4) + 2].Normal = (Vec3){.x = -1, .y = 0, .z = 0};
+    Vertices[(2 * 4) + 3].Normal = (Vec3){.x = -1, .y = 0, .z = 0};
+
+    // Right face (+X)
+    Vertices[(3 * 4) + 0].Position = (Vec3){.x = MaxX, .y = MinY, .z = MaxZ};
+    Vertices[(3 * 4) + 1].Position = (Vec3){.x = MaxX, .y = MaxY, .z = MinZ};
+    Vertices[(3 * 4) + 2].Position = (Vec3){.x = MaxX, .y = MaxY, .z = MaxZ};
+    Vertices[(3 * 4) + 3].Position = (Vec3){.x = MaxX, .y = MinY, .z = MinZ};
+    Vertices[(3 * 4) + 0].TextureCoordinates = (Vec2){.u = MinUVX, .v = MinUVY};
+    Vertices[(3 * 4) + 1].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MaxUVY};
+    Vertices[(3 * 4) + 2].TextureCoordinates = (Vec2){.u = MinUVX, .v = MaxUVY};
+    Vertices[(3 * 4) + 3].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MinUVY};
+    Vertices[(3 * 4) + 0].Normal = (Vec3){.x = 1, .y = 0, .z = 0};
+    Vertices[(3 * 4) + 1].Normal = (Vec3){.x = 1, .y = 0, .z = 0};
+    Vertices[(3 * 4) + 2].Normal = (Vec3){.x = 1, .y = 0, .z = 0};
+    Vertices[(3 * 4) + 3].Normal = (Vec3){.x = 1, .y = 0, .z = 0};
+
+    // Bottom face (-Y)
+    Vertices[(4 * 4) + 0].Position = (Vec3){.x = MaxX, .y = MinY, .z = MaxZ};
+    Vertices[(4 * 4) + 1].Position = (Vec3){.x = MinX, .y = MinY, .z = MinZ};
+    Vertices[(4 * 4) + 2].Position = (Vec3){.x = MaxX, .y = MinY, .z = MinZ};
+    Vertices[(4 * 4) + 3].Position = (Vec3){.x = MinX, .y = MinY, .z = MaxZ};
+    Vertices[(4 * 4) + 0].TextureCoordinates = (Vec2){.u = MinUVX, .v = MinUVY};
+    Vertices[(4 * 4) + 1].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MaxUVY};
+    Vertices[(4 * 4) + 2].TextureCoordinates = (Vec2){.u = MinUVX, .v = MaxUVY};
+    Vertices[(4 * 4) + 3].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MinUVY};
+    Vertices[(4 * 4) + 0].Normal = (Vec3){.x = 0, .y = -1, .z = 0};
+    Vertices[(4 * 4) + 1].Normal = (Vec3){.x = 0, .y = -1, .z = 0};
+    Vertices[(4 * 4) + 2].Normal = (Vec3){.x = 0, .y = -1, .z = 0};
+    Vertices[(4 * 4) + 3].Normal = (Vec3){.x = 0, .y = -1, .z = 0};
+
+    // Top face (+Y)
+    Vertices[(5 * 4) + 0].Position = (Vec3){.x = MinX, .y = MaxY, .z = MaxZ};
+    Vertices[(5 * 4) + 1].Position = (Vec3){.x = MaxX, .y = MaxY, .z = MinZ};
+    Vertices[(5 * 4) + 2].Position = (Vec3){.x = MinX, .y = MaxY, .z = MinZ};
+    Vertices[(5 * 4) + 3].Position = (Vec3){.x = MaxX, .y = MaxY, .z = MaxZ};
+    Vertices[(5 * 4) + 0].TextureCoordinates = (Vec2){.u = MinUVX, .v = MinUVY};
+    Vertices[(5 * 4) + 1].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MaxUVY};
+    Vertices[(5 * 4) + 2].TextureCoordinates = (Vec2){.u = MinUVX, .v = MaxUVY};
+    Vertices[(5 * 4) + 3].TextureCoordinates = (Vec2){.u = MaxUVX, .v = MinUVY};
+    Vertices[(5 * 4) + 0].Normal = (Vec3){.x = 0, .y = 1, .z = 0};
+    Vertices[(5 * 4) + 1].Normal = (Vec3){.x = 0, .y = 1, .z = 0};
+    Vertices[(5 * 4) + 2].Normal = (Vec3){.x = 0, .y = 1, .z = 0};
+    Vertices[(5 * 4) + 3].Normal = (Vec3){.x = 0, .y = 1, .z = 0};
+
+    FMCopyMemory(Config.Vertices, Vertices, Config.VertexSize * Config.VertexCount);
+
+    for (UInt32 i = 0; i < 6; ++i) {
+        UInt32 VertexOffset = i * 4;
+        UInt32 IndexOffset = i * 6;
+        ((UInt32*)Config.Indices)[IndexOffset + 0] = VertexOffset + 0;
+        ((UInt32*)Config.Indices)[IndexOffset + 1] = VertexOffset + 1;
+        ((UInt32*)Config.Indices)[IndexOffset + 2] = VertexOffset + 2;
+        ((UInt32*)Config.Indices)[IndexOffset + 3] = VertexOffset + 0;
+        ((UInt32*)Config.Indices)[IndexOffset + 4] = VertexOffset + 3;
+        ((UInt32*)Config.Indices)[IndexOffset + 5] = VertexOffset + 1;
+    }
+
+    if (Name && StringLength(Name) > 0) {
+        StringNcopy(Config.Name, Name, GeometryNameMaxLength);
+    } else {
+        StringNcopy(Config.Name, DefaultGeometryName, GeometryNameMaxLength);
+    }
+
+    if (MaterialName && StringLength(MaterialName) > 0) {
+        StringNcopy(Config.MaterialName, MaterialName, MaterialNameMaxLength);
+    } else {
+        StringNcopy(Config.MaterialName, DefaultMaterialName, MaterialNameMaxLength);
     }
 
     return Config;
