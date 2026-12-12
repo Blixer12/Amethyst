@@ -2,13 +2,13 @@ DIR := $(subst /,\,${CURDIR})
 BUILD_DIR := bin
 OBJ_DIR := Object
 
-ASSEMBLY := FractalEngine
+ASSEMBLY := Amethyst
 EXTENSION := .exe
 
 COMPILER_FLAGS := /Z7 /W4 /WX /TC -Werror=vla /std:clatest /clang:-MMD /clang:-MF /clang:"$@.d"
 INCLUDE_FLAGS := /ILauncher\src /IEngine\src /I"$(VULKAN_SDK)\Include"
 
-LINKER_FLAGS := /link /DEBUG /PDB:"$(BUILD_DIR)\$(ASSEMBLY).pdb" /LIBPATH:"$(BUILD_DIR)" Fractal.lib user32.lib /OUT:"$(BUILD_DIR)\$(ASSEMBLY)$(EXTENSION)"
+LINKER_FLAGS := /link /DEBUG /PDB:"$(BUILD_DIR)\$(ASSEMBLY)Engine.pdb" /LIBPATH:"$(BUILD_DIR)" Amethyst.lib user32.lib /OUT:"$(BUILD_DIR)\$(ASSEMBLY)$(EXTENSION)"
 DEFINES := /D_DEBUG /DFIMPORT /D_CRT_SECURE_NO_WARNINGS
 
 # /D_DEBUG /DFRELEASE

@@ -6,7 +6,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -19,6 +19,7 @@
 #include "Core/Logger.h"
 #include "Core/Asserts.h"
 #include "Containers/Freelist.h"
+#include "Containers/Hashtable.h"
 
 #include <vulkan/vulkan.h>
 
@@ -45,6 +46,8 @@ do {                                                                            
             FLDEBUG("Vulkan Status Flag %i executing: %s", _Result, #expr);                                     \
         }                                                                                                       \
    } while(0)                                                                                                   \
+
+struct VulkanContext;
 
 typedef struct VulkanPhysicalDevicePreferences {
     // --- DEVICE TYPE & MEMORY ---
@@ -113,6 +116,7 @@ typedef struct VulkanBuffer {
     void* FreelistBlock;
     /** @brief A freelist to track allocations. */
     Freelist BufferFreelist;
+    Bool8 HasFreelist;
 } VulkanBuffer;
 
 /**
@@ -307,39 +311,6 @@ typedef struct VulkanPipeline {
     VkPipelineLayout PipelineLayout;
 } VulkanPipeline;
 
-/** @brief The number of shader stages in the material shader. */
-constexpr UInt32 MaterialShaderStageCount = 2;
-
-/** 
- * @brief Represents a state for a given descriptor. This is used 
- * to determine when a descriptor needs updating. There is a state
- * per frame (with a max of 3).
- */
-typedef struct VulkanDescriptorState{
-    /** @brief The descriptor generation, per frame. */
-    UInt32 Generations[3];
-    /** @brief The identifier, per frame. Typically used for texture ids. */
-    UInt32 IDs[3];
-} VulkanDescriptorState;
-
-/** @brief The number of descriptors present in the material shader. */
-constexpr UInt32 VulkanMaterialShaderDescriptorCount = 2;
-/** @brief The number of texture samplers present in the material shader. */
-constexpr UInt32 VulkanMaterialShaderSamplerCount = 1;
-
-/**
- * @brief Represents the state of a material instance. Each
- * material in the world is a material instance, so one per
- * material exists.
- */
-typedef struct VulkanMaterialShaderInstanceState {
-    /** @brief The descriptor sets for this material instance, one per frame. */
-    VkDescriptorSet DescriptorSets[3];
-
-    /** @brief A descriptor state per descriptor, which in turn handles frames. */
-    VulkanDescriptorState DescriptorStates[VulkanMaterialShaderDescriptorCount];
-} VulkanMaterialShaderInstanceState;
-
 /** 
  * @brief Max number of material instances 
  * @todo TODO: make configurable
@@ -375,94 +346,6 @@ typedef struct VulkanGeometryData {
     UInt64 IndexBufferOffset;
 } VulkanGeometryData;
 
-/**
- * @brief Represents the global material shader uniform buffer data
- * that should be loaded into the global ubo buffer.
- * @note This must be padded out to 256 bytes because of the requirement
- * from some GPUs (I'm looking at you, nVidia) that UBO buffer elements be
- * at least 256 bytes apart.
- */
-typedef struct VulkanMaterialShaderGlobalUBO {
-    /** @brief The projection matrix. */
-    Mat4 Projection;
-    /** @brief The view matrix. */
-    Mat4 View;
-    /** @brief reserved for future use. */
-    Mat4 MatrixReserved0;
-    /** @brief reserved for future use. */
-    Mat4 MatrixReserved1;
-} VulkanMaterialShaderGlobalUBO;
-
-/**
- * @brief Represents per-material instance uniform buffer data
- * that should be loaded into the local ubo buffer.
- * @note This must be padded out to 256 bytes because of the requirement
- * from some GPUs (I'm looking at you, nVidia) that UBO buffer elements be
- * at least 256 bytes apart.
- */
-typedef struct VulkanMaterialShaderInstanceUBO {
-    /** @brief The diffuse colour. */
-    Vec4 BaseColor;
-    /** @brief reserved for future use. */
-    Vec4 Reserved0;
-    /** @brief reserved for future use. */
-    Vec4 Reserved1;
-    /** @brief reserved for future use. */
-    Vec4 Reserved2;
-} VulkanMaterialShaderInstanceUBO;
-
-/**
- * @brief A representation of the vulkan material shader.
- * Holds internal resources such as descriptors/layouts, ubos,
- * buffers, etc.
- */
-typedef struct VulkanMaterialShader {
-    /** @brief The shader stages. */
-    VulkanShaderStage Stages[MaterialShaderStageCount];
-
-    /** @brief The pipeline associated with this shader. */
-    VulkanPipeline Pipeline;
-
-    /** @brief The pool which global descriptors are allocated. */
-    VkDescriptorPool GlobalDescriptorPool;
-    /** @brief The global descriptor set layout. */
-    VkDescriptorSetLayout GlobalDescriptorSetLayout;
-
-    /** @brief Global descriptor sets. */
-    VkDescriptorSet GlobalDescriptorSets[3];
-
-    /** @brief Global uniform object, to be loaded into the global uniform buffer. */
-    VulkanMaterialShaderGlobalUBO GlobalUBO;
-
-    /** @brief Global uniform buffer. */
-    VulkanBuffer GlobalUniformBuffer;
-
-    /** @brief The pool from which material-instance descriptors are allocated. */
-    VkDescriptorPool ObjectDescriptorPool;
-    /** @brief The descriptor set layout for material instance descriptors. */
-    VkDescriptorSetLayout ObjectDescriptorSetLayout;
-
-    /** @brief Material instance uniform buffer. */
-    VulkanBuffer ObjectUniformBuffer;
-    /** @brief The current material instance index for linear allocations. */
-    UInt32 ObjectUniformBufferIndex;
-
-    /** @brief represents the usage of samplers. */
-    TextureUse SamplerUses[VulkanMaterialShaderSamplerCount];
-
-    /** @brief The material instance states for all material instances. */
-    VulkanMaterialShaderInstanceState InstanceStates[VulkanMaxMaterialCount];
-
-} VulkanMaterialShader;
-
-/** @brief The number of shader stages in the UI shader. */
-constexpr UInt32 UIShaderStageCount = 2;
-
-/** @brief The number of descriptors present in the UI shader. */
-constexpr UInt32 VulkanUIShaderDescriptorCount = 2;
-/** @brief The number of texture samplers present in the UI shader. */
-constexpr UInt32 VulkanUIShaderSamplerCount = 1;
-
 /** 
  * @brief Max number of UI control instances 
  * @todo TODO: make configurable
@@ -470,85 +353,160 @@ constexpr UInt32 VulkanUIShaderSamplerCount = 1;
 constexpr UInt32 VulkanMaxUICount = 1024;
 
 /**
- * @brief Represents the state of a UI control instance.
+ * @brief Put some hard limits in place for the count of supported textures,
+ * attributes, uniforms, etc. This is to maintain memory locality and avoid
+ * dynamic allocations.
  */
-typedef struct VulkanUIShaderInstanceState {
-    /** @brief The descriptor sets for this UI control instance. */
+
+ /** @brief The maximum number of stages (such as vertex, fragment, compute, etc.) allowed. */
+constexpr UInt32 VulkanShaderMaxStages = 8;
+/** @brief The maximum number of textures allowed at the global level. */
+constexpr UInt32 VulkanShaderMaxGlobalTextures = 31;
+/** @brief The maximum number of textures allowed at the instance level. */
+constexpr UInt32 VulkanShaderMaxInstanceTextures = 31;
+/** @brief The maximum number of vertex input attributes allowed. */
+constexpr UInt32 VulkanShaderMaxAttributes = 16;
+/** 
+ * @brief The maximum number of uniforms and samplers allowed at the
+ * global, instance and local levels combined. It's probably more than
+ * will ever be needed.
+ */
+constexpr UInt32 VulkanShaderMaxUniforms = 128;
+
+/** @brief The maximum number of bindings per descriptor set. */
+constexpr UInt32 VulkanShaderMaxBindings = 32;
+/** @brief The maximum number of push constant ranges for a shader. */
+constexpr UInt32 VulkanShaderMaxPushConstantRanges = 32;
+
+/**
+ * @brief Configuration for a shader stage, such as vertex or fragment.
+ */
+typedef struct VulkanShaderStageConfig {
+    /** @brief The shader stage bit flag. */
+    VkShaderStageFlagBits Stage;
+    /** @brief The Shader File Name */
+    char FileName[256];
+} VulkanShaderStageConfig;
+
+/**
+ * @brief The configuration for a descriptor set.
+ */
+typedef struct VulkanDescriptorSetConfig {
+    /** @brief The number of bindings in this set. */
+    UInt8 BindingCount;
+    /** @brief An array of binding layouts for this set. */
+    VkDescriptorSetLayoutBinding Bindings[VulkanShaderMaxBindings];
+} VulkanDescriptorSetConfig;
+
+/** @brief Internal shader configuration generated by VulkanShaderCreate(). */
+typedef struct VulkanShaderConfig {
+    /** @brief The number of shader stages in this shader. */
+    UInt8 StageCount;
+    /** @brief  The configuration for every stage of this shader. */
+    VulkanShaderStageConfig Stages[VulkanShaderMaxStages];
+    /** @brief An array of descriptor pool sizes. */
+    VkDescriptorPoolSize PoolSizes[2];
+     /** 
+     * @brief The max number of descriptor sets that can be allocated from this shader.
+     * Should typically be a decently high number.
+     */
+    UInt32 MaxDescriptorSetCount;
+    
+     /** 
+     * @brief The total number of descriptor sets configured for this shader.
+     * Is 1 if only using global uniforms/samplers; otherwise 2.
+     */
+    UInt8 DescriptorSetCount;
+    /** @brief Descriptor sets, max of 2. Index 0=global, 1=instance */
+    VulkanDescriptorSetConfig DescriptorSets[2];
+
+    /** @brief An array of attribute descriptions for this shader. */
+    VkVertexInputAttributeDescription Attributes[VulkanShaderMaxAttributes];
+} VulkanShaderConfig;
+
+/** 
+ * @brief Represents a state for a given descriptor. This is used 
+ * to determine when a descriptor needs updating. There is a state
+ * per frame (with a max of 3).
+ */
+typedef struct VulkanDescriptorState {
+    /** @brief The descriptor generation, per frame. */
+    UInt8 Generations[3];
+    /** @brief The identifier, per frame. Typically used for texture ids. */
+    UInt32 IDs[3];
+} VulkanDescriptorState;
+
+/**
+ * @brief Represents the state for a descriptor set. This is used to track
+ * generations and updates, potentially for optimization via skipping
+ * sets which do not need updating.
+ */
+typedef struct VulkanShaderDescriptorSetState {
+    /** @brief The descriptor sets for this instance, one per frame. */
     VkDescriptorSet DescriptorSets[3];
 
-    /** @brief A descriptor state per descriptor. */
-    VulkanDescriptorState DescriptorStates[VulkanUIShaderDescriptorCount];
-} VulkanUIShaderInstanceState;
+     /** @brief A descriptor state per descriptor, which in turn handles frames. Count is managed in shader config. */
+    VulkanDescriptorState DescriptorStates[VulkanShaderMaxBindings];
+} VulkanShaderDescriptorSetState;
 
 /**
- * @brief Represents the global UI shader uniform buffer data.
+ * @brief The instance-level state for a shader.
  */
-typedef struct VulkanUIShaderGlobalUBO {
-    /** @brief The projection matrix. */
-    Mat4 Projection;
-    /** @brief The view matrix. */
-    Mat4 View;
-    /** @brief reserved for future use. */
-    Mat4 MatrixReserved0;
-    /** @brief reserved for future use. */
-    Mat4 MatrixReserved1;
-} VulkanUIShaderGlobalUBO;
+typedef struct VulkanShaderInstanceState {
+    /** @brief The instance id. InvalidID if not used. */
+    UInt32 ID;
+    /** @brief The offset in bytes in the instance uniform buffer. */
+    UInt64 Offset;
+
+     /** @brief  A state for the descriptor set. */
+    VulkanShaderDescriptorSetState DescriptorSetState;
+
+    /** 
+     * @brief Instance texture pointers, which are used during rendering. These
+     * are set by calls to SetSampler.
+     */
+    struct Texture** InstanceTextures;
+} VulkanShaderInstanceState;
 
 /**
- * @brief Represents per-UI instance uniform buffer data.
+ * @brief Represents a generic Vulkan shader. This uses a set of inputs
+ * and parameters, as well as the shader programs contained in SPIR-V 
+ * files to construct a shader for use in rendering.
  */
-typedef struct VulkanUIShaderInstanceUBO {
-    /** @brief The diffuse colour. */
-    Vec4 BaseColor;
-    /** @brief reserved for future use. */
-    Vec4 Reserved0;
-    /** @brief reserved for future use. */
-    Vec4 Reserved1;
-    /** @brief reserved for future use. */
-    Vec4 Reserved2;
-} VulkanUIShaderInstanceUBO;
+typedef struct VulkanShader {
 
-/**
- * @brief A representation of the vulkan UI shader.
- */
-typedef struct VulkanUIShader {
-    /** @brief The shader stages. */
-    VulkanShaderStage Stages[UIShaderStageCount];
+    /** @brief The block of memory mapped to the uniform buffer. */
+    void* MappedUniformBufferBlock;
 
-    /** @brief The pipeline associated with this shader. */
+    /** @brief The shader identifier. */
+    UInt32 ID;
+
+    /** @brief The configuration of the shader generated by VulkanCreateShader(). */
+    VulkanShaderConfig Config;
+
+    /** @brief A pointer to the renderpass to be used with this shader. */
+    VulkanRenderpass* Renderpass;
+    
+    /** @brief An array of stages (such as vertex and fragment) for this shader. Count is located in config.*/
+    VulkanShaderStage Stages[VulkanShaderMaxStages];
+
+    /** @brief The descriptor pool used for this shader. */
+    VkDescriptorPool DescriptorPool;
+
+    /** @brief Descriptor set layouts, max of 2. Index 0=global, 1=instance. */
+    VkDescriptorSetLayout DescriptorSetLayouts[2];
+    /** @brief Global descriptor sets, one per frame. */
+    VkDescriptorSet GlobalDescriptorSets[3];
+    /** @brief The uniform buffer used by this shader. */
+    VulkanBuffer UniformBuffer;
+
+    /** @brief The pipeline associated with this Shader. */
     VulkanPipeline Pipeline;
 
-    /** @brief The pool which global descriptors are allocated. */
-    VkDescriptorPool GlobalDescriptorPool;
-    /** @brief The global descriptor set layout. */
-    VkDescriptorSetLayout GlobalDescriptorSetLayout;
-
-    /** @brief Global descriptor sets. */
-    VkDescriptorSet GlobalDescriptorSets[3];
-
-    /** @brief Global uniform object. */
-    VulkanUIShaderGlobalUBO GlobalUBO;
-
-    /** @brief Global uniform buffer. */
-    VulkanBuffer GlobalUniformBuffer;
-
-    /** @brief The pool from which per-instance descriptors are allocated. */
-    VkDescriptorPool ObjectDescriptorPool;
-    /** @brief The descriptor set layout for per-instance descriptors. */
-    VkDescriptorSetLayout ObjectDescriptorSetLayout;
-
-    /** @brief Material instance uniform buffer. */
-    VulkanBuffer ObjectUniformBuffer;
-    /** @brief The current material instance index for linear allocations. */
-    UInt32 ObjectUniformBufferIndex;
-
-    /** @brief represents the usage of samplers. */
-    TextureUse SamplerUses[VulkanUIShaderSamplerCount];
-
-    /** @brief The material instance states for all material instances. */
-    VulkanUIShaderInstanceState InstanceStates[VulkanMaxUICount];
-
-} VulkanUIShader;
+    /** @brief The instance states for all instances. @todo TODO: make dynamic */
+    UInt32 InstanceCount;
+    VulkanShaderInstanceState InstanceStates[VulkanMaxMaterialCount];
+} VulkanShader;
 
 /**
  * @brief The overall Vulkan context for the backend. Holds and maintains
@@ -611,11 +569,6 @@ typedef struct VulkanContext {
 
     UInt32 FramebufferCurrentGeneration;
     UInt32 FramebufferLastGeneration;
-
-    /** @brief The material shader. */
-    VulkanMaterialShader MaterialShader;
-    /** @brief The UI shader. */
-    VulkanUIShader UIShader;
 
     /** @brief A collection of loaded geometries. */
     VulkanGeometryData Geometries[VulkanMaxGeometryCount];

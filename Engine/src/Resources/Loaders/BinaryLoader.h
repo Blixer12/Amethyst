@@ -6,7 +6,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 

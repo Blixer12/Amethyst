@@ -6,7 +6,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -35,7 +35,7 @@ typedef struct Hashtable {
  * 
  * @param ElementSize The size of each element in bytes.
  * @param ElementCount The maximum number of elements. Cannot be resized.
- * @param Memory A block of memory to be used. Should be equal in size to ElementSize * ElementCount;
+ * @param Memory A pointer to hold a block of memory to be used. Internally allocated. Will be equal in size to ElementSize * ElementCount.
  * @param IsPointerType Indicates if this Hashtable will hold pointer types.
  * @param Hashtable A pointer to a Hashtable in which to hold relevant data.
  */

@@ -12,6 +12,23 @@
 #include "Systems/TextureSystem.h"
 
 #include "Systems/ResourceSystem.h"
+#include "Systems/ShaderSystem.h"
+
+typedef struct MaterialShaderUniformLocations {
+    UInt16 Projection;
+    UInt16 View;
+    UInt16 DiffuseColor;
+    UInt16 DiffuseTexture;
+    UInt16 Model;
+} MaterialShaderUniformLocations;
+
+typedef struct UIShaderUniformLocations {
+    UInt16 Projection;
+    UInt16 View;
+    UInt16 DiffuseColor;
+    UInt16 DiffuseTexture;
+    UInt16 Model;
+} UIShaderUniformLocations;
 
 typedef struct MaterialSystemState {
     MaterialSystemConfig Config;
@@ -22,6 +39,14 @@ typedef struct MaterialSystemState {
 
     // Hashtable for material lookups.
     Hashtable RegisteredMaterialTable;
+
+    // Known locations for the material shader.
+    MaterialShaderUniformLocations MaterialLocations;
+    UInt32 MaterialShaderID;
+
+    // Known locations for the UI shader.
+    UIShaderUniformLocations UILocations;
+    UInt32 UIShaderID;
 } MaterialSystemState;
 
 typedef struct MaterialReference {
@@ -55,6 +80,14 @@ Bool8 MaterialSystemInitialize(UInt64* MemoryRequirement, void* State, MaterialS
 
     StatePtr = State;
     StatePtr->Config = Config;
+
+    StatePtr->MaterialShaderID = InvalidID;
+    StatePtr->MaterialLocations.DiffuseColor = InvalidIDUInt16;
+    StatePtr->MaterialLocations.DiffuseTexture = InvalidIDUInt16;
+
+    StatePtr->UIShaderID = InvalidID;
+    StatePtr->UILocations.DiffuseColor = InvalidIDUInt16;
+    StatePtr->UILocations.DiffuseTexture = InvalidIDUInt16;
 
     // The array block is after the state. Already allocated, so just set the pointer.
     void* ArrayBlock = State + StructRequirement;
@@ -166,6 +199,25 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
                 return nullptr;
             }
 
+            // Get the uniform indices.
+            Shader* ShaderPtr = ShaderSystemGetByID(M->ShaderID);
+            // Save off the locations for known types for quick lookups.
+            if (StatePtr->MaterialShaderID == InvalidID && StringsEqual(Config.ShaderName, BuiltinShaderNameMaterial)) {
+                StatePtr->MaterialShaderID = ShaderPtr->ID;
+                StatePtr->MaterialLocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
+                StatePtr->MaterialLocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
+                StatePtr->MaterialLocations.DiffuseColor = ShaderSystemUniformIndex(ShaderPtr, "DiffuseColor");
+                StatePtr->MaterialLocations.DiffuseTexture = ShaderSystemUniformIndex(ShaderPtr, "DiffuseTexture");
+                StatePtr->MaterialLocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
+            } else if (StatePtr->UIShaderID == InvalidID && StringsEqual(Config.ShaderName, BuiltinShaderNameUI)) {
+                StatePtr->UIShaderID = ShaderPtr->ID;
+                StatePtr->UILocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
+                StatePtr->UILocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
+                StatePtr->UILocations.DiffuseColor = ShaderSystemUniformIndex(ShaderPtr, "DiffuseColor");
+                StatePtr->UILocations.DiffuseTexture = ShaderSystemUniformIndex(ShaderPtr, "DiffuseTexture");
+                StatePtr->UILocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
+            }
+
             if (M->Generation == InvalidID) {
                 M->Generation = 0;
             } else {
@@ -227,6 +279,58 @@ void MaterialSystemRelease(const char* Name)
     }
 }
 
+#define MaterialApplyOrFail(Expression)                  \
+    if (!Expression) {                                      \
+        FLERROR("Failed to apply material: %s", Expression); \
+        return false;                                 \
+    }
+
+Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View) {
+    if (ShaderID == StatePtr->MaterialShaderID) {
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Projection, Projection));
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.View, View));
+    } else if (ShaderID == StatePtr->UIShaderID) {
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.Projection, Projection));
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.View, View));
+    } else {
+        FLERROR("MaterialSystemApplyGlobal(): Unrecognized shader id '%d' ", ShaderID);
+        return false;
+    }
+    MaterialApplyOrFail(ShaderSystemApplyGlobal());
+    return true;
+}
+
+Bool8 MaterialSystemApplyInstance(Material* MaterialPtr) {
+    // Apply instance-level uniforms.
+    MaterialApplyOrFail(ShaderSystemBindInstance(MaterialPtr->InternalID));
+    if (MaterialPtr->ShaderID == StatePtr->MaterialShaderID) {
+        // Material shader
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseColor, &MaterialPtr->BaseColor));
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
+    } else if (MaterialPtr->ShaderID == StatePtr->UIShaderID) {
+        // UI shader
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseColor, &MaterialPtr->BaseColor));
+        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
+    } else {
+        FLERROR("MaterialSystemApplyInstance(): Unrecognized shader id '%d' on shader '%s'.", MaterialPtr->ShaderID, MaterialPtr->Name);
+        return false;
+    }
+    MaterialApplyOrFail(ShaderSystemApplyInstance());
+
+    return true;
+}
+
+Bool8 MaterialSystemApplyLocal(Material* MaterialPtr, const Mat4* Model) {
+    if (MaterialPtr->ShaderID == StatePtr->MaterialShaderID) {
+        return ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Model, Model);
+    } else if (MaterialPtr->ShaderID == StatePtr->UIShaderID) {
+        return ShaderSystemUniformSetByIndex(StatePtr->UILocations.Model, Model);
+    }
+
+    FLERROR("Unrecognized shader id '%d'", MaterialPtr->ShaderID);
+    return false;
+}
+
 Material* MaterialSystemGetDefault()
 {
     if (StatePtr)
@@ -246,7 +350,7 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
     StringNcopy(M->Name, Config.Name, MaterialNameMaxLength);
 
     // Type
-    M->Type = Config.Type;
+    M->ShaderID = ShaderSystemGetID(Config.ShaderName);
 
     // Base color
     M->BaseColor = Config.BaseColor;
@@ -270,7 +374,12 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
     // TODO: Other maps like normals
 
     // Send it to renderer to acquire resources
-    if (!CrystalCreateMaterial(M))
+    Shader* Shader = ShaderSystemGet(Config.ShaderName);
+    if (!Shader) {
+        FLERROR("Unable to load material because its shader was not found: '%s'. This is likely a problem with the material asset.", Config.ShaderName);
+        return false;
+    }
+    if (!CrystalShaderAcquireInstanceResources(Shader, &M->InternalID))
     {
         FLERROR("Failed to acquire crystal's resources for material '%s'", M->Name);
         return false;
@@ -288,7 +397,10 @@ void DestroyMaterial(Material* M)
         TextureSystemRelease(M->BaseColorMap.Texture->Name);
     }
 
-    CrystalDestroyMaterial(M);
+    if (M->ShaderID != InvalidID && M->InternalID != InvalidID) {
+        CrystalShaderReleaseInstanceResources(ShaderSystemGetByID(M->ShaderID), M->InternalID);
+        M->ShaderID = InvalidID;
+    }
 
     FMZeroMemory(M, sizeof(Material));
     M->ID = InvalidID;
@@ -306,7 +418,8 @@ Bool8 CreateDefaultMaterial(MaterialSystemState* State)
     State->DefaultMaterial.BaseColorMap.Use = TEXTURE_USE_MAP_DIFFUSE;
     State->DefaultMaterial.BaseColorMap.Texture = TextureSystemGetDefault();
 
-    if (!CrystalCreateMaterial(&State->DefaultMaterial))
+    Shader* Shader = ShaderSystemGet(BuiltinShaderNameMaterial);
+    if (!CrystalShaderAcquireInstanceResources(Shader, &State->DefaultMaterial.InternalID))
     {
         FLFATAL("Failed to acquire crystal's resources for default material. Application cannot continue");
         return false;

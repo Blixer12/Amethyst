@@ -8,7 +8,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -16,8 +16,8 @@
 
 #include "CrystalDef.inl"
 
-struct PlatformState;
-struct StaticMeshData;
+struct Shader;
+struct ShaderUniform;
 
 /**
  * @brief Initializes Crystal's frontend/system. Should be called twice - once
@@ -76,21 +76,6 @@ void CrystalCreateTexture(const UInt8* Pixels, struct Texture* Texture);
 void CrystalDestroyTexture(struct Texture* Texture);
 
 /**
- * @brief Creates a new material instance, acquiring GPU resources.
- * 
- * @param Material A pointer to the material to load.
- * @return True on success; otherwise false.
- */
-Bool8 CrystalCreateMaterial(struct Material* Material);
-
-/**
- * @brief Destroys the given material, releasing GPU resources.
- * 
- * @param Material A pointer to the material to unload.
- */
-void CrystalDestroyMaterial(struct Material* Material);
-
-/**
  * @brief Acquiores GPU resources and uploads geometry data.
  * 
  * @param Geometry A pointer to the geometry to acquire resources for.
@@ -110,3 +95,109 @@ Bool8 CrystalCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32
  * @param Geometry A pointer to the geometry to be destroyed.
  */
 void CrystalDestroyGeometry(struct Geometry* Geometry);
+
+/**
+ * @brief 
+ * 
+ * @param Name The name of the renderpass whose identifier to obtain.
+ * @param RenderpassID A pointer to hold the renderpass id.
+ * @return True if found, otherwise false 
+ */
+Bool8 CrystalRenderpassID(const char* Name, UInt8* RenderpassID);
+
+/**
+ * @brief Creates internal shader resources using the provided parameters.
+ * 
+ * @param Shader A pointer to the shader.
+ * @param RenderpassID The identifier of the renderpass to be associated with the shader.
+ * @param StageCount The total number of stages.
+ * @param StageFilenames An array of shader stage filenames to be loaded. Should align with stages array.
+ * @param Stages A array of ShaderStages indicating what render stages (vertex, fragment, etc.) used in this shader.
+ * @returns Bool8 True on success; otherwise false.
+ */
+Bool8 CrystalShaderCreate(struct Shader* Shader, UInt8 RenderpassID, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
+
+/**
+ * @brief Destroys the given shader and releases any resources held by it.
+ * @param ShaderID A pointer to the shader to be destroyed.
+ */
+void CrystalShaderDestroy(struct Shader* Shader);
+
+/**
+ * @brief Initializes a configured shader. Will be automatically destroyed if this step fails.
+ * Must be done after vulkan_shader_create().
+ *
+ * @param ShaderID A pointer to the shader to be initialized.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderInitialize(struct Shader* Shader);
+
+/**
+ * @brief Uses the given shader, activating it for updates to attributes, uniforms and such,
+ * and for use in draw calls.
+ *
+ * @param ShaderID A pointer to the shader to be used.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderUse(struct Shader* Shader);
+
+/**
+ * @brief Binds global resources for use and updating.
+ *
+ * @param ShaderID A pointer to the shader whose globals are to be bound.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderBindGlobals(struct Shader* Shader);
+
+/**
+ * @brief Binds instance resources for use and updating.
+ *
+ * @param ShaderID A pointer to the shader whose instance resources are to be bound.
+ * @param InstanceID The identifier of the instance to be bound.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderBindInstance(struct Shader* Shader, UInt32 InstanceID);
+
+/**
+ * @brief Applies global data to the uniform buffer.
+ *
+ * @param ShaderID A pointer to the shader to apply the global data for.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderApplyGlobals(struct Shader* Shader);
+
+/**
+ * @brief Applies data for the currently bound instance.
+ *
+ * @param ShaderID A pointer to the shader to apply the instance data for.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderApplyInstance(struct Shader* Shader);
+
+/**
+ * @brief Acquires internal instance-level resources and provides an instance id.
+ *
+ * @param ShaderID A pointer to the shader to acquire resources from.
+ * @param InstanceID A pointer to hold the new instance identifier.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderAcquireInstanceResources(struct Shader* Shader, UInt32* InstanceID);
+
+/**
+ * @brief Releases internal instance-level resources for the given instance id.
+ *
+ * @param ShaderID A pointer to the shader to release resources from.
+ * @param InstanceID The instance identifier whose resources are to be released.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalShaderReleaseInstanceResources(struct Shader* Shader, UInt32 InstanceID);
+
+/**
+ * @brief Sets the uniform of the given shader to the provided value.
+ * 
+ * @param Shader A ponter to the shader.
+ * @param Uniform A constant pointer to the uniform.
+ * @param Value A pointer to the value to be set.
+ * @return Bool8 True on success; otherwise false.
+ */
+Bool8 CrystalSetUniform(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);

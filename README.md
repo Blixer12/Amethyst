@@ -1,17 +1,16 @@
-# Fractal Engine
-Fractal Engine is a new and upcoming game engine developed by me! (Blixer12)
+# Amethyst (Formaly Fractal Engine)
+Amethyst is a new and upcoming game engine developed by me! (Blixer12)
 although not feature rich as of now, i hope i will be able to use it for a game
 i am planning to make that will function like Rec Room!
 
-"Fractal" is a mathematical term that i chose since i always thought
-they made some of the coolest patterns, like the mandelbrot set and serpinskis triangle!
+Amethyst is purple, and i love the color purple, plus it refracts light!
 
 # Features
 These are some features currently in the project as of now
 I am planning to add more, and list a roadmap of it!
 
 ## Platforms
-Currently Windows and Linux as of now
+Currently Windows and Linux as of now, but,
 I plan on supporting MacOS, IOS, and Android
 as well as some game consoles like Xbox and what not
 
@@ -41,7 +40,7 @@ These are some dependencies needed for the project to build and/or run
 This is by no means a detailed guide on how to build the engine itself, just a simplification
 However it should work for most ang get it hopefully working for anyone
 1. Make sure you got the dependencies above
-2. Clone the repo [https://github.com/Blixer12/FractalEngine.git](https://github.com/Blixer12/FractalEngine.git)
+2. Clone the repo [https://github.com/Blixer12/Amethyst.git](https://github.com/Blixer12/Amethyst.git)
 3. After the cloning, run `BuildAll.bat` if on Windows, Linux is `BuildAll.sh` if Make was installed; if not, run the (maybe deprecated) Build.bat or Build.sh in the subfolders
 
 ## Roadmap
@@ -78,6 +77,6 @@ linux function.
 # Credits
 
 > **Note:** Although this project is very similar to the Kohi codebase right now, I am actively building on top of it to make Fractal Engine my own! 
-> The Kohi %Game Engine series is a fantastic resource if you want to learn how to build an engine from scratch. Like how i am!
+> The Kohi %Game Engine series is a fantastic resource if you want to learn how to build an engine from scratch. Like how I am!
 
-Check out the [Kohi %Game Engine Series on YouTube](https://www.youtube.com/playlist?list=PLv8Ddw9K0JPg1BEO-RS-0MYs423cvLVtj) by Travis Vroman, and don't be afraid to ask me for help, because hopefully i will be the master at codding a game engine!
+Check out the [Kohi %Game Engine Series on YouTube](https://www.youtube.com/playlist?list=PLv8Ddw9K0JPg1BEO-RS-0MYs423cvLVtj) by Travis Vroman, and don't be afraid to ask me for help, because hopefully i will be the master at coding a game engine!

@@ -10,7 +10,7 @@ COMPILER_FLAGS := /Z7 /W4 /WX /TC -Werror=vla /std:clatest /clang:-MMD /clang:-M
 INCLUDE_FLAGS := /IEngine\src /ITests\src /I"$(VULKAN_SDK)\Include"
 
 # Linker flags
-LINKER_FLAGS := /link /DEBUG /PDB:"$(BUILD_DIR)\$(ASSEMBLY).pdb" /LIBPATH:"$(BUILD_DIR)" Fractal.lib user32.lib /OUT:"$(BUILD_DIR)\$(ASSEMBLY)$(EXTENSION)"
+LINKER_FLAGS := /link /DEBUG /PDB:"$(BUILD_DIR)\$(ASSEMBLY).pdb" /LIBPATH:"$(BUILD_DIR)" Amethyst.lib user32.lib /OUT:"$(BUILD_DIR)\$(ASSEMBLY)$(EXTENSION)"
 DEFINES := /D_DEBUG /DFIMPORT /D_CRT_SECURE_NO_WARNINGS
 
 # Recursive wildcard function for nested test suites

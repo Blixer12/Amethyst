@@ -1,0 +1,24 @@
+# Shader file example
+
+[Info]
+Version = 1.0
+Name = Shader.Builtin.UI
+Renderpass = Renderpass.Builtin.UI
+Stages = Vertex, Fragment
+StageFiles = Shaders/Builtin.UIShader.vert.spv, Shaders/Builtin.UIShader.frag.spv
+UseInstance = True
+UseLocal = True
+
+# Attributes: Type, Name
+[Attributes]
+Attribute = Vec2, InPosition
+Attribute = Vec2, InTexcoord
+
+# Uniforms: Type, Scope, Name
+# NOTE: For Scope: 0 = Global, 1 = Instance, 2 = Local
+[Uniforms]
+Uniform = Mat4, 0, Projection
+Uniform = Mat4, 0, View
+Uniform = Vec4, 1, DiffuseColor
+Uniform = Sampler, 1, DiffuseTexture
+Uniform = Mat4, 2, Model

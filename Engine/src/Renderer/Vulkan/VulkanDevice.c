@@ -591,57 +591,74 @@ for (UInt32 i = 0; i < QueueFamilyCount; ++i) {
     if (SupportsPresent)                                     ++CurrentTransferScore;
 
     // 1. GRAPHICS QUEUE
-    if (QueueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+    if (QueueInfo->GraphicsFamilyIndex == (UInt32)-1 && QueueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
         if (QueueInfo->GraphicsFamilyIndex == (UInt32)-1) {
-            QueueInfo->GraphicsFamilyIndex = i;
-        }
-        
-        // Prefer assigning Present to the same index as Graphics if supported
-        if (SupportsPresent && QueueInfo->PresentFamilyIndex == (UInt32)-1) {
-            QueueInfo->PresentFamilyIndex = i;
-        }
-    }
+                QueueInfo->GraphicsFamilyIndex = i;
 
-    // 2. PRESENT QUEUE (Fallback if Graphics queue family didn't support present)
-    if (SupportsPresent && QueueInfo->PresentFamilyIndex == (UInt32)-1) {
-        QueueInfo->PresentFamilyIndex = i;
-    }
-
-    // 3. ASYNC COMPUTE QUEUE
-    if (QueueFamilies[i].queueFlags & VK_QUEUE_COMPUTE_BIT) {
-        Bool8 HasGraphics = (QueueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0;
-        Bool8 AlreadyFoundAsync = false;
-        
-        if (QueueInfo->ComputeFamilyIndex != (UInt32)-1) {
-            AlreadyFoundAsync = (QueueFamilies[QueueInfo->ComputeFamilyIndex].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0;
+                // If also a present queue, this prioritizes grouping of the 2.
+                VkBool32 SupportsPresent = VK_FALSE;
+                VK_CHECK(vkGetPhysicalDeviceSurfaceSupportKHR(Device, i, Surface, &SupportsPresent));
+                if (SupportsPresent) {
+                    QueueInfo->PresentFamilyIndex = i;
+                    ++CurrentTransferScore;
+            }
         }
 
-        // Prefer compute queues that do NOT have graphics capability (Async Compute)
-        if (!HasGraphics && !AlreadyFoundAsync) {
-            QueueInfo->ComputeFamilyIndex = i;
-        } else if (QueueInfo->ComputeFamilyIndex == (UInt32)-1) {
-            QueueInfo->ComputeFamilyIndex = i;
-        }
-    }
+        // If a present queue hasn't been found, iterate again and take the first one.
+    // This should only happen if there is a queue that supports graphics but NOT
+    // present.
+    if (QueueInfo->PresentFamilyIndex == (UInt32)-1) {
+        for (UInt32 i = 0; i < QueueFamilyCount; ++i) {
+            VkBool32 SupportsPresent = VK_FALSE;
+            VK_CHECK(vkGetPhysicalDeviceSurfaceSupportKHR(Device, i, Surface, &SupportsPresent));
+            if (SupportsPresent) {
+                QueueInfo->PresentFamilyIndex = i;
 
-    // 4. DEDICATED TRANSFER QUEUE
-    if (QueueFamilies[i].queueFlags & VK_QUEUE_TRANSFER_BIT) {
-        if (CurrentTransferScore < MinTransferScore) {
-            MinTransferScore = CurrentTransferScore;
-            QueueInfo->TransferFamilyIndex = i;
+                // If they differ, bleat about it and move on. This is just here for troubleshooting
+                // purposes.
+                if (QueueInfo->PresentFamilyIndex != QueueInfo->GraphicsFamilyIndex) {
+                    FLWARN("Warning: Different queue index used for present vs graphics: %u.", i);
+                }
+                break;
+            }
         }
     }
 
-    // Logging
-    FLDEBUG("    Queue [%d]:   Graphics: %s | Present: %s | Compute: %s | Transfer: %s (Score: %d)", 
-        i,
-        (QueueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) ? "YES" : "NO ",
-        SupportsPresent ? "YES" : "NO ",
-        (QueueFamilies[i].queueFlags & VK_QUEUE_COMPUTE_BIT) ? "YES" : "NO ",
-        (QueueFamilies[i].queueFlags & VK_QUEUE_TRANSFER_BIT) ? "YES" : "NO ",
-        CurrentTransferScore
-    );
-}
+        // 3. ASYNC COMPUTE QUEUE
+        if (QueueFamilies[i].queueFlags & VK_QUEUE_COMPUTE_BIT) {
+             Bool8 HasGraphics = (QueueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0;
+             Bool8 AlreadyFoundAsync = false;
+
+             if (QueueInfo->ComputeFamilyIndex != (UInt32)-1) {
+                 AlreadyFoundAsync = (QueueFamilies[QueueInfo->ComputeFamilyIndex].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0;
+             }
+
+            // Prefer compute queues that do NOT have graphics capability (Async Compute)
+            if (!HasGraphics && !AlreadyFoundAsync) {
+                QueueInfo->ComputeFamilyIndex = i;
+            } else if (QueueInfo->ComputeFamilyIndex == (UInt32)-1) {
+                QueueInfo->ComputeFamilyIndex = i;
+            }
+        }
+
+        // 4. DEDICATED TRANSFER QUEUE
+        if (QueueFamilies[i].queueFlags & VK_QUEUE_TRANSFER_BIT) {
+            if (CurrentTransferScore < MinTransferScore) {
+                MinTransferScore = CurrentTransferScore;
+                QueueInfo->TransferFamilyIndex = i;
+            }
+        }
+
+        // Logging
+        FLDEBUG("    Queue [%d]:   Graphics: %s | Present: %s | Compute: %s | Transfer: %s (Score: %d)", 
+            i,
+            (QueueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) ? "YES" : "NO ",
+            SupportsPresent ? "YES" : "NO ",
+            (QueueFamilies[i].queueFlags & VK_QUEUE_COMPUTE_BIT) ? "YES" : "NO ",
+            (QueueFamilies[i].queueFlags & VK_QUEUE_TRANSFER_BIT) ? "YES" : "NO ",
+            CurrentTransferScore
+        );
+    }
 
     FLDEBUG("GPU [%s] Queue Selection Result -> Graphics: %s (%d) | Present: %s (%d) | Compute: %s (%d) | Transfer: %s (%d)",
         Properties->deviceName,
@@ -665,70 +682,73 @@ for (UInt32 i = 0; i < QueueFamilyCount; ++i) {
 
         VulkanDeviceQuerySwapchainSupport(Device, Surface, SwapchainSupport);
 
-        if (SwapchainSupport->FormatCount < 1 || SwapchainSupport->PresentModeCount < 1)
-        {
-            if(SwapchainSupport->Formats) FMFree(SwapchainSupport->Formats, sizeof(VkSurfaceFormatKHR) *SwapchainSupport->FormatCount, MEMORY_TAG_RENDERER);
-            if(SwapchainSupport->PresentModes) FMFree(SwapchainSupport->PresentModes, sizeof(VkPresentModeKHR) *SwapchainSupport->PresentModeCount, MEMORY_TAG_RENDERER);
-            FLINFO("Required Swapchain support not present, skipping device");
-            return false;
-        }
-
-        if (Requirements->DeviceExtensionNames)
-        {
-            UInt32 AvailableExtensionCount = 0;
-            VkExtensionProperties* AvailableExtensions = 0;
-            VK_CHECK(vkEnumerateDeviceExtensionProperties(Device, 0, &AvailableExtensionCount, 0));
-            if (AvailableExtensionCount != 0)
+            if (SwapchainSupport->FormatCount < 1 || SwapchainSupport->PresentModeCount < 1)
             {
-                AvailableExtensions = FMAllocate(sizeof(VkExtensionProperties) * AvailableExtensionCount, MEMORY_TAG_RENDERER);
-                VK_CHECK(vkEnumerateDeviceExtensionProperties(Device, 0, &AvailableExtensionCount, AvailableExtensions));
-
-                UInt32 RequiredExtensionCount = (UInt32)VectorSize(Requirements->DeviceExtensionNames);
-                for (UInt32 i = 0; i < RequiredExtensionCount; ++i) {
-                    Bool8 Found = false;
-                    for (UInt32 j = 0; j < AvailableExtensionCount; ++j) {
-                        if (StringsEqual(Requirements->DeviceExtensionNames[i], AvailableExtensions[j].extensionName)) {
-                            Found = true;
-                            break;
-                        }
-                    }
-                    if (!Found) {
-                        FLWARN("Missing required extension: %s", Requirements->DeviceExtensionNames[i]);
-                        FMFree(AvailableExtensions, sizeof(VkExtensionProperties) * AvailableExtensionCount, MEMORY_TAG_RENDERER);
-                        return false;
-                    }
-                }
+                if(SwapchainSupport->Formats) FMFree(SwapchainSupport->Formats, sizeof(VkSurfaceFormatKHR) *SwapchainSupport->FormatCount, MEMORY_TAG_RENDERER);
+                if(SwapchainSupport->PresentModes) FMFree(SwapchainSupport->PresentModes, sizeof(VkPresentModeKHR) *SwapchainSupport->PresentModeCount, MEMORY_TAG_RENDERER);
+                FLINFO("Required Swapchain support not present, skipping device");
+                return false;
             }
 
-            FMFree(AvailableExtensions, sizeof(VkExtensionProperties) * AvailableExtensionCount, MEMORY_TAG_RENDERER);
-        }
-        
-        VkPhysicalDeviceVulkan13Features Req13Features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
-        VkPhysicalDeviceFeatures2 ReqFeatures2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &Req13Features };
-        vkGetPhysicalDeviceFeatures2(Device, &ReqFeatures2);
+            if (Requirements->DeviceExtensionNames)
+            {
+                UInt32 AvailableExtensionCount = 0;
+                VkExtensionProperties* AvailableExtensions = 0;
+                VK_CHECK(vkEnumerateDeviceExtensionProperties(Device, 0, &AvailableExtensionCount, 0));
+                if (AvailableExtensionCount != 0)
+                 {
+                     AvailableExtensions = FMAllocate(sizeof(VkExtensionProperties) * AvailableExtensionCount, MEMORY_TAG_RENDERER);
+                     VK_CHECK(vkEnumerateDeviceExtensionProperties(Device, 0, &AvailableExtensionCount, AvailableExtensions));
 
-        if (Requirements->DynamicRendering && !Req13Features.dynamicRendering) {
-            FLWARN("Device [%s] dropped: Core Dynamic Rendering (Vulkan 1.3) unsupported.", Properties->deviceName);
+                     UInt32 RequiredExtensionCount = (UInt32)VectorSize(Requirements->DeviceExtensionNames);
+                     for (UInt32 i = 0; i < RequiredExtensionCount; ++i) {
+                         Bool8 Found = false;
+                         for (UInt32 j = 0; j < AvailableExtensionCount; ++j) {
+                             if (StringsEqual(Requirements->DeviceExtensionNames[i], AvailableExtensions[j].extensionName)) {
+                                 Found = true;
+                                 break;
+                             }
+                         }
+                         if (!Found) {
+                             FLWARN("Missing required extension: %s", Requirements->DeviceExtensionNames[i]);
+                             FMFree(AvailableExtensions, sizeof(VkExtensionProperties) * AvailableExtensionCount, MEMORY_TAG_RENDERER);
+                             return false;
+                         }
+                    }
+                }
+
+                FMFree(AvailableExtensions, sizeof(VkExtensionProperties) * AvailableExtensionCount, MEMORY_TAG_RENDERER);
+            }
+
+            VkPhysicalDeviceVulkan13Features Req13Features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
+            VkPhysicalDeviceFeatures2 ReqFeatures2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &Req13Features };
+            vkGetPhysicalDeviceFeatures2(Device, &ReqFeatures2);
+
+            if (Requirements->DynamicRendering && !Req13Features.dynamicRendering) {
+                FLWARN("Device [%s] dropped: Core Dynamic Rendering (Vulkan 1.3) unsupported.", Properties->deviceName);
+                return false;
+            }
+
+            if (Requirements->Synchronization2 && !Req13Features.synchronization2) {
+                FLWARN("Device [%s] dropped: Core Synchronization2 (Vulkan 1.3) unsupported.", Properties->deviceName);
+                return false;
+            }
+
+            if (Requirements->SamplerAnisotropy && !Features->samplerAnisotropy) 
+            {
+                FLWARN("Device [%s] dropped: Device does not support SamplerAnisotropy.", Properties->deviceName);
+                return false;
+            }
+
+            return true; 
+        } else {
+            FLWARN("Device [%s] dropped: Missing required hardware to run.", Properties->deviceName);
             return false;
         }
-
-        if (Requirements->Synchronization2 && !Req13Features.synchronization2) {
-            FLWARN("Device [%s] dropped: Core Synchronization2 (Vulkan 1.3) unsupported.", Properties->deviceName);
-            return false;
-        }
-
-        if (Requirements->SamplerAnisotropy && !Features->samplerAnisotropy) 
-        {
-            FLWARN("Device [%s] dropped: Device does not support SamplerAnisotropy.", Properties->deviceName);
-            return false;
-        }
-
-        return true; 
-    } else {
-        FLWARN("Device [%s] dropped: Missing required hardware to run.", Properties->deviceName);
-        return false;
-    }
     
+    }
+
+    return true;
 }
 
 Int32 ScorePhysicalDevice(

@@ -5,7 +5,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -21,7 +21,8 @@
  * @param Usage The buffer usage flags (VkBufferUsageFlagBits)
  * @param MemoryPropertyFlags The memory property flags.
  * @param BindOnCreate Indicates if this buffer should bind on creation.
- * @param OutBuffer A pointer to hold the newly-created buffer.
+ * @param UseFreelist Indicates if a freelist should be used. If not, allocate/free functions should also not be used.
+ * @param Buffer A pointer to hold the newly-created buffer.
  * @return True on success; otherwise false.
  */
 Bool8 VulkanBufferCreate(
@@ -30,7 +31,8 @@ Bool8 VulkanBufferCreate(
     VkBufferUsageFlagBits Usage,
     UInt32 MemoryPropertyFlags,
     Bool8 BindOnCreate,
-    VulkanBuffer* OutBuffer);
+    Bool8 UseFreelist,
+    VulkanBuffer* Buffer);
 
 /**
  * @brief Destroys the given buffer.

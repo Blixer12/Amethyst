@@ -12,7 +12,7 @@ while IFS= read -r -d '' file; do
     cFilenames="$cFilenames $file"
 done < <(find ./Engine/src -name "*.c" -print0)
 
-assembly="Fractal"
+assembly="Amethyst"
 
 # Compiler flags for Clang: 
 # -g (debug symbols), -shared (build DLL/shared library), -fPIC (position-independent code, required for shared libs)

@@ -4,6 +4,12 @@
 #include "Math/MathDef.h"
 #include "Resources/ResourceDef.h"
 
+constexpr char BuiltinShaderNameMaterial[] = "Shader.Builtin.Material";
+constexpr char BuiltinShaderNameUI[] = "Shader.Builtin.UI";
+
+struct Shader;
+struct ShaderUniform;
+
 typedef enum CrystalBackckendType {
     // Modern APIs
     CRYSTAL_BACKEND_TYPE_VULKAN,
@@ -24,7 +30,6 @@ typedef enum BuiltinRenderpass {
     BUILTIN_RENDERPASS_WORLD = 0x01,
     BUILTIN_RENDERPASS_UI = 0x02
 } BuiltinRenderpass; 
-
 
 /**
  * @brief A generic "interface" for the backend. Crystal backend
@@ -83,29 +88,6 @@ typedef struct CrystalBackend {
      */
     Bool8 (*EndFrame)(struct CrystalBackend* Backend, Float32 DeltaTime);
 
-
-    /**
-     * @brief Updates global state items, such as view and projection. Should only be called
-     * while in the world renderpass.
-     * 
-     * @param Projection The projection matrix to be set.
-     * @param View The view matrix to be set.
-     * @param ViewPosition The view position (camera position) to be set.
-     * @param AmbientColor THe ambient world color.
-     * @param Mode The render mode.
-     */
-    void (*UpdateGlobalWorldState)(Mat4 Projection, Mat4 View, Vec3 ViewPosition, Vec4 AmbientColor, Int32 Mode);
-
-    /**
-     * @brief Updates global state items for the UI, such as view and projection. Should only be
-     * called while in the UI renderpass.
-     * 
-     * @param Projection The projection matrix to be set.
-     * @param View The view matrix to be set.
-     * @param Mode The render mode.
-     */
-    void (*UpdateGlobalUIState)(Mat4 Projection, Mat4 View, Int32 Mode);
-
     /**
      * @brief Begins a renderpass with the given id.
      * 
@@ -148,21 +130,6 @@ typedef struct CrystalBackend {
     void (*DestroyTexture)(struct Texture* Texture);
 
     /**
-     * @brief Creates a material, acquiring required internal resources.
-     * 
-     * @param Material A pointer to the material to hold the resources.
-     * @return True on success; otherwise false.
-     */
-    Bool8 (*CreateMaterial)(struct Material* Material);
-
-    /**
-     * @brief Destroys a texture, releasing required internal resouces.
-     * 
-     * @param Material A pointer to the material whose resources should be released.
-     */
-    void (*DestroyMaterial)(struct Material* Material);
-
-    /**
      * @brief Creates Vulkan-specific internal resources for the given geometry using
      * the data provided.
      * 
@@ -183,6 +150,104 @@ typedef struct CrystalBackend {
      * @param Geometry A pointer to the geometry to be destroyed.
      */
     void (*DestroyGeometry)(struct Geometry* Geometry);
+
+   /**
+     * @brief Creates internal shader resources using the provided parameters.
+     * 
+     * @param Shader A pointer to the shader.
+     * @param RenderpassID The identifier of the renderpass to be associated with the shader.
+     * @param StageCount The total number of stages.
+     * @param StageFilenames An array of shader stage filenames to be loaded. Should align with stages array.
+     * @param Stages A array of ShaderStages indicating what render stages (vertex, fragment, etc.) used in this shader.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*ShaderCreate)(struct Shader* Shader, UInt8 RenderpassID, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
+
+    /**
+     * @brief Destroys the given shader and releases any resources held by it.
+     * @param ShaderID A pointer to the shader to be destroyed.
+     */
+    void (*ShaderDestroy)(struct Shader* Shader);
+
+    /**
+     * @brief Initializes a configured shader. Will be automatically destroyed if this step fails.
+     * Must be done after CrystalShaderCreate().
+     *
+     * @param Shader A pointer to the shader to be initialized.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderInitialize)(struct Shader* Shader);
+
+    /**
+     * @brief Uses the given shader, activating it for updates to attributes, uniforms and such,
+     * and for use in draw calls.
+     *
+     * @param Shader A pointer to the shader to be used.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderUse)(struct Shader* Shader);
+
+    /**
+     * @brief Binds global resources for use and updating.
+     *
+     * @param Shader A pointer to the shader whose globals are to be bound.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderBindGlobals)(struct Shader* Shader);
+
+    /**
+     * @brief Binds instance resources for use and updating.
+     *
+     * @param Shader A pointer to the shader whose instance resources are to be bound.
+     * @param InstanceID The identifier of the instance to be bound.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderBindInstance)(struct Shader* Shader, UInt32 InstanceID);
+
+    /**
+     * @brief Applies global data to the uniform buffer.
+     *
+     * @param Shader A pointer to the shader to apply the global data for.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderApplyGlobals)(struct Shader* Shader);
+
+    /**
+     * @brief Applies data for the currently bound instance.
+     *
+     * @param Shader A pointer to the shader to apply the instance data for.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderApplyInstance)(struct Shader* Shader);
+
+    /**
+     * @brief Acquires internal instance-level resources and provides an instance id.
+     *
+     * @param Shader A pointer to the shader to acquire resources from.
+     * @param InstanceID A pointer to hold the new instance identifier.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderAcquireInstanceResources)(struct Shader* Shader, UInt32* InstanceID);
+
+    /**
+     * @brief Releases internal instance-level resources for the given instance id.
+     *
+     * @param Shader A pointer to the shader to release resources from.
+     * @param InstanceID The instance identifier whose resources are to be released.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*ShaderReleaseInstanceResources)(struct Shader* Shader, UInt32 InstanceID);
+    Bool8 (*ShaderSetSampler)(struct Shader* Shader, UInt32 Location, Texture* Texture);
+
+    /**
+     * @brief Sets the uniform of the given shader to the provided value.
+     * 
+     * @param Shader A ponter to the shader.
+     * @param Uniform A constant pointer to the uniform.
+     * @param Value A pointer to the value to be set.
+     * @return b8 True on success; otherwise false.
+     */
+    Bool8 (*ShaderSetUniform)(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);
 } CrystalBackend;
 
 typedef struct RenderPacket {

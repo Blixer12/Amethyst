@@ -1,12 +1,12 @@
 BUILD_DIR := bin
 OBJ_DIR := Object
 
-ASSEMBLY := FractalEngine
+ASSEMBLY := Amethyst
 EXTENSION := 
 
 COMPILER_FLAGS := -g -MD -Wall -Werror -std=c23 -fdeclspec -fPIC
 INCLUDE_FLAGS := -ILauncher/src -IEngine/src -I$(VULKAN_SDK)/include
-LINKER_FLAGS := -L./$(BUILD_DIR) -lFractal -Wl,-rpath,'$$ORIGIN'
+LINKER_FLAGS := -L./$(BUILD_DIR) -lAmethyst -Wl,-rpath,'$$ORIGIN'
 DEFINES := -D_DEBUG -DFIMPORT -D_GNU_SOURCE
 
 SRC_FILES := $(shell find Launcher/src -name "*.c" 2>/dev/null)

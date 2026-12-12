@@ -10,7 +10,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -25,6 +25,7 @@ typedef enum MemoryTag {
 
     MEMORY_TAG_ARRAY,
     MEMORY_TAG_VECTOR,
+    MEMORY_TAG_HASHTABLE,
     MEMORY_TAG_DICT,
     MEMORY_TAG_RING_QUEUE,
     MEMORY_TAG_BST,
@@ -32,6 +33,7 @@ typedef enum MemoryTag {
     MEMORY_TAG_APPLICATION,
     MEMORY_TAG_JOB,
     MEMORY_TAG_TEXTURE,
+    MEMORY_TAG_SHADER,
     MEMORY_TAG_MATERIAL_INSTANCE,
     MEMORY_TAG_RENDERER,
     MEMORY_TAG_GAME,
@@ -39,6 +41,7 @@ typedef enum MemoryTag {
     MEMORY_TAG_ENTITY,
     MEMORY_TAG_ENTITY_NODE,
     MEMORY_TAG_SCENE,
+    MEMORY_TAG_RESOURCE,
 
     // Allocators
     MEMORY_TAG_LINEAR_ALLOCATOR,

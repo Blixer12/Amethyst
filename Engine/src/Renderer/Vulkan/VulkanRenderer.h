@@ -7,7 +7,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -15,6 +15,9 @@
 
 #include "Renderer/CrystalBackend.h"
 #include "Resources/ResourceDef.h"
+
+struct Shader;
+struct ShaderUniform;
 
 /**
  * @brief Initializes the Vulkan backend.
@@ -53,27 +56,6 @@ void VulkanRendererOnResized(CrystalBackend* Backend, UInt16 Width, UInt16 Heigh
  */
 Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime);
 
-/**
- * @brief Updates global state items, such as view and projection. Should only be called
- * while in the world renderpass.
- * 
- * @param Projection The projection matrix to be set.
- * @param View The view matrix to be set.
- * @param ViewPosition The view position (camera position) to be set.
- * @param AmbientColor The ambient world colour.
- * @param Mode The render mode.
- */
-void VulkanRendererUpdateGlobalWorldState(Mat4 Projection, Mat4 View, Vec3 ViewPosition, Vec4 AmbientColor, Int32 Mode);
-
-/**
- * @brief Updates global state items for the UI, such as view and projection. Should only be
- * called while in the UI renderpass.
- * 
- * @param Projection The projection matrix to be set.
- * @param View The view matrix to be set.
- * @param Mode The render mode.
- */
-void VulkanRendererUpdateGlobalUIState(Mat4 Projection, Mat4 View, Int32 Mode);
 
 /**
  * @brief Performs routines required to draw a frame, such as presentation. Should only be called
@@ -126,21 +108,6 @@ void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture);
 void VulkanRendererDestroyTexture(Texture* Texture);
 
 /**
- * @brief Creates a material, acquiring required internal resources.
- * 
- * @param Material A pointer to the material to hold the resources.
- * @return True on success; otherwise false.
- */
-Bool8 VulkanRendererCreateMaterial(struct Material* Material);
-
-/**
- * @brief Destroys a texture, releasing required internal resources.
- * 
- * @param Material A pointer to the material whose resources should be released.
- */
-void VulkanRendererDestroyMaterial(struct Material* Material);
-
-/**
  * @brief Creates Vulkan-specific internal resources for the given geometry using
  * the data provided.
  * 
@@ -161,3 +128,17 @@ Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize,
  * @param Geometry A pointer to the geometry to be destroyed.
  */
 void VulkanRendererDestroyGeometry(struct Geometry* Geometry);
+
+Bool8 VulkanRendererShaderCreate(struct Shader* Shader, UInt8 RenderpassID, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
+void VulkanRendererShaderDestroy(struct Shader* Shader);
+
+Bool8 VulkanRendererShaderInitialize(struct Shader* Shader);
+Bool8 VulkanRendererShaderUse(struct Shader* Shader);
+Bool8 VulkanRendererShaderBindGlobals(struct Shader* Shader);
+Bool8 VulkanRendererShaderBindInstance(struct Shader* Shader, UInt32 InstanceID);
+Bool8 VulkanRendererShaderApplyGlobals(struct Shader* Shader);
+Bool8 VulkanRendererShaderApplyInstance(struct Shader* Shader);
+Bool8 VulkanRendererShaderAcquireInstanceResources(struct Shader* Shader, UInt32* InstanceID);
+Bool8 VulkanRendererShaderReleaseInstanceResources(struct Shader* Shader, UInt32 InstanceID);
+Bool8 VulkanRendererSetUniform(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);
+Bool8 VulkanRendererShaderSetSampler(struct Shader* Shader, UInt32 Location, Texture* Texture);

@@ -16,6 +16,7 @@ static const char* MemoryTagStrings[MEMORY_TAG_MAX_TAGS] = {
     "UNKNOWN         ",
     "ARRAY           ",
     "VECTOR          ",
+    "HASHTABLE       ",
     "DICT            ",
     "RING_QUEUE      ",
     "BST             ",
@@ -23,13 +24,15 @@ static const char* MemoryTagStrings[MEMORY_TAG_MAX_TAGS] = {
     "APPLICATION     ",
     "JOB             ",
     "TEXTURE         ",
-    "MAT_INST        ",
+    "SHADER          ",
+    "MATERIAL_INST   ",
     "RENDERER        ",
     "GAME            ",
     "TRANSFORM       ",
     "ENTITY          ",
     "ENTITY_NODE     ",
     "SCENE           ",
+    "RESOURCE        ",
     "LINEAR_ALLOCATOR"};
 
 typedef struct MemoryState {
@@ -97,7 +100,7 @@ void* FMAllocate(UInt64 Size, MemoryTag Tag)
         #endif
     }
 
-    void * Block = 0;
+    void* Block = nullptr;
     if (StatePtr)
     {
         StatePtr->Stats.TotalAllocated += Size;

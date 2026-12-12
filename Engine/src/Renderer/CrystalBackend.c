@@ -1,6 +1,7 @@
 #include "CrystalBackend.h"
 
 #include "Vulkan/VulkanRenderer.h"
+#include "Core/Memory.h"
 
 Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
 {
@@ -12,9 +13,6 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         Backend->BeginFrame = VulkanRendererBeginFrame;
         Backend->EndFrame = VulkanRendererEndFrame;
 
-        Backend->UpdateGlobalWorldState = VulkanRendererUpdateGlobalWorldState;
-        Backend->UpdateGlobalUIState = VulkanRendererUpdateGlobalUIState;
-
         Backend->Resized = VulkanRendererOnResized;
         
         Backend->DrawGeometry = VulkanRendererDrawGeometry;
@@ -25,11 +23,26 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         Backend->CreateTexture = VulkanRendererCreateTexture;
         Backend->DestroyTexture = VulkanRendererDestroyTexture;
 
-        Backend->CreateMaterial = VulkanRendererCreateMaterial;
-        Backend->DestroyMaterial = VulkanRendererDestroyMaterial;
-
         Backend->CreateGeometry = VulkanRendererCreateGeometry;
         Backend->DestroyGeometry = VulkanRendererDestroyGeometry;
+
+        Backend->ShaderCreate = VulkanRendererShaderCreate;
+        Backend->ShaderDestroy = VulkanRendererShaderDestroy;
+
+        Backend->ShaderInitialize = VulkanRendererShaderInitialize;
+        Backend->ShaderUse = VulkanRendererShaderUse;
+
+        Backend->ShaderSetUniform = VulkanRendererSetUniform;
+
+        Backend->ShaderBindGlobals = VulkanRendererShaderBindGlobals;
+        Backend->ShaderBindInstance = VulkanRendererShaderBindInstance;
+
+        Backend->ShaderApplyGlobals = VulkanRendererShaderApplyGlobals;
+        Backend->ShaderApplyInstance = VulkanRendererShaderApplyInstance;
+
+        Backend->ShaderAcquireInstanceResources = VulkanRendererShaderAcquireInstanceResources;
+        Backend->ShaderReleaseInstanceResources = VulkanRendererShaderReleaseInstanceResources;
+
 
         return true;
      }
@@ -39,28 +52,5 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
 
 void CrystalBackendDestroy(CrystalBackend* Backend)
 {
-    Backend->Initialize = 0;
-    Backend->Shutdown = 0;
-
-    Backend->BeginFrame = 0;
-    Backend->EndFrame = 0;
-
-    Backend->UpdateGlobalWorldState = 0;
-    Backend->UpdateGlobalUIState = 0;
-
-    Backend->BeginRenderpass = 0;
-    Backend->EndRenderpass = 0;
-
-    Backend->Resized = 0;
-
-    Backend->DrawGeometry = 0;
-
-    Backend->CreateTexture = 0;
-    Backend->DestroyTexture = 0;
-
-    Backend->CreateMaterial = 0;
-    Backend->DestroyMaterial = 0;
-
-    Backend->CreateGeometry = 0;
-    Backend->DestroyGeometry = 0;
+    FMZeroMemory(Backend, sizeof(CrystalBackend));
 }

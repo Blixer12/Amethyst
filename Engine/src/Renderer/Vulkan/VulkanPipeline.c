@@ -20,6 +20,8 @@ Bool8 VulkanGraphicsPipelineCreate(
     VkRect2D Scissor,
     Bool8 IsWireframe,
     Bool8 DepthTestEnable,
+    UInt32 PushConstantRangeCount,
+    Range* PushConstantRanges,
     VulkanPipeline* Pipeline) {
 
     VkPipelineViewportStateCreateInfo ViewportState = {0};
@@ -112,12 +114,27 @@ Bool8 VulkanGraphicsPipelineCreate(
     PipelineLayoutCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     
     // Push Constants
-    VkPushConstantRange PushConstant;
-    PushConstant.stageFlags = VK_SHADER_STAGE_VERTEX_BIT; //| VK_SHADER_STAGE_FRAGMENT_BIT;
-    PushConstant.offset = sizeof(Mat4) * 0;
-    PushConstant.size = sizeof(Mat4) * 2;
-    PipelineLayoutCreateInfo.pushConstantRangeCount = 1;
-    PipelineLayoutCreateInfo.pPushConstantRanges = &PushConstant;
+    if (PushConstantRanges > 0)
+    {
+        if (PushConstantRangeCount > 32) {
+            FLERROR("VulkanGraphicsPipelineCreate: cannot have more than 32 push constant ranges. Passed count: %i", PushConstantRangeCount);
+            return false;
+        }
+
+        // NOTE: 32 is the max number of ranges we can ever have, since spec only guarantees 128 bytes with 4-byte alignment.
+        VkPushConstantRange Ranges[32];
+        FMZeroMemory(Ranges, sizeof(VkPushConstantRange) * 32);
+        for (UInt32 i = 0; i < PushConstantRangeCount; ++i) {
+            Ranges[i].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+            Ranges[i].offset = PushConstantRanges[i].Offset;
+            Ranges[i].size = PushConstantRanges[i].Size;
+        }
+        PipelineLayoutCreateInfo.pushConstantRangeCount = PushConstantRangeCount;
+        PipelineLayoutCreateInfo.pPushConstantRanges = Ranges;
+    } else {
+        PipelineLayoutCreateInfo.pushConstantRangeCount = 0;
+        PipelineLayoutCreateInfo.pPushConstantRanges = 0;
+    }
 
     // Descriptor set layouts
     PipelineLayoutCreateInfo.setLayoutCount = DescriptorSetLayoutCount;
@@ -186,7 +203,7 @@ void VulkanPipelineDestroy(VulkanContext* Context, VulkanPipeline* Pipeline)
     }
 }
 
-void VulkanPipelineBind(VulkanCommandBuffer* CommandBuffer, VkPipelineBindPoint BindPoint, VulkanPipeline Pipeline)
+void VulkanPipelineBind(VulkanCommandBuffer* CommandBuffer, VkPipelineBindPoint BindPoint, VulkanPipeline* Pipeline)
 {
-    vkCmdBindPipeline(CommandBuffer->Handle, BindPoint, Pipeline.Handle);
+    vkCmdBindPipeline(CommandBuffer->Handle, BindPoint, Pipeline->Handle);
 }

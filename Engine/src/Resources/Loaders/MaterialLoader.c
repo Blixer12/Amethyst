@@ -25,7 +25,7 @@ Bool8 MaterialLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource
     char* FormatString = "%s/%s/%s%s";
     char FullFilePath[4096];
 
-    StringFormat(FullFilePath, FormatString, ResourceSystemBasePath(), Self->TypePath, Name, ".fmat");
+    StringFormat(FullFilePath, FormatString, ResourceSystemBasePath(), Self->TypePath, Name, ".mat");
 
     FileHandle File;
     if (!FilesystemOpen(FullFilePath, FILE_MODE_READ, false, &File))
@@ -37,11 +37,21 @@ Bool8 MaterialLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource
     Resource->FullPath = StringDuplicate(FullFilePath);
 
     MaterialConfig* ResourceData = FMAllocate(sizeof(MaterialConfig), MEMORY_TAG_MATERIAL_INSTANCE);
-    ResourceData->Type = MATERIAL_TYPE_WORLD;
+    ResourceData->ShaderName = "Builtin.Material";
     ResourceData->AutoRelease = true;
     ResourceData->BaseColor = Vec4One();
     ResourceData->BaseColorMapName[0] = 0;
     StringNcopy(ResourceData->Name, Name, MaterialNameMaxLength);
+
+    // Track the current INI section
+    typedef enum MaterialSection {
+        MATERIAL_SECTION_UNKNOWN = 0,
+        MATERIAL_SECTION_INFO,
+        MATERIAL_SECTION_PROPERTIES,
+        MATERIAL_SECTION_TEXTURES
+    } MaterialSection;
+
+    MaterialSection CurrentSection = MATERIAL_SECTION_UNKNOWN;
 
     char LineBuffer[1538] = "";
     char* Pointer = &LineBuffer[0];
@@ -50,11 +60,33 @@ Bool8 MaterialLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource
     while (FilesystemReadLine(&File, 1537, &Pointer, &LineLength))
     {
         char* Trimmed = StringTrim(LineBuffer);
-
         LineLength = StringLength(Trimmed);
 
         if (LineLength < 1 || Trimmed[0] == '#')
         {
+            LineNumber++;
+            continue;
+        }
+
+        // Check for section header [SectionName]
+        if (Trimmed[0] == '[' && Trimmed[LineLength - 1] == ']')
+        {
+            char SectionName[256];
+            FMZeroMemory(SectionName, sizeof(SectionName));
+            StringMid(SectionName, Trimmed, 1, LineLength - 2);
+            char* TrimmedSection = StringTrim(SectionName);
+
+            if (StringsEqualI(TrimmedSection, "Info")) {
+                CurrentSection = MATERIAL_SECTION_INFO;
+            } else if (StringsEqualI(TrimmedSection, "Properties")) {
+                CurrentSection = MATERIAL_SECTION_PROPERTIES;
+            } else if (StringsEqualI(TrimmedSection, "Textures")) {
+                CurrentSection = MATERIAL_SECTION_TEXTURES;
+            } else {
+                CurrentSection = MATERIAL_SECTION_UNKNOWN;
+                FLWARN("Unknown section '[%s]' in file '%s' at line %ui", TrimmedSection, FullFilePath, LineNumber);
+            }
+
             LineNumber++;
             continue;
         }
@@ -78,30 +110,40 @@ Bool8 MaterialLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource
         char* TrimmedValue = StringTrim(RawValue);
 
         if (StringsEqualI(TrimmedVariableName, "Version")) {
-            // TODO: Version
+            if (CurrentSection != MATERIAL_SECTION_INFO && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property 'Version' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            }
+            // TODO: Version handling
         } else if (StringsEqualI(TrimmedVariableName, "Name")) {
+            if (CurrentSection != MATERIAL_SECTION_INFO && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property 'Name' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            }
             StringNcopy(ResourceData->Name, TrimmedValue, MaterialNameMaxLength);
-        } else if (StringsEqualI(TrimmedVariableName, "BaseColorMapName")) {
-            StringNcopy(ResourceData->BaseColorMapName, TrimmedValue, TextureNameMaxLength);
+        } else if (StringsEqualI(TrimmedVariableName, "Shader")) {
+            if (CurrentSection != MATERIAL_SECTION_INFO && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property 'Shader' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            }
+            ResourceData->ShaderName = StringDuplicate(TrimmedValue);
+        } else if (StringsEqualI(TrimmedVariableName, "AutoRelease")) {
+            if (CurrentSection != MATERIAL_SECTION_INFO && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property 'AutoRelease' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            }
+            ResourceData->AutoRelease = StringToBool(TrimmedValue, &ResourceData->AutoRelease);
         } else if (StringsEqualI(TrimmedVariableName, "BaseColor")) {
-            // Parse the color
-            if (!StringToVec4(TrimmedValue, &ResourceData->BaseColor))
-            {
+            if (CurrentSection != MATERIAL_SECTION_PROPERTIES && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property 'BaseColor' is outside the [Properties] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            }
+            if (!StringToVec4(TrimmedValue, &ResourceData->BaseColor)) {
                 FLWARN("Error parsing BaseColor in file '%s'. Using default of white instead.", FullFilePath);
             }
-        } else if (StringsEqualI(TrimmedVariableName, "AutoRelease")) {
-            ResourceData->AutoRelease = StringToBool(TrimmedValue, &ResourceData->AutoRelease);
-        } else if (StringsEqualI(TrimmedVariableName, "MaterialType")) {
-            if (StringsEqualI(TrimmedValue, "World"))
-            {
-                ResourceData->Type = MATERIAL_TYPE_WORLD;
+        } else if (StringsEqualI(TrimmedVariableName, "BaseColorMapName") || StringsEqualI(TrimmedVariableName, "DiffuseTexture")) {
+            if (CurrentSection != MATERIAL_SECTION_TEXTURES && CurrentSection != MATERIAL_SECTION_UNKNOWN) {
+                FLWARN("Property '%s' is outside the [Textures] section in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
             }
-
-            if (StringsEqualI(TrimmedValue, "UI"))
-            {
-                ResourceData->Type = MATERIAL_TYPE_UI;
-            }
-        } 
+            StringNcopy(ResourceData->BaseColorMapName, TrimmedValue, TextureNameMaxLength);
+        } else {
+            FLWARN("Unrecognized property '%s' in file '%s' at line %ui", TrimmedVariableName, FullFilePath, LineNumber);
+        }
 
         // More fields
 

@@ -7,7 +7,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -78,3 +78,30 @@ void MaterialSystemRelease(const char* Name);
  * @brief Gets a pointer to the default material. Does not reference count.
  */
 Material* MaterialSystemGetDefault();
+
+/**
+ * @brief Applies global-level data for the material shader id.
+ * 
+ * @param ShaderID The identifier of the shader to apply globals for.
+ * @param Projection A constant pointer to a projection matrix.
+ * @param View A constant pointer to a view matrix.
+ * @return True on success; otherwise false.
+ */
+Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View);
+
+/**
+ * @brief Applies instance-level material data for the given material.
+ *
+ * @param MaterialPtr A pointer to the material to be applied.
+ * @return True on success; otherwise false.
+ */
+Bool8 MaterialSystemApplyInstance(Material* MaterialPtr);
+
+/**
+ * @brief Applies local-level material data (typically just model matrix).
+ *
+ * @param MaterialPtr A pointer to the material to be applied.
+ * @param Model A constant pointer to the model matrix to be applied.
+ * @return True on success; otherwise false.
+ */
+Bool8 MaterialSystemApplyLocal(Material* MaterialPtr, const Mat4* Model);

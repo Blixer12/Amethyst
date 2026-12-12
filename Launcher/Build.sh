@@ -14,7 +14,7 @@ while IFS= read -r -d '' file; do
     cFilenames="$cFilenames $file"
 done < <(find ./Launcher/src -name "*.c" -print0)
 
-assembly="FractalEngine"
+assembly="Amethyst"
 
 # Compiler flags for Clang executable:
 # -g (debug symbols), -Wall (all warnings), -Werror (treat warnings as errors)
@@ -30,20 +30,20 @@ defines="-D_DEBUG -DFEXPORT"
 if [[ "$OSTYPE" == "darwin"* ]]; then
     # macOS relative loader lookup token
     defines="$defines -D_DARWIN_C_SOURCE"
-    linkerFlags="-L./bin -lFractal -Wl,-rpath,@loader_path/."
+    linkerFlags="-L./bin -lAmethyst -Wl,-rpath,@loader_path/."
 else
     # Linux relative loader lookup token
     defines="$defines -D_GNU_SOURCE"
-    linkerFlags="-L./bin -lFractal -Wl,-rpath,'\$ORIGIN'"
+    linkerFlags="-L./bin -lAmethyst -Wl,-rpath,'\$ORIGIN'"
 fi
 echo "Building ${assembly} Executable..."
 
 if [[ "$OSTYPE" == "darwin"* ]]; then
     # macOS execution path
-    clang $cFilenames $compilerFlags $defines $includeFlags -L./bin -lFractal -Wl,-rpath,@loader_path/. -o "./bin/${assembly}"
+    clang $cFilenames $compilerFlags $defines $includeFlags -L./bin -lAmethyst -Wl,-rpath,@loader_path/. -o "./bin/${assembly}"
 else
     # Linux execution path - Explicitly uses single quotes on the line call itself
-    clang $cFilenames $compilerFlags $defines $includeFlags -L./bin -lFractal -Wl,-rpath,'$ORIGIN' -o "./bin/${assembly}"
+    clang $cFilenames $compilerFlags $defines $includeFlags -L./bin -lAmethyst -Wl,-rpath,'$ORIGIN' -o "./bin/${assembly}"
 fi
 
 echo "Build successful: ./bin/${assembly}"

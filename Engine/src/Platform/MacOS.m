@@ -1,6 +1,6 @@
 #include "Platform/Platform.h"
 
-#ifdef(FPLATFORM_APPLE)
+#if FPLATFORM_APPLE
 
 #include "Core/Logger.h"
 #include "Core/Event.h"
@@ -398,4 +398,5 @@ Keys TranslateKeycode(UInt32 NSKeycode) {
         default: return KeysCount;
     }
 }
+
 #endif // FPLATFORM_APPLE

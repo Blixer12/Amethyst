@@ -2,7 +2,7 @@ DIR := $(subst /,\,${CURDIR})
 BUILD_DIR := bin
 OBJ_DIR := Object
 
-ASSEMBLY := Fractal
+ASSEMBLY := Amethyst
 EXTENSION := .dll
 
 # Removed /LD from COMPILER_FLAGS (handled by /DLL in LINKER_FLAGS)

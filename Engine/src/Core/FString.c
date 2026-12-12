@@ -1,5 +1,6 @@
 #include "FString.h"
 #include "Core/Memory.h"
+#include "Containers/Vector.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -19,7 +20,8 @@ char* StringDuplicate(const char* String)
 {
     UInt64 Length = StringLength(String);
     char* Copy = FMAllocate(Length + 1, MEMORY_TAG_STRING);
-    FMCopyMemory(Copy, String, Length + 1);
+    FMCopyMemory(Copy, String, Length);
+    Copy[Length] = 0;
     return Copy;
 }
 
@@ -320,6 +322,97 @@ Bool8 StringToBool(char* String, Bool8* Boolean)
         return false;
     }
 
-    *Boolean = 0;
-    return StringsEqual(String, "1") || StringsEqualI(String, "true");
+    *Boolean = StringsEqual(String, "1") || StringsEqualI(String, "true");
+    return *Boolean;
+}
+
+UInt32 StringSplit(const char* String, char Delimiter, char*** StringVector, Bool8 TrimEntries, Bool8 IncludeEmpty) {
+    if (!String || !StringVector) {
+        return 0;
+    }
+
+    char* Result = 0;
+    UInt32 TrimmedLength = 0;
+    UInt32 EntryCount = 0;
+    UInt32 Length = StringLength(String);
+    char Buffer[16384];  // If a single entry goes beyond this, well... just don't do that.
+    UInt32 CurrentLength = 0;
+    // Iterate each character until a delimiter is reached.
+    for (UInt32 i = 0; i < Length; ++i) {
+        char C = String[i];
+
+        // Found delimiter, finalize string.
+        if (C == Delimiter) {
+            Buffer[CurrentLength] = 0;
+            Result = Buffer;
+            TrimmedLength = CurrentLength;
+            // Trim if applicable
+            if (TrimEntries && CurrentLength > 0) {
+                Result = StringTrim(Result);
+                TrimmedLength = StringLength(Result);
+            }
+            // Add new entry
+            if (TrimmedLength > 0 || IncludeEmpty) {
+                char* Entry = FMAllocate(sizeof(char) * (TrimmedLength + 1), MEMORY_TAG_STRING);
+                if (TrimmedLength == 0) {
+                    Entry[0] = 0;
+                } else {
+                    StringNcopy(Entry, Result, TrimmedLength);
+                    Entry[TrimmedLength] = 0;
+                }
+                char** Array = *StringVector;
+                VectorAppend(Array, Entry);
+                *StringVector = Array;
+                EntryCount++;
+            }
+
+            // Clear the buffer.
+            FMZeroMemory(Buffer, sizeof(char) * 16384);
+            CurrentLength = 0;
+            continue;
+        }
+
+        Buffer[CurrentLength] = C;
+        CurrentLength++;
+
+    }
+
+    // At the end of the string. If any chars are queued up, read them.
+    Result = Buffer;
+    TrimmedLength = CurrentLength;
+    // Trim if applicable
+    if (TrimEntries && CurrentLength > 0) {
+        Result = StringTrim(Result);
+        TrimmedLength = StringLength(Result);
+    }
+    // Add new entry
+    if (TrimmedLength > 0 || IncludeEmpty) {
+        char* Entry = FMAllocate(sizeof(char) * (TrimmedLength + 1), MEMORY_TAG_STRING);
+        if (TrimmedLength == 0) {
+            Entry[0] = 0;
+        } else {
+            StringNcopy(Entry, Result, TrimmedLength);
+            Entry[TrimmedLength] = 0;
+        }
+        char** Array = *StringVector;
+        VectorAppend(Array, Entry);
+        *StringVector = Array;
+        EntryCount++;
+    }
+
+    return EntryCount;
+}
+
+void StringCleanupSplitArray(char** StringVector) {
+    if (StringVector) {
+        UInt32 Count = VectorSize(StringVector);
+        // Free each string.
+        for (UInt32 i = 0; i < Count; ++i) {
+            UInt32 Length = StringLength(StringVector[i]);
+            FMFree(StringVector[i], sizeof(char) * (Length + 1), MEMORY_TAG_STRING);
+        }
+
+        // Clear the darray
+        VectorClear(StringVector);
+    }
 }

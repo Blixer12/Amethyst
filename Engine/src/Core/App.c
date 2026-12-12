@@ -20,6 +20,7 @@
 #include "Systems/MaterialSystem.h"
 #include "Systems/GeometrySystem.h"
 #include "Systems/ResourceSystem.h"
+#include "Systems/ShaderSystem.h"
 
 #include "Math/FMath.h"
 
@@ -63,6 +64,9 @@ typedef struct AppState {
 
     UInt64 GeometrySystemMemoryRequirement;
     void* GeometryState;
+
+    UInt64 ShaderSystemMemoryRequirement;
+    void* ShaderState;
 
     Geometry* TestGeometry;
     Geometry* TestUIGeometry;
@@ -202,6 +206,19 @@ Bool8 AppCreate(Game* Instance)
 
     if (!ResourceSystemInitialize(&State->ResourceSystemMemoryRequirement, State->ResourceState, ResourceSysConfig)) {
         FLFATAL("Failed to initialize Resource system. Application cannot continue.");
+        return false;
+    }
+
+    // Shader system
+    ShaderSystemConfig ShaderSysConfig;
+    ShaderSysConfig.MaxShaderCount = 1024;
+    ShaderSysConfig.MaxUniformCount = 128;
+    ShaderSysConfig.MaxGlobalTextures = 31;
+    ShaderSysConfig.MaxInstanceTextures = 31;
+    ShaderSystemInitialize(&State->ShaderSystemMemoryRequirement, 0, ShaderSysConfig);
+    State->ShaderState = LinearAllocatorAllocate(&State->SystemAllocator, State->ShaderSystemMemoryRequirement);
+    if(!ShaderSystemInitialize(&State->ShaderSystemMemoryRequirement, State->ShaderState, ShaderSysConfig)) {
+        FLFATAL("Failed to initialize shader system. Aborting application.");
         return false;
     }
 
@@ -425,6 +442,8 @@ Bool8 AppRun()
     TextureSystemShutdown(State->TextureState);
 
     ResourceSystemShutdown(State->ResourceState);
+
+    ShaderSystemShutdown(State->ShaderState);
 
     CrystalShutdown();
 

@@ -1,0 +1,12 @@
+# Material file example
+
+[Info]
+Version = 0.1
+Name = TestMaterial
+Shader = Shader.Builtin.Material
+
+[Properties]
+BaseColor = 1.0 1.0 1.0 1.0
+
+[Textures]
+BaseColorMapName = WhiteStone

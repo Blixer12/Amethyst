@@ -9,10 +9,12 @@
 #include "Containers/Freelist.h"
 
 void CleanupFreelist(VulkanBuffer* Buffer) {
-    FreelistDestroy(&Buffer->BufferFreelist);
-    FMFree(Buffer->FreelistBlock, Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
-    Buffer->FreelistMemoryRequirement = 0;
-    Buffer->FreelistBlock = 0;
+    if (Buffer->HasFreelist) {
+        FreelistDestroy(&Buffer->BufferFreelist);
+        FMFree(Buffer->FreelistBlock, Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
+        Buffer->FreelistMemoryRequirement = 0;
+        Buffer->FreelistBlock = 0;
+    }
 }
 
 Bool8 VulkanBufferCreate(
@@ -21,18 +23,22 @@ Bool8 VulkanBufferCreate(
     VkBufferUsageFlagBits Usage,
     UInt32 MemoryPropertyFlags,
     Bool8 BindOnCreate,
+    Bool8 UseFreelist,
     VulkanBuffer* Buffer)
     {
         FMZeroMemory(Buffer, sizeof(VulkanBuffer));
         Buffer->TotalSize = Size;
         Buffer->Usage = Usage;
         Buffer->MemoryPropertyFlags = MemoryPropertyFlags;
+        Buffer->HasFreelist = UseFreelist;
 
-        // Create a new freelist
-        Buffer->FreelistMemoryRequirement = 0;
-        FreelistCreate(Size, &Buffer->FreelistMemoryRequirement, 0, 0);
-        Buffer->FreelistBlock = FMAllocate(Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
-        FreelistCreate(Size, &Buffer->FreelistMemoryRequirement, Buffer->FreelistBlock, &Buffer->BufferFreelist);
+        if (UseFreelist) {
+            // Create a new freelist
+            Buffer->FreelistMemoryRequirement = 0;
+            FreelistCreate(Size, &Buffer->FreelistMemoryRequirement, 0, 0);
+            Buffer->FreelistBlock = FMAllocate(Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
+            FreelistCreate(Size, &Buffer->FreelistMemoryRequirement, Buffer->FreelistBlock, &Buffer->BufferFreelist);
+        }
 
         VkBufferCreateInfo BufferInfo = {0};
         BufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -113,20 +119,23 @@ Bool8 VulkanBufferResize(
             return false;
         }
 
-        // Resize the freelist first.
-        UInt64 NewMemoryRequirement = 0;
-        FreelistResize(&Buffer->BufferFreelist, &NewMemoryRequirement, 0, 0, 0);
-        void* NewBlock = FMAllocate(NewMemoryRequirement, MEMORY_TAG_RENDERER);
-        void* OldBlock = 0;
-        if (!FreelistResize(&Buffer->BufferFreelist, &NewMemoryRequirement, NewBlock, NewSize, &OldBlock)) {
-            FLERROR("VulkanBufferResize failed to resize internal free list.");
-            FMFree(NewBlock, NewMemoryRequirement, MEMORY_TAG_RENDERER);
-            return false;
+        if (Buffer->HasFreelist) {
+            // Resize the freelist first.
+            UInt64 NewMemoryRequirement = 0;
+            FreelistResize(&Buffer->BufferFreelist, &NewMemoryRequirement, 0, 0, 0);
+            void* NewBlock = FMAllocate(NewMemoryRequirement, MEMORY_TAG_RENDERER);
+            void* OldBlock = 0;
+            if (!FreelistResize(&Buffer->BufferFreelist, &NewMemoryRequirement, NewBlock, NewSize, &OldBlock)) {
+                    FLERROR("VulkanBufferResize failed to resize internal free list.");
+                    FMFree(NewBlock, NewMemoryRequirement, MEMORY_TAG_RENDERER);
+                    return false;
+            }
+            // Clean up the old memory, then assign the new properties over.
+            FMFree(OldBlock, Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
+            Buffer->FreelistMemoryRequirement = NewMemoryRequirement;
+            Buffer->FreelistBlock = NewBlock;
         }
-        // Clean up the old memory, then assign the new properties over.
-        FMFree(OldBlock, Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
-        Buffer->FreelistMemoryRequirement = NewMemoryRequirement;
-        Buffer->FreelistBlock = NewBlock;
+
         Buffer->TotalSize = NewSize;
 
         // Create new Buffer.
@@ -206,6 +215,12 @@ Bool8 VulkanBufferAllocate(VulkanBuffer* Buffer, UInt64 Size, UInt64* Offset) {
         return false;
     }
 
+    if (!Buffer->HasFreelist) {
+        FLWARN("VulkanBufferAllocate called on a buffer not using freelists. Offset will not be valid. Call VulkanBufferLoadData instead.");
+        *Offset = 0;
+        return true;
+    }
+
     return FreelistAllocateBlock(&Buffer->BufferFreelist, Size, Offset);
 }
 
@@ -222,6 +237,11 @@ Bool8 VulkanBufferFree(VulkanBuffer* Buffer, UInt64 Size, UInt64 Offset) {
     if (Offset >= Buffer->TotalSize) {
         FLERROR("VulkanBufferFree offset (%llu) exceeds buffer total size (%llu).", Offset, Buffer->TotalSize);
         return false;
+    }
+
+    if (!Buffer->HasFreelist) {
+        FLWARN("VulkanBufferFree called on a buffer not using freelists. Nothing was done.");
+        return true;
     }
 
     return FreelistFreeBlock(&Buffer->BufferFreelist, Size, Offset);

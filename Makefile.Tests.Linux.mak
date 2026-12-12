@@ -6,7 +6,7 @@ EXTENSION :=
 
 COMPILER_FLAGS := -g -MD -Wall -Werror -Werror=vla -std=c23 -fdeclspec -fPIC
 INCLUDE_FLAGS := -IEngine/src -ITests/src -I$(VULKAN_SDK)/include
-LINKER_FLAGS := -L./$(BUILD_DIR) -lFractal -Wl,-rpath,'$$ORIGIN'
+LINKER_FLAGS := -L./$(BUILD_DIR) -lAmethyst -Wl,-rpath,'$$ORIGIN'
 DEFINES := -D_DEBUG -DFIMPORT -D_GNU_SOURCE
 
 SRC_FILES := $(shell find Tests/src -name "*.c" 2>/dev/null)

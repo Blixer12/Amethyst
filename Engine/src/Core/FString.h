@@ -6,7 +6,7 @@
  * @version 1.0
  * @date 2022-01-10
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -246,3 +246,25 @@ FAPI Bool8 StringToUInt64(char* String, UInt64* UnsignedInteger);
  * @return True if parsed successfully; otherwise false
  */
 FAPI Bool8 StringToBool(char* String, Bool8* Boolean);
+
+/**
+ * @brief Splits the given string by the delimiter provided and stores in the
+ * provided darray. Optionally trims each entry. NOTE: A string allocation
+ * occurs for each entry, and must be freed by the caller.
+ *
+ * @param String The string to be split.
+ * @param Delimiter The character to split by.
+ * @param StringVector A pointer to a vector of char arrays to hold the entries. NOTE: must be a Vector.
+ * @param TrimEntries Trims each entry if true.
+ * @param IncludeEmpty Indicates if empty entries should be included.
+ * @return The number of entries yielded by the split operation.
+ */
+FAPI UInt32 StringSplit(const char* String, char Delimiter, char*** StringVector, Bool8 TrimEntries, Bool8 IncludeEmpty);
+
+/**
+ * @brief Cleans up string allocations in vector, but does not
+ * free the vector itself.
+ *
+ * @param StringVector The vector to be cleaned up.
+ */
+FAPI void StringCleanupSplitArray(char** StringVector);

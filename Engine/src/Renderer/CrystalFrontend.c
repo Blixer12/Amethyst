@@ -3,13 +3,16 @@
 #include "CrystalBackend.h"
 
 #include "Core/Logger.h"
+#include "Core/FString.h"
 #include "Core/Memory.h"
 #include "Math/FMath.h"
 
 #include "Resources/ResourceDef.h"
 
+#include "Systems/ResourceSystem.h"
 #include "Systems/TextureSystem.h"
 #include "Systems/MaterialSystem.h"
+#include "Systems/ShaderSystem.h"
 
 typedef struct CrystalState {
     CrystalBackend Backend;
@@ -19,9 +22,17 @@ typedef struct CrystalState {
     Mat4 UIView;
     Float32 NearClip;
     Float32 FarClip;
+    UInt32 MaterialShaderID;
+    UInt32 UIShaderID;
 } CrystalState;
 
 static CrystalState* StatePtr;
+
+#define CriticalInitialization(Operation, Message) \
+    if (!Operation) {                              \
+        FLERROR(Message);                          \
+        return false;                              \
+    }
 
 Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppName)
 {
@@ -35,18 +46,33 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     CrystalBackendCreate(CRYSTAL_BACKEND_TYPE_VULKAN, &StatePtr->Backend);
     StatePtr->Backend.FrameNumber = 0;
 
-    if (!StatePtr->Backend.Initialize(&StatePtr->Backend, AppName))
-    {
-        FLFATAL("Renderer Backend failed to Initialize! Shutting down Application");
-        return false;
-    }
+    // Initialize the Backend
+    CriticalInitialization(StatePtr->Backend.Initialize(&StatePtr->Backend, AppName), "Crystal Backend failed to Initialize! Shutting down Application")
+
+    Resource ConfigResource;
+    ShaderConfig* Config = 0;
+
+    // Builtin material shader.
+    CriticalInitialization(ResourceSystemLoad(BuiltinShaderNameMaterial, RESOURCE_TYPE_SHADER, &ConfigResource), "Failed to load builtin material shader.");
+    Config = (ShaderConfig*)ConfigResource.Data;
+    CriticalInitialization(ShaderSystemCreate(Config), "Failed to load builtin material shader.");
+    ResourceSystemUnload(&ConfigResource);
+    StatePtr->MaterialShaderID = ShaderSystemGetID(BuiltinShaderNameMaterial);
+
+    // Builtin UI shader.
+    CriticalInitialization(ResourceSystemLoad(BuiltinShaderNameUI, RESOURCE_TYPE_SHADER, &ConfigResource), "Failed to load builtin UI shader.");
+    Config = (ShaderConfig*)ConfigResource.Data;
+    CriticalInitialization(ShaderSystemCreate(Config), "Failed to load builtin UI shader.");
+    ResourceSystemUnload(&ConfigResource);
+    StatePtr->UIShaderID = ShaderSystemGetID(BuiltinShaderNameUI);
+
 
     // World projection/view
     StatePtr->NearClip = 0.001f;
     StatePtr->FarClip = 1000.0f;
     Mat4Perspective(DegreesToRadians(45.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip, &StatePtr->Projection);
 
-    // configurable camera starting position maybe
+    // TODO: configurable camera starting position maybe
     Vec3 Position = {.x = 0.0f, .y =0.0f, .z = 30.0f}; // 30.0f
     Mat4Translation(Position, &StatePtr->View);
     Mat4Inverse(&StatePtr->View);
@@ -59,8 +85,8 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
 }
 void CrystalShutdown()
 {
-    if (StatePtr) {
-
+    if (StatePtr)
+    {
         StatePtr->Backend.Shutdown(&StatePtr->Backend);
     }
     
@@ -76,7 +102,7 @@ void CrystalOnResize(UInt16 Width, UInt16 Height)
 
     if (StatePtr) {
         Mat4Perspective(DegreesToRadians(45.0f), Width/(Float32)Height, StatePtr->NearClip, StatePtr->FarClip, &StatePtr->Projection);
-        Mat4Orthographic(0, (Float32)Width, (Float32)Height, 0, -100.0f, 100.0f, &StatePtr->UIProjection);
+        Mat4Orthographic(0, (Float32)Width, (Float32)Height, 0, -100.0f, 100.0f, &StatePtr->UIProjection); // Intentionally flipped on y axis.
         StatePtr->Backend.Resized(&StatePtr->Backend, Width, Height);
     } else {
         FLERROR("The Crystal backend does not exist to accept resize: %i, %i", Width, Height);
@@ -93,11 +119,35 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        StatePtr->Backend.UpdateGlobalWorldState(StatePtr->Projection, StatePtr->View, Vec3Zero(), Vec4One(), 0);
+        if(!ShaderSystemUseByID(StatePtr->MaterialShaderID)) {
+            FLERROR("Failed to use material shader. Render frame failed.");
+            return false;
+        }
+
+        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View)) {
+            FLERROR("Failed to use apply globals for material shader. Render frame failed.");
+            return false;
+        }
 
         UInt32 Count = Packet->GeometryCount;
         for (UInt32 i = 0; i < Count; ++i)
         {
+            Material* MaterialPtr = 0;
+            if (Packet->Geometries[i].Geometry->Material) {
+                MaterialPtr = Packet->Geometries[i].Geometry->Material;
+            } else {
+                MaterialPtr = MaterialSystemGetDefault();
+            }
+
+            // Apply the material
+            if (!MaterialSystemApplyInstance(MaterialPtr)) {
+                FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
+                continue;
+            }
+
+            // Apply the locals
+            MaterialSystemApplyLocal(MaterialPtr, &Packet->Geometries[i].Model);
+
             StatePtr->Backend.DrawGeometry(Packet->Geometries[i]);
         }
 
@@ -115,11 +165,36 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        StatePtr->Backend.UpdateGlobalUIState(StatePtr->UIProjection, StatePtr->UIView, 0);
+        if(!ShaderSystemUseByID(StatePtr->UIShaderID)) {
+            FLERROR("Failed to use UI shader. Render frame failed.");
+            return false;
+        }
+
+        // Apply globals
+        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView)) {
+            FLERROR("Failed to use apply globals for material shader. Render frame failed.");
+            return false;
+        }
 
         Count = Packet->UIGeometryCount;
         for (UInt32 i = 0; i < Count; ++i)
         {
+            Material* MaterialPtr = 0;
+            if (Packet->UIGeometries[i].Geometry->Material) {
+                MaterialPtr = Packet->UIGeometries[i].Geometry->Material;
+            } else {
+                MaterialPtr = MaterialSystemGetDefault();
+            }
+
+            // Apply the material
+            if (!MaterialSystemApplyInstance(MaterialPtr)) {
+                FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
+                continue;
+            }
+
+            // Apply the locals
+            MaterialSystemApplyLocal(MaterialPtr, &Packet->Geometries[i].Model);
+
             StatePtr->Backend.DrawGeometry(Packet->UIGeometries[i]);
         }
 
@@ -155,16 +230,6 @@ void CrystalDestroyTexture(struct Texture* Texture)
     StatePtr->Backend.DestroyTexture(Texture);
 }
 
-Bool8 CrystalCreateMaterial(struct Material* Material) 
-{
-    return StatePtr->Backend.CreateMaterial(Material);
-}
-
-void CrystalDestroyMaterial(struct Material* Material) 
-{
-    StatePtr->Backend.DestroyMaterial(Material);
-}
-
 Bool8 CrystalCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices) 
 {
     return StatePtr->Backend.CreateGeometry(Geometry, VertexSize, VertexCount, Vertices, IndexSize, IndexCount, Indices);
@@ -173,4 +238,74 @@ Bool8 CrystalCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32
 void CrystalDestroyGeometry(struct Geometry* Geometry) 
 {
     StatePtr->Backend.DestroyGeometry(Geometry);
+}
+
+Bool8 CrystalRenderpassID(const char* Name, UInt8* RenderpassID) {
+    // TODO: HACK: Need dynamic renderpasses instead of hardcoding them.
+    if (StringsEqualI("Renderpass.Builtin.World", Name)) {
+        *RenderpassID = BUILTIN_RENDERPASS_WORLD;
+        return true;
+    } else if (StringsEqualI("Renderpass.Builtin.UI", Name)) {
+        *RenderpassID = BUILTIN_RENDERPASS_UI;
+        return true;
+    }
+
+    FLERROR("CrystalRenderpassID: No renderpass named '%s'.", Name);
+    *RenderpassID = InvalidIDUInt8;
+    return false;
+}
+
+Bool8 CrystalShaderCreate(Shader* Shader, UInt8 RenderpassID, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
+{
+    return StatePtr->Backend.ShaderCreate(Shader, RenderpassID, StageCount, StageFilenames, Stages);
+}
+
+void CrystalShaderDestroy(Shader* Shader)
+{
+    StatePtr->Backend.ShaderDestroy(Shader);
+}
+
+Bool8 CrystalShaderInitialize(Shader* Shader)
+{
+    return StatePtr->Backend.ShaderInitialize(Shader);
+}
+
+Bool8 CrystalShaderUse(Shader* Shader)
+{
+    return StatePtr->Backend.ShaderUse(Shader);
+}
+
+Bool8 CrystalShaderBindGlobals(Shader* Shader)
+{
+    return StatePtr->Backend.ShaderBindGlobals(Shader);
+}
+
+Bool8 CrystalShaderBindInstance(Shader* Shader, UInt32 InstanceID)
+{
+    return StatePtr->Backend.ShaderBindInstance(Shader, InstanceID);
+}
+
+Bool8 CrystalShaderApplyGlobals(Shader* Shader)
+{
+    return StatePtr->Backend.ShaderApplyGlobals(Shader);
+}
+
+Bool8 CrystalShaderApplyInstance(Shader* Shader)
+{
+    return StatePtr->Backend.ShaderApplyInstance(Shader);
+}
+
+Bool8 CrystalShaderAcquireInstanceResources(Shader* Shader, UInt32* InstanceID)
+{
+    return StatePtr->Backend.ShaderAcquireInstanceResources(Shader, InstanceID);
+}
+
+Bool8 CrystalShaderReleaseInstanceResources(Shader* Shader, UInt32 InstanceID)
+{
+    return StatePtr->Backend.ShaderReleaseInstanceResources(Shader, InstanceID);
+}
+
+Bool8 CrystalSetUniform(Shader* Shader, ShaderUniform* Uniform, const void* Value)
+{
+    return StatePtr->Backend.ShaderSetUniform(Shader, Uniform, Value);
 }

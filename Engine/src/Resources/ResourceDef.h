@@ -6,7 +6,7 @@
  * @version 1.0
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -26,6 +26,8 @@ typedef enum ResourceType {
     RESOURCE_TYPE_MATERIAL,
     /** @brief Static Mesh resource type. */
     RESOURCE_TYPE_STATIC_MESH,
+    /** @brief Shader resource type (or more accurately shader config). */
+    RESOURCE_TYPE_SHADER,
      /** @brief Custom resource type. Used by loaders outside the core engine. (e.g plugin data) */
     RESOURCE_TYPE_CUSTOM
 } ResourceType;
@@ -119,17 +121,6 @@ typedef struct TextureMap {
 constexpr UInt32 MaterialNameMaxLength = 256;
 
 /**
- * @brief A collection of material types.
- * @deprecated This should probably store a shader id instead, and be bound that way.
- */
-typedef enum MaterialType {
-    /** A material used in the world. */
-    MATERIAL_TYPE_WORLD,
-    /** A material used in the UI */
-    MATERIAL_TYPE_UI
-} MaterialType;
-
-/**
  * @brief Material configuration typically loaded from
  * a file or created in code to load a material from.
  */
@@ -137,7 +128,7 @@ typedef struct MaterialConfig {
     /** @brief The name of the material. */
     char Name[MaterialNameMaxLength];
     /** @brief The material type. */
-    MaterialType Type;
+    char* ShaderName;
     /** @brief Indicates if the material should be automatically released when no references to it remain. */
     Bool8 AutoRelease;
     /** @brief The Base color of the material. */
@@ -158,14 +149,14 @@ typedef struct Material {
     UInt32 InternalID;
     /** @brief The material generation. Incremented every time the material is changed. */
     UInt32 Generation;
-    /** @brief The material type. */
-    MaterialType Type;
     /** @brief The material name. */
     char Name[MaterialNameMaxLength];
     /** @brief The Base color */
     Vec4 BaseColor;
     /** @brief The Base color texture map */
     TextureMap BaseColorMap;
+    /** @brief The material shader. */
+    UInt32 ShaderID;
 } Material;
 
 //-----------
@@ -191,3 +182,125 @@ typedef struct Geometry {
     /** @brief A pointer to the material associated with this geometry.. */
     Material* Material;
 } Geometry;
+
+// --------
+//  Shader
+// --------
+
+/** @brief Shader stages available in the system. */
+typedef enum ShaderStage {
+    SHADER_STAGE_VERTEX = 0x00000001,
+    SHADER_STAGE_GEOMETRY = 0x00000002,
+    SHADER_STAGE_FRAGMENT = 0x00000004,
+    SHADER_STAGE_COMPUTE = 0x0000008
+} ShaderStage;
+
+/** @brief Available attribute types. */
+typedef enum ShaderAttributeType {
+    SHADER_ATTRIBUTE_TYPE_FLOAT32 = 0U,
+    SHADER_ATTRIBUTE_TYPE_FLOAT32_2 = 1U,
+    SHADER_ATTRIBUTE_TYPE_FLOAT32_3 = 2U,
+    SHADER_ATTRIBUTE_TYPE_FLOAT32_4 = 3U,
+    SHADER_ATTRIBUTE_TYPE_MATRIX_4 = 4U,
+    SHADER_ATTRIBUTE_TYPE_INT8 = 5U,
+    SHADER_ATTRIBUTE_TYPE_UINT8 = 6U,
+    SHADER_ATTRIBUTE_TYPE_INT16 = 7U,
+    SHADER_ATTRIBUTE_TYPE_UINT16 = 8U,
+    SHADER_ATTRIBUTE_TYPE_INT32 = 9U,
+    SHADER_ATTRIBUTE_TYPE_UINT32 = 10U,
+} ShaderAttributeType;
+
+/** @brief Available uniform types. */
+typedef enum ShaderUniformType {
+    SHADER_UNIFORM_TYPE_FLOAT32 = 0U,
+    SHADER_UNIFORM_TYPE_FLOAT32_2 = 1U,
+    SHADER_UNIFORM_TYPE_FLOAT32_3 = 2U,
+    SHADER_UNIFORM_TYPE_FLOAT32_4 = 3U,
+    SHADER_UNIFORM_TYPE_INT8 = 4U,
+    SHADER_UNIFORM_TYPE_UINT8 = 5U,
+    SHADER_UNIFORM_TYPE_INT16 = 6U,
+    SHADER_UNIFORM_TYPE_UINT16 = 7U,
+    SHADER_UNIFORM_TYPE_INT32 = 8U,
+    SHADER_UNIFORM_TYPE_UINT32 = 9U,
+    SHADER_UNIFORM_TYPE_MATRIX_4 = 10U,
+    SHADER_UNIFORM_TYPE_SAMPLER = 11U,
+    SHADER_UNIFORM_TYPE_CUSTOM = 255U
+} ShaderUniformType;
+
+/**
+ * @brief Defines shader scope, which indicates how
+ * often it gets updated.
+ */
+typedef enum ShaderScope {
+    /** @brief Global shader scope, generally updated once per frame. */
+    SHADER_SCOPE_GLOBAL = 0,
+    /** @brief Instance shader scope, generally updated "per-instance" of the shader. */
+    SHADER_SCOPE_INSTANCE = 1,
+    /** @brief Local shader scope, generally updated per-object */
+    SHADER_SCOPE_LOCAL = 2
+} ShaderScope;
+
+/** @brief Configuration for an attribute. */
+typedef struct ShaderAttributeConfig {
+    /** @brief The length of the name. */
+    UInt8 NameLength;
+    /** @brief The name of the attribute. */
+    char* Name;
+    /** @brief The size of the attribute. */
+    UInt8 Size;
+    /** @brief The type of the attribute. */
+    ShaderAttributeType Type;
+} ShaderAttributeConfig;
+
+/** @brief Configuration for a uniform. */
+typedef struct ShaderUniformConfig {
+    /** @brief The length of the name. */
+    UInt8 NameLength;
+    /** @brief The name of the uniform. */
+    char* Name;
+    /** @brief The size of the uniform. */
+    UInt8 Size;
+    /** @brief The location of the uniform. */
+    UInt32 Location;
+    /** @brief The type of the uniform. */
+    ShaderUniformType Type;
+    /** @brief The scope of the uniform. */
+    ShaderScope Scope;
+} ShaderUniformConfig;
+
+/**
+ * @brief Configuration for a shader. Typically created and
+ * destroyed by the shader resource loader, and set to the
+ * properties found in a .shadercfg resource file.
+ */
+typedef struct ShaderConfig {
+    /** @brief The name of the shader to be created. */
+    char* Name;
+    
+    /** @brief Indicates if the shader uses instance-level uniforms. */
+    Bool8 UseInstances;
+    /** @brief Indicates if the shader uses local-level uniforms. */
+    Bool8 UseLocal;
+
+    /** @brief The count of attributes. */
+    UInt8 AttributeCount;
+    /** @brief The collection of attributes. Vector. */
+    ShaderAttributeConfig* Attributes;
+
+    /** @brief The count of uniforms. */
+    UInt8 UniformCount;
+    /** @brief The collection of uniforms. Vector. */
+    ShaderUniformConfig* Uniforms;
+
+    /** @brief The name of the renderpass used by this shader. */
+    char* RenderpassName;
+
+    /** @brief The number of stages present in the shader. */
+    UInt8 StageCount;
+    /** @brief The collection of stages. Vector. */
+    ShaderStage* Stages;
+    /** @brief The collection of stage names. Must align with stages array. Vector. */
+    char** StageNames;
+    /** @brief The collection of stage file names to be loaded (one per stage). Must align with stages array. Vector. */
+    char** StageFilenames;
+} ShaderConfig;

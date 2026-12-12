@@ -4,6 +4,7 @@
 [TRACE]: Loader registered
 [TRACE]: Loader registered
 [TRACE]: Loader registered
+[TRACE]: Loader registered
 [INFO]:  Resource system initialized with base path '../Assets'
 [DEBUG]: Required Extensions:
 [DEBUG]: VK_KHR_surface
@@ -13,7 +14,7 @@
 [INFO]:  Searching for layer: VK_LAYER_KHRONOS_validation...
 [INFO]:  Found.
 [INFO]:  All required validation layers are present.
-[WARN]:  Removing layer VK_LAYER_AMD_switchable_graphics (C:\WINDOWS\System32\DriverStore\FileRepository\u0205305.inf_amd64_0a0a37c758a0b24b\B026653\amd-vulkan64.json) because it is a duplicate of VK_LAYER_AMD_switchable_graphics (C:\WINDOWS\System32\DriverStore\FileRepository\amdvlk.inf_amd64_865a9c4fff871fca\amd-vulkan64.json)
+[WARN]:  Removing layer VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\u0206089.inf_amd64_5593d468e2fdf941\B026794\amd-vulkan64.json) because it is a duplicate of VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\amdvlk.inf_amd64_1d6da6c2496b97d2\amd-vulkan64.json)
 [INFO]:  Vulkan Instance created
 [DEBUG]: Vulkan debugger created.
 [DEBUG]: Creating Vulkan surface...
@@ -21,31 +22,23 @@
 [DEBUG]: Creating devices...
 [DEBUG]: Evaluating Queue Families for: AMD Radeon RX 9060 XT
 [DEBUG]:               Graphics | Present | Compute | Transfer
-[DEBUG]:     Queue [0]:   Graphics: YES | Present: YES | Compute: YES | Transfer: YES (Score: 4)
-[DEBUG]:     Queue [1]:   Graphics: NO  | Present: YES | Compute: YES | Transfer: YES (Score: 3)
-[DEBUG]:     Queue [2]:   Graphics: NO  | Present: NO  | Compute: NO  | Transfer: YES (Score: 1)
-[DEBUG]:     Queue [3]:   Graphics: NO  | Present: NO  | Compute: NO  | Transfer: NO  (Score: 0)
-[DEBUG]:     Queue [4]:   Graphics: NO  | Present: NO  | Compute: NO  | Transfer: NO  (Score: 0)
-[DEBUG]: GPU [AMD Radeon RX 9060 XT] Queue Selection Result -> Graphics: FOUND (0) | Present: FOUND (0) | Compute: FOUND (1) | Transfer: FOUND (2)
+[DEBUG]:     Queue [0]:   Graphics: YES | Present: YES | Compute: YES | Transfer: YES (Score: 5)
+[DEBUG]: GPU [AMD Radeon RX 9060 XT] Queue Selection Result -> Graphics: FOUND (0) | Present: FOUND (0) | Compute: FOUND (0) | Transfer: FOUND (0)
 [DEBUG]: Device [AMD Radeon RX 9060 XT] meets queue requirements.
 [DEBUG]: Graphics Family Index: 0
 [DEBUG]: Present Family Index:  0
-[DEBUG]: Transfer Family Index: 2
-[DEBUG]: Compute Family Index:  1
+[DEBUG]: Transfer Family Index: 0
+[DEBUG]: Compute Family Index:  0
 [DEBUG]: GPU [AMD Radeon RX 9060 XT] calculated system score evaluation: 4308
 [DEBUG]: Evaluating Queue Families for: AMD Radeon(TM) Graphics
 [DEBUG]:               Graphics | Present | Compute | Transfer
-[DEBUG]:     Queue [0]:   Graphics: YES | Present: YES | Compute: YES | Transfer: YES (Score: 4)
-[DEBUG]:     Queue [1]:   Graphics: NO  | Present: YES | Compute: YES | Transfer: YES (Score: 3)
-[DEBUG]:     Queue [2]:   Graphics: NO  | Present: NO  | Compute: NO  | Transfer: YES (Score: 1)
-[DEBUG]:     Queue [3]:   Graphics: NO  | Present: NO  | Compute: NO  | Transfer: NO  (Score: 0)
-[DEBUG]:     Queue [4]:   Graphics: NO  | Present: NO  | Compute: NO  | Transfer: NO  (Score: 0)
-[DEBUG]: GPU [AMD Radeon(TM) Graphics] Queue Selection Result -> Graphics: FOUND (0) | Present: FOUND (0) | Compute: FOUND (1) | Transfer: FOUND (2)
+[DEBUG]:     Queue [0]:   Graphics: YES | Present: YES | Compute: YES | Transfer: YES (Score: 5)
+[DEBUG]: GPU [AMD Radeon(TM) Graphics] Queue Selection Result -> Graphics: FOUND (0) | Present: FOUND (0) | Compute: FOUND (0) | Transfer: FOUND (0)
 [DEBUG]: Device [AMD Radeon(TM) Graphics] meets queue requirements.
 [DEBUG]: Graphics Family Index: 0
 [DEBUG]: Present Family Index:  0
-[DEBUG]: Transfer Family Index: 2
-[DEBUG]: Compute Family Index:  1
+[DEBUG]: Transfer Family Index: 0
+[DEBUG]: Compute Family Index:  0
 [DEBUG]: GPU [AMD Radeon(TM) Graphics] calculated system score evaluation: 3407
 [INFO]:  --> Successfully elected physical system GPU: AMD Radeon RX 9060 XT (Type: Discrete, Score: 4308)
 [INFO]:  GPU Driver version: 2.0.416
@@ -60,42 +53,38 @@
 [DEBUG]: Swapchain created successfuly.
 [DEBUG]: Creating Command Buffers...
 [DEBUG]: Vulkan command buffers created successfully.
-[DEBUG]: Graphics pipeline created
-[DEBUG]: Graphics pipeline created
 [INFO]:  Vulkan renderer initialized successfully
+[WARN]:  FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation
+[DEBUG]: Graphics pipeline created
+[WARN]:  FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation
+[DEBUG]: Graphics pipeline created
 [DEBUG]: Creating Default Texture
-[TRACE]: Crystal: Material Created
-[WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
-[WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
-[WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
-[WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
 [TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Crystal: Material Created
 [TRACE]: Material 'TestMaterial' does not yet exist. Created, and ReferenceCount is now 1.
-[WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
-[WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
 [TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Crystal: Material Created
 [TRACE]: Material 'TestUIMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
-  UNKNOWN         : 0.00 Bytes
-  ARRAY           : 0.00 Bytes
-  VECTOR          : 440.00 Bytes
+  UNKNOWN         : 4.00 KB
+  ARRAY           : 24.00 Bytes
+  VECTOR          : 1.09 KB
+  HASHTABLE       : 0.00 Bytes
   DICT            : 0.00 Bytes
   RING_QUEUE      : 0.00 Bytes
   BST             : 0.00 Bytes
-  STRING          : 0.00 Bytes
-  APPLICATION     : 232.00 Bytes
+  STRING          : 128.00 Bytes
+  APPLICATION     : 248.00 Bytes
   JOB             : 0.00 Bytes
   TEXTURE         : 120.00 Bytes
-  MAT_INST        : 0.00 Bytes
-  RENDERER        : 1.57 MB
+  SHADER          : 0.00 Bytes
+  MATERIAL_INST   : 0.00 Bytes
+  RENDERER        : 4.13 MB
   GAME            : 96.00 Bytes
   TRANSFORM       : 0.00 Bytes
   ENTITY          : 0.00 Bytes
   ENTITY_NODE     : 0.00 Bytes
   SCENE           : 0.00 Bytes
+  RESOURCE        : 0.00 Bytes
   LINEAR_ALLOCATOR: 64.00 MB
 
 [DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.

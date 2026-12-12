@@ -17,7 +17,7 @@ FOR /R ./engine/src %%f in (*.c) do (
     SET cFilenames=!cFilenames! "%%f"
 )
 
-SET assembly=Fractal
+SET assembly=Amethyst
 SET compilerFlags=/Zi /LD /W4 /TC /WX /std:clatest
 
 REM Include paths and definitions

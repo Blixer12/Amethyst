@@ -1,7 +1,7 @@
 BUILD_DIR := bin
 OBJ_DIR := Object
 
-ASSEMBLY := Fractal
+ASSEMBLY := Amethyst
 EXTENSION := .so
 
 COMPILER_FLAGS := -g -Wall -MD -Werror -Werror=vla -std=c23 -fdeclspec -fPIC

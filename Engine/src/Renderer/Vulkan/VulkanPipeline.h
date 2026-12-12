@@ -7,7 +7,7 @@
  * @version 1.1
  * @date 2026-10-11
  * 
- * @copyright Fractal Engine is Copyright (c) Blixer12 2026
+ * @copyright Amethyst is Copyright (c) Blixer12 2025-2026
  * 
  */
 
@@ -49,6 +49,8 @@ Bool8 VulkanGraphicsPipelineCreate(
     VkRect2D Scissor,
     Bool8 IsWireframe,
     Bool8 DepthTestEnable,
+    UInt32 PushConstantRangeCount,
+    Range* PushConstantRanges,
     VulkanPipeline* Pipeline);
 
 
@@ -68,4 +70,4 @@ void VulkanPipelineDestroy(VulkanContext* Context, VulkanPipeline* Pipeline);
  * @param BindPoint The pipeline bind point (typically bind_point_graphics)
  * @param Pipeline A pointer to the pipeline to be bound.
  */
-void VulkanPipelineBind(VulkanCommandBuffer* CommandBuffer, VkPipelineBindPoint BindPoint, VulkanPipeline Pipeline);
+void VulkanPipelineBind(VulkanCommandBuffer* CommandBuffer, VkPipelineBindPoint BindPoint, VulkanPipeline* Pipeline);

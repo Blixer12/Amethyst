@@ -254,6 +254,7 @@ Bool8 CreateDefaultGeometries(GeometrySystemState* State)
 
     UInt32 Indices[6] = {0, 1, 2, 0, 3, 1};
 
+    State->DefaultGeometry.InternalID = InvalidID;
     if (!CrystalCreateGeometry(&State->DefaultGeometry, sizeof(Vertex3D), 4, Vertices, sizeof(UInt32), 6,Indices))
     {
         FLFATAL("Failed to create default 3D geometry. Application cannot continue");

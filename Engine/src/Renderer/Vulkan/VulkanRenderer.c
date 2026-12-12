@@ -8,6 +8,7 @@
 #include "VulkanCommandBuffer.h"
 #include "VulkanBuffer.h"
 #include "VulkanUtils.h"
+#include "VulkanPipeline.h"
 
 #include "Core/App.h"
 #include "Core/Logger.h"
@@ -20,11 +21,10 @@
 
 #include "VulkanPlatform.h"
 
-// Shaders
-#include "Shaders/VulkanMaterialShader.h"
-#include "Shaders/VulkanUIShader.h"
-
+#include "Systems/ShaderSystem.h"
 #include "Systems/MaterialSystem.h"
+#include "Systems/TextureSystem.h"
+#include "Systems/ResourceSystem.h"
 
 static VulkanContext Context;
 static UInt32 CachedFramebufferWidth = 0;
@@ -42,6 +42,7 @@ Bool8 CreateBuffers(VulkanContext* Context);
 
 void CreateCommandBuffers(CrystalBackend* Backend);
 Bool8 RecreateSwapchain(CrystalBackend* Backend);
+Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanShaderStage* ShaderStage);
 void RegenerateFramebuffers();
 
 Bool8 UploadDataRange(VulkanContext* Context, VkCommandPool Pool, VkFence Fence, VkQueue Queue, VulkanBuffer* Buffer, UInt64* Offset, UInt64 Size, const void* Data)
@@ -53,7 +54,7 @@ Bool8 UploadDataRange(VulkanContext* Context, VkCommandPool Pool, VkFence Fence,
 
     VkBufferUsageFlags Flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     VulkanBuffer Staging;
-    VulkanBufferCreate(Context, Size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, Flags, true, &Staging);
+    VulkanBufferCreate(Context, Size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, Flags, true, false, &Staging);
 
     VulkanBufferLoadData(Context, &Staging, 0, Size, 0, Data);
 
@@ -267,19 +268,6 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const char* AppName)
         Context.ImagesInFlight[i] = 0;
     }
 
-    // Create Builtin Shaders
-    if (!VulkanMaterialShaderCreate(&Context, &Context.MaterialShader))
-    {
-        FLERROR("Error loading Builtin Basic Lighting Shader.");
-        return false;
-    }
-
-    if (!VulkanUIShaderCreate(&Context, &Context.UIShader))
-    {
-        FLERROR("Error loading Builtin Basic UI Shader.");
-        return false;
-    }
-
     CreateBuffers(&Context);
 
     for (UInt32 i = 0; i < VulkanMaxGeometryCount; ++i)
@@ -299,9 +287,6 @@ void VulkanRendererShutdown(CrystalBackend* Backend)
 
     VulkanBufferDestroy(&Context, &Context.ObjectVertexBuffer);
     VulkanBufferDestroy(&Context, &Context.ObjectIndexBuffer);
-
-    VulkanMaterialShaderDestroy(&Context, &Context.MaterialShader);
-    VulkanUIShaderDestroy(&Context, &Context.UIShader);
    
     for (UInt32 i = 0; i < Context.Swapchain.MaxFramesInFlight; ++i) {
         if (Context.ImageAvailableSemaphores[i]) {
@@ -530,38 +515,6 @@ Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime)
     return true;
 }
 
-void VulkanRendererUpdateGlobalWorldState(Mat4 Projection, Mat4 View, Vec3 ViewPosition, Vec4 AmbientColor, Int32 Mode)
-{
-    // VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
-
-    (void)ViewPosition;
-    (void)AmbientColor;
-    (void)Mode;
-
-    VulkanMaterialShaderUse(&Context, &Context.MaterialShader);
-
-    Context.MaterialShader.GlobalUBO.Projection = Projection;
-    Context.MaterialShader.GlobalUBO.View = View;
-
-    // TODO: Other Properties
-
-    VulkanMaterialShaderUpdateGlobalState(&Context, &Context.MaterialShader, Context.FrameDeltaTime);
-}
-
-void VulkanRendererUpdateGlobalUIState(Mat4 Projection, Mat4 View, Int32 Mode)
-{
-    // VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
-    (void)Mode;
-
-    VulkanUIShaderUse(&Context, &Context.UIShader);
-
-    Context.UIShader.GlobalUBO.Projection = Projection;
-    Context.UIShader.GlobalUBO.View = View;
-
-    // TODO: Other Properties
-
-    VulkanUIShaderUpdateGlobalState(&Context, &Context.UIShader, Context.FrameDeltaTime);
-}
 
 Bool8 VulkanRendererBeginRenderpass(struct CrystalBackend* Backend, UInt8 RenderpassID)
 {
@@ -589,18 +542,7 @@ Bool8 VulkanRendererBeginRenderpass(struct CrystalBackend* Backend, UInt8 Render
             return false;
     }
 
-    VulkanRenderpassBegin(CommandBuffer, Renderpass, Framebuffer);
-
-    switch (RenderpassID)
-    {
-        case BUILTIN_RENDERPASS_WORLD:
-            VulkanMaterialShaderUse(&Context, &Context.MaterialShader);
-            break;
-
-        case BUILTIN_RENDERPASS_UI:
-            VulkanUIShaderUse(&Context, &Context.UIShader);
-            break;
-    }
+    VulkanRenderpassBegin(CommandBuffer, Renderpass, Framebuffer);    
 
     return true;
 }
@@ -628,326 +570,6 @@ Bool8 VulkanRendererEndRenderpass(struct CrystalBackend* Backend, UInt8 Renderpa
 
     VulkanRenderpassEnd(CommandBuffer, Renderpass);
     return true;
-}
-
-void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture)
-{
-    // TODO: Allocator for this bro
-    Texture->InternalData = (VulkanTextureData*)FMAllocate(sizeof(VulkanTextureData), MEMORY_TAG_TEXTURE);
-    VulkanTextureData* Data = (VulkanTextureData*)Texture->InternalData;
-    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount;
-
-    // NOTE: assumes 8 bits p[er channel
-    VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_UNORM;
-
-    VkBufferUsageFlags Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    VkMemoryPropertyFlags MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    VulkanBuffer Staging;
-    VulkanBufferCreate(&Context, ImageSize, Usage, MemoryPropertyFlags, true, &Staging);
-
-    VulkanBufferLoadData(&Context, &Staging, 0, ImageSize, 0, Pixels);
-
-    // NOTE: Lots of assumptions, will require config driven options for different texture types...
-    VulkanImageCreate(
-        &Context,
-        VK_IMAGE_TYPE_2D,
-        Texture->Width,
-        Texture->Height,
-        ImageFormat,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-        true,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        &Data->Image);
-
-    VulkanCommandBuffer TempBuffer;
-    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
-    VkQueue Queue = Context.Device.GraphicsQueue;
-    VulkanCommandBufferAllocateAndBeginSingleUse(&Context, Pool, &TempBuffer);
-
-    VulkanImageTransitionLayout(
-        &Context,
-        &TempBuffer,
-        &Data->Image,
-        ImageFormat,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-
-    VulkanImageCopyFromBuffer(&Context, &Data->Image, Staging.Handle, &TempBuffer);
-
-    VulkanImageTransitionLayout(
-        &Context,
-        &TempBuffer,
-        &Data->Image,
-        ImageFormat,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-
-    VulkanCommandBufferEndSingleUse(&Context, Pool, &TempBuffer, Queue);
-
-    VulkanBufferDestroy(&Context, &Staging);
-
-    // Float32 SamplerAnisotropy = FCLAMP(16.0f, 1.0f, Context.Device.Properties.limits.maxSamplerAnisotropy);
-
-    VkSamplerCreateInfo SamplerInfo = {0};
-    SamplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    // TODO: Should be config driven
-    SamplerInfo.magFilter = VK_FILTER_LINEAR;
-    SamplerInfo.minFilter = VK_FILTER_LINEAR;
-    SamplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    SamplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    SamplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    SamplerInfo.anisotropyEnable = VK_TRUE;
-    SamplerInfo.maxAnisotropy = 16.0f;
-    SamplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
-    SamplerInfo.unnormalizedCoordinates = VK_FALSE;
-    SamplerInfo.compareEnable = VK_FALSE;
-    SamplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
-    SamplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    SamplerInfo.mipLodBias = 0.0f;
-    SamplerInfo.minLod = 0.0f;
-    SamplerInfo.maxLod = 0.0f;
-
-    VkResult Result = vkCreateSampler(Context.Device.LogicalDevice, &SamplerInfo, Context.Allocator, &Data->Sampler);
-
-    if (!VulkanResultIsSuccess(Result))
-    {
-        FLERROR("Error creating texture sampler: %s", VulkanResultString(Result, true));
-        return;
-    }
-
-    Texture->Generation++;
-}
-
-void VulkanRendererDestroyTexture(Texture* Texture)
-{
-    vkDeviceWaitIdle(Context.Device.LogicalDevice);
-
-    VulkanTextureData* Data = (VulkanTextureData*)Texture->InternalData;
-
-    if (Data)
-    {
-        VulkanImageDestroy(&Context, &Data->Image);
-        FMZeroMemory(&Data->Image, sizeof(VulkanImage));
-        vkDestroySampler(Context.Device.LogicalDevice, Data->Sampler, Context.Allocator);
-        Data->Sampler = 0;
-        
-        FMFree(Texture->InternalData, sizeof(VulkanTextureData), MEMORY_TAG_TEXTURE);
-    }
-
-    FMZeroMemory(Texture, sizeof(struct Texture));
-}
-
-Bool8 VulkanRendererCreateMaterial(struct Material* Material)
-{
-    if (Material)
-    {
-        switch (Material->Type)
-        {
-            case MATERIAL_TYPE_WORLD:
-                if (!VulkanMaterialShaderAcquireResources(&Context, &Context.MaterialShader, Material))
-                {
-                    FLERROR("VulkanRendererCreateMaterial - failed to acquire world shader resources");
-                    return false;
-                }
-                break;
-
-            case MATERIAL_TYPE_UI:
-                if (!VulkanUIShaderAcquireResources(&Context, &Context.UIShader, Material))
-                {
-                    FLERROR("VulkanRendererCreateMaterial - failed to acquire UI shader resources");
-                    return false;
-                }
-                break;
-
-            default:
-                FLERROR("VulkanRendererCreateMaterial - Unknown Material Type");
-                return false;
-        }
-
-        FLTRACE("Crystal: Material Created");
-        return true;
-    }
-
-    FLERROR("VulkanRendererCreateMaterial called with nullptr, creation failed");
-    return false;
-}
-
-void VulkanRendererDestroyMaterial(struct Material* Material)
-{
-    if (Material) {
-        if (Material->InternalID != InvalidID) {
-            switch (Material->Type)
-            {
-                case MATERIAL_TYPE_WORLD:
-                    VulkanMaterialShaderReleaseResources(&Context, &Context.MaterialShader, Material);
-                    break;
-
-                case MATERIAL_TYPE_UI:
-                    VulkanUIShaderReleaseResources(&Context, &Context.UIShader, Material);
-                    break;
-
-                default:
-                    FLERROR("VulkanRendererDestroyMaterial - Unknown Material Type");
-                    return;
-                
-            }
-        } else {
-            FLWARN("VulkanRendererDestroyMaterial called with InternalID = InvalidId. Nothing was done");
-        }
-    } else {
-        FLWARN("VulkanRendererDestroyMaterial called with nullptr, Nothing was done");
-    }
-
-}
-
-Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices)
-{
-    if (!VertexCount || !Vertices)
-    {
-        FLERROR("VulkanRendererCreateGeometry requires vertex data, none was supplied. VertexCount = %d, Vertices = %p", VertexCount, Vertices);
-        return false;
-    }
-
-    Bool8 IsReupload = Geometry->InternalID != InvalidID;
-    VulkanGeometryData OldRange;
-
-    VulkanGeometryData* InternalData = 0;
-    if (IsReupload)
-    {
-        InternalData = &Context.Geometries[Geometry->InternalID];
-
-        OldRange.IndexBufferOffset = InternalData->IndexBufferOffset;
-        OldRange.IndexCount = InternalData->IndexCount;
-        OldRange.IndexElementSize = InternalData->IndexElementSize;
-        OldRange.VertexBufferOffset = InternalData->VertexBufferOffset;
-        OldRange.VertexCount = InternalData->VertexCount;
-        OldRange.VertexElementSize = InternalData->VertexElementSize;
-
-        FreeDataRange(&Context.ObjectVertexBuffer, OldRange.VertexBufferOffset, OldRange.VertexElementSize * OldRange.VertexCount);
-        if (OldRange.IndexElementSize > 0)
-        {
-            FreeDataRange(&Context.ObjectIndexBuffer, OldRange.IndexBufferOffset, OldRange.IndexElementSize * OldRange.IndexCount);
-        }
-    } else {
-        for (UInt32 i = 0; i < VulkanMaxGeometryCount; ++i)
-        {
-            if (Context.Geometries[i].ID == InvalidID)
-            {
-                Geometry->InternalID = i;
-                Context.Geometries[i].ID = i;
-                InternalData = &Context.Geometries[i];
-                break;
-            }
-        }
-    }
-
-    if (!InternalData)
-    {
-        FLFATAL("VulkanRendererCreateGeometry failed to find a free index, adjust config for more");
-        return false;
-    }
-
-    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
-    VkQueue Queue = Context.Device.GraphicsQueue;
-
-
-    InternalData->VertexCount = VertexCount;
-    InternalData->VertexElementSize = VertexSize;
-    UInt32 VertexTotalSize = VertexCount * VertexSize;
-    if (!UploadDataRange(&Context, Pool, 0, Queue, &Context.ObjectVertexBuffer, &InternalData->VertexBufferOffset, VertexTotalSize, Vertices))
-    {
-        FLERROR("VulkanRendererCreateGeometry failed to upload to the vertex buffer!");
-        return false;
-    }
-
-    if (IndexCount && Indices)
-    {
-        InternalData->IndexCount = IndexCount;
-        InternalData->IndexElementSize = IndexSize;
-        UInt32 IndexTotalSize = IndexCount * IndexSize;
-        if (!UploadDataRange(&Context, Pool, 0, Queue, &Context.ObjectIndexBuffer, &InternalData->IndexBufferOffset, IndexTotalSize, Indices))
-        {
-            FLERROR("VulkanRendererCreateGeometry failed to upload to the index buffer!");
-            return false;
-        }
-    }
-
-    if (InternalData->Generation == InvalidID) {
-        InternalData->Generation = 0;
-    } else {
-        InternalData->Generation++;
-    }
-
-    return true;
-}
-
-void VulkanRendererDestroyGeometry(struct Geometry* Geometry)
-{
-    if (Geometry && Geometry->InternalID != InvalidID)
-    {
-        vkDeviceWaitIdle(Context.Device.LogicalDevice);
-        VulkanGeometryData* InternalData = &Context.Geometries[Geometry->InternalID];
-
-        FreeDataRange(&Context.ObjectVertexBuffer, InternalData->VertexBufferOffset, InternalData->VertexElementSize * InternalData->VertexCount);
-
-        if (InternalData->IndexElementSize > 0)
-        {
-            FreeDataRange(&Context.ObjectIndexBuffer, InternalData->IndexBufferOffset, InternalData->IndexElementSize * InternalData->IndexCount);
-        }
-
-        FMZeroMemory(InternalData, sizeof(VulkanGeometryData));
-        InternalData->ID = InvalidID;
-        InternalData->Generation = InvalidID;
-    }
-}
-
-void VulkanRendererDrawGeometry(GeometryRenderData Data)
-{
-    if (Data.Geometry && Data.Geometry->InternalID == InvalidID) return;
-
-    VulkanGeometryData* BufferData = &Context.Geometries[Data.Geometry->InternalID];
-    VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
-
-    Material* M = 0;
-    if (Data.Geometry->Material) {
-        M = Data.Geometry->Material;
-    } else {
-        M = MaterialSystemGetDefault();
-    }
-
-    switch (M->Type)
-    {
-        case MATERIAL_TYPE_WORLD:
-            VulkanMaterialShaderSetModel(&Context, &Context.MaterialShader, Data.Model);
-            VulkanMaterialShaderApplyMaterial(&Context, &Context.MaterialShader, M);
-            VulkanMaterialShaderUse(&Context, &Context.MaterialShader);
-            break;
-        case MATERIAL_TYPE_UI:
-            VulkanUIShaderSetModel(&Context, &Context.UIShader, Data.Model);
-            VulkanUIShaderApplyMaterial(&Context, &Context.UIShader, M);
-            VulkanUIShaderUse(&Context, &Context.UIShader);
-            break;
-
-        default:
-            FLERROR("VulkanRendererDrawGeometry - Unknown Material Type");
-            return;
-    }
-    
-    // Needs check
-    VkDeviceSize Offsets[1] = {BufferData->VertexBufferOffset};
-    vkCmdBindVertexBuffers(CommandBuffer->Handle, 0, 1, &Context.ObjectVertexBuffer.Handle, (VkDeviceSize*)Offsets);
-
-    if (BufferData->IndexCount > 0)
-    {
-    vkCmdBindIndexBuffer(CommandBuffer->Handle, Context.ObjectIndexBuffer.Handle, BufferData->IndexBufferOffset, VK_INDEX_TYPE_UINT32);
-
-    vkCmdDrawIndexed(CommandBuffer->Handle, BufferData->IndexCount, 1, 0, 0, 0);
-    } else {
-        vkCmdDraw(CommandBuffer->Handle, BufferData->VertexCount, 1, 0, 0);
-    }
-
 }
 
 VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
@@ -1150,6 +772,7 @@ Bool8 CreateBuffers(VulkanContext* Context)
             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             MemoryPropertyFlags,
             true,
+            true,
             &Context->ObjectVertexBuffer)) {
         FLERROR("Error creating vertex buffer.");
         return false;
@@ -1163,10 +786,932 @@ Bool8 CreateBuffers(VulkanContext* Context)
             VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             MemoryPropertyFlags,
             true,
+            true,
             &Context->ObjectIndexBuffer)) {
         FLERROR("Error creating index buffer.");
         return false;
     }
+
+    return true;
+}
+
+void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture)
+{
+    // TODO: Allocator for this bro
+    Texture->InternalData = (VulkanTextureData*)FMAllocate(sizeof(VulkanTextureData), MEMORY_TAG_TEXTURE);
+    VulkanTextureData* Data = (VulkanTextureData*)Texture->InternalData;
+    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount;
+
+    // NOTE: assumes 8 bits p[er channel
+    VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_UNORM;
+
+    VkBufferUsageFlags Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    VkMemoryPropertyFlags MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    VulkanBuffer Staging;
+    VulkanBufferCreate(&Context, ImageSize, Usage, MemoryPropertyFlags, true, false, &Staging);
+
+    VulkanBufferLoadData(&Context, &Staging, 0, ImageSize, 0, Pixels);
+
+    // NOTE: Lots of assumptions, will require config driven options for different texture types...
+    VulkanImageCreate(
+        &Context,
+        VK_IMAGE_TYPE_2D,
+        Texture->Width,
+        Texture->Height,
+        ImageFormat,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+        true,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        &Data->Image);
+
+    VulkanCommandBuffer TempBuffer;
+    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
+    VkQueue Queue = Context.Device.GraphicsQueue;
+    VulkanCommandBufferAllocateAndBeginSingleUse(&Context, Pool, &TempBuffer);
+
+    VulkanImageTransitionLayout(
+        &Context,
+        &TempBuffer,
+        &Data->Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    VulkanImageCopyFromBuffer(&Context, &Data->Image, Staging.Handle, &TempBuffer);
+
+    VulkanImageTransitionLayout(
+        &Context,
+        &TempBuffer,
+        &Data->Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    VulkanCommandBufferEndSingleUse(&Context, Pool, &TempBuffer, Queue);
+
+    VulkanBufferDestroy(&Context, &Staging);
+
+    // Float32 SamplerAnisotropy = FCLAMP(16.0f, 1.0f, Context.Device.Properties.limits.maxSamplerAnisotropy);
+
+    VkSamplerCreateInfo SamplerInfo = {0};
+    SamplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    // TODO: Should be config driven
+    SamplerInfo.magFilter = VK_FILTER_LINEAR;
+    SamplerInfo.minFilter = VK_FILTER_LINEAR;
+    SamplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    SamplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    SamplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    SamplerInfo.anisotropyEnable = VK_TRUE;
+    SamplerInfo.maxAnisotropy = 16.0f;
+    SamplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+    SamplerInfo.unnormalizedCoordinates = VK_FALSE;
+    SamplerInfo.compareEnable = VK_FALSE;
+    SamplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+    SamplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    SamplerInfo.mipLodBias = 0.0f;
+    SamplerInfo.minLod = 0.0f;
+    SamplerInfo.maxLod = 0.0f;
+
+    VkResult Result = vkCreateSampler(Context.Device.LogicalDevice, &SamplerInfo, Context.Allocator, &Data->Sampler);
+
+    if (!VulkanResultIsSuccess(Result))
+    {
+        FLERROR("Error creating texture sampler: %s", VulkanResultString(Result, true));
+        return;
+    }
+
+    Texture->Generation++;
+}
+
+void VulkanRendererDestroyTexture(Texture* Texture)
+{
+    vkDeviceWaitIdle(Context.Device.LogicalDevice);
+
+    VulkanTextureData* Data = (VulkanTextureData*)Texture->InternalData;
+
+    if (Data)
+    {
+        VulkanImageDestroy(&Context, &Data->Image);
+        FMZeroMemory(&Data->Image, sizeof(VulkanImage));
+        vkDestroySampler(Context.Device.LogicalDevice, Data->Sampler, Context.Allocator);
+        Data->Sampler = 0;
+        
+        FMFree(Texture->InternalData, sizeof(VulkanTextureData), MEMORY_TAG_TEXTURE);
+    }
+
+    FMZeroMemory(Texture, sizeof(struct Texture));
+}
+
+Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices)
+{
+    if (!VertexCount || !Vertices)
+    {
+        FLERROR("VulkanRendererCreateGeometry requires vertex data, none was supplied. VertexCount = %d, Vertices = %p", VertexCount, Vertices);
+        return false;
+    }
+
+    Bool8 IsReupload = Geometry->InternalID != InvalidID;
+    VulkanGeometryData OldRange;
+
+    VulkanGeometryData* InternalData = 0;
+    if (IsReupload)
+    {
+        InternalData = &Context.Geometries[Geometry->InternalID];
+
+        OldRange.IndexBufferOffset = InternalData->IndexBufferOffset;
+        OldRange.IndexCount = InternalData->IndexCount;
+        OldRange.IndexElementSize = InternalData->IndexElementSize;
+        OldRange.VertexBufferOffset = InternalData->VertexBufferOffset;
+        OldRange.VertexCount = InternalData->VertexCount;
+        OldRange.VertexElementSize = InternalData->VertexElementSize;
+
+        FreeDataRange(&Context.ObjectVertexBuffer, OldRange.VertexBufferOffset, OldRange.VertexElementSize * OldRange.VertexCount);
+        if (OldRange.IndexElementSize > 0)
+        {
+            FreeDataRange(&Context.ObjectIndexBuffer, OldRange.IndexBufferOffset, OldRange.IndexElementSize * OldRange.IndexCount);
+        }
+    } else {
+        for (UInt32 i = 0; i < VulkanMaxGeometryCount; ++i)
+        {
+            if (Context.Geometries[i].ID == InvalidID)
+            {
+                Geometry->InternalID = i;
+                Context.Geometries[i].ID = i;
+                InternalData = &Context.Geometries[i];
+                break;
+            }
+        }
+    }
+
+    if (!InternalData)
+    {
+        FLFATAL("VulkanRendererCreateGeometry failed to find a free index, adjust config for more");
+        return false;
+    }
+
+    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
+    VkQueue Queue = Context.Device.GraphicsQueue;
+
+
+    InternalData->VertexCount = VertexCount;
+    InternalData->VertexElementSize = VertexSize;
+    UInt32 VertexTotalSize = VertexCount * VertexSize;
+    if (!UploadDataRange(&Context, Pool, 0, Queue, &Context.ObjectVertexBuffer, &InternalData->VertexBufferOffset, VertexTotalSize, Vertices))
+    {
+        FLERROR("VulkanRendererCreateGeometry failed to upload to the vertex buffer!");
+        return false;
+    }
+
+    if (IndexCount && Indices)
+    {
+        InternalData->IndexCount = IndexCount;
+        InternalData->IndexElementSize = IndexSize;
+        UInt32 IndexTotalSize = IndexCount * IndexSize;
+        if (!UploadDataRange(&Context, Pool, 0, Queue, &Context.ObjectIndexBuffer, &InternalData->IndexBufferOffset, IndexTotalSize, Indices))
+        {
+            FLERROR("VulkanRendererCreateGeometry failed to upload to the index buffer!");
+            return false;
+        }
+    }
+
+    if (InternalData->Generation == InvalidID) {
+        InternalData->Generation = 0;
+    } else {
+        InternalData->Generation++;
+    }
+
+    return true;
+}
+
+void VulkanRendererDestroyGeometry(struct Geometry* Geometry)
+{
+    if (Geometry && Geometry->InternalID != InvalidID)
+    {
+        vkDeviceWaitIdle(Context.Device.LogicalDevice);
+        VulkanGeometryData* InternalData = &Context.Geometries[Geometry->InternalID];
+
+        FreeDataRange(&Context.ObjectVertexBuffer, InternalData->VertexBufferOffset, InternalData->VertexElementSize * InternalData->VertexCount);
+
+        if (InternalData->IndexElementSize > 0)
+        {
+            FreeDataRange(&Context.ObjectIndexBuffer, InternalData->IndexBufferOffset, InternalData->IndexElementSize * InternalData->IndexCount);
+        }
+
+        FMZeroMemory(InternalData, sizeof(VulkanGeometryData));
+        InternalData->ID = InvalidID;
+        InternalData->Generation = InvalidID;
+    }
+}
+
+void VulkanRendererDrawGeometry(GeometryRenderData Data)
+{
+    if (Data.Geometry && Data.Geometry->InternalID == InvalidID) return;
+
+    VulkanGeometryData* BufferData = &Context.Geometries[Data.Geometry->InternalID];
+    VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
+    
+    // Needs check
+    VkDeviceSize Offsets[1] = {BufferData->VertexBufferOffset};
+    vkCmdBindVertexBuffers(CommandBuffer->Handle, 0, 1, &Context.ObjectVertexBuffer.Handle, (VkDeviceSize*)Offsets);
+
+    if (BufferData->IndexCount > 0)
+    {
+    vkCmdBindIndexBuffer(CommandBuffer->Handle, Context.ObjectIndexBuffer.Handle, BufferData->IndexBufferOffset, VK_INDEX_TYPE_UINT32);
+
+    vkCmdDrawIndexed(CommandBuffer->Handle, BufferData->IndexCount, 1, 0, 0, 0);
+    } else {
+        vkCmdDraw(CommandBuffer->Handle, BufferData->VertexCount, 1, 0, 0);
+    }
+
+}
+
+// The index of the global descriptor set.
+const UInt32 DescriptorSetIndexGlobal = 0;
+// The index of the instance descriptor set.
+const UInt32 DescriptorSetIndexInstance = 1;
+
+// The index of the UBO binding.
+const UInt32 BindingIndexUBO = 0;
+
+// The index of the image sampler binding.
+const UInt32 BindingIndexSampler = 1;
+
+Bool8 VulkanRendererShaderCreate(Shader* Shader, UInt8 RenderpassID, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
+{
+    Shader->InternalData = FMAllocate(sizeof(VulkanShader), MEMORY_TAG_RENDERER);
+
+    // TODO: dynamic renderpasses
+    VulkanRenderpass* Renderpass = RenderpassID == 1 ? &Context.MainRenderpass : &Context.UIRenderpass;
+
+    // Translate stages
+    VkShaderStageFlags VkStages[VulkanShaderMaxStages];
+    for (UInt8 i = 0; i < StageCount; ++i) {
+        switch (Stages[i]) {
+            case SHADER_STAGE_FRAGMENT:
+                VkStages[i] = VK_SHADER_STAGE_FRAGMENT_BIT;
+                break;
+            case SHADER_STAGE_VERTEX:
+                VkStages[i] = VK_SHADER_STAGE_VERTEX_BIT;
+                break;
+            case SHADER_STAGE_GEOMETRY:
+                FLWARN("VulkanRendererShaderCreate: VK_SHADER_STAGE_GEOMETRY_BIT is set but not yet supported.");
+                VkStages[i] = VK_SHADER_STAGE_GEOMETRY_BIT;
+                break;
+            case SHADER_STAGE_COMPUTE:
+                FLWARN("VulkanRendererShaderCreate: SHADER_STAGE_COMPUTE is set but not yet supported.");
+                VkStages[i] = VK_SHADER_STAGE_COMPUTE_BIT;
+                break;
+            default:
+                FLERROR("Unsupported stage type: %d", Stages[i]);
+                break;
+        }
+    }
+
+    // TODO: configurable max descriptor allocate count.
+    UInt32 MaxDescriptorAllocateCount = 1024;
+
+    VulkanShader* ShaderData = (VulkanShader*)Shader->InternalData;
+    ShaderData->Renderpass = Renderpass;
+    ShaderData->Config.MaxDescriptorSetCount = MaxDescriptorAllocateCount;
+
+    // Shader stages. Parse out the flags.
+    FMZeroMemory(ShaderData->Config.Stages, sizeof(VulkanShaderStageConfig) * VulkanShaderMaxStages);
+    ShaderData->Config.StageCount = 0;
+   // Iterate provided stages.
+    for (UInt32 i = 0; i < StageCount; i++) {
+        // Make sure there is room enough to add the stage.
+        if (ShaderData->Config.StageCount + 1 > VulkanShaderMaxStages) {
+            FLERROR("Shaders may have a maximum of %d stages", VulkanShaderMaxStages);
+            return false;
+        }
+
+        // Make sure the stage is a supported one.
+        VkShaderStageFlagBits StageFlag;
+        switch (Stages[i]) {
+            case SHADER_STAGE_VERTEX:
+                StageFlag = VK_SHADER_STAGE_VERTEX_BIT;
+                break;
+            case SHADER_STAGE_FRAGMENT:
+                StageFlag = VK_SHADER_STAGE_FRAGMENT_BIT;
+                break;
+            default:
+                // Go to the next type.
+                FLERROR("VulkanShaderCreate: Unsupported shader stage flagged: %d. Stage ignored.", Stages[i]);
+                continue;
+        }
+
+        // Set the stage and bump the counter.
+        ShaderData->Config.Stages[ShaderData->Config.StageCount].Stage = StageFlag;
+        StringNcopy(ShaderData->Config.Stages[ShaderData->Config.StageCount].FileName, StageFilenames[i], 255);
+        ShaderData->Config.StageCount++;
+    }
+
+    // Zero out arrays and counts.
+    FMZeroMemory(ShaderData->Config.DescriptorSets, sizeof(VulkanDescriptorSetConfig) * 2);
+
+    // Attributes array.
+    FMZeroMemory(ShaderData->Config.Attributes, sizeof(VkVertexInputAttributeDescription) * VulkanShaderMaxAttributes);
+
+    // For now, shaders will only ever have these 2 types of descriptor pools.
+    ShaderData->Config.PoolSizes[0] = (VkDescriptorPoolSize){VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1024};          // HACK: max number of ubo descriptor sets.
+    ShaderData->Config.PoolSizes[1] = (VkDescriptorPoolSize){VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4096};  // HACK: max number of image sampler descriptor sets.
+
+    // Global descriptor set config.
+    VulkanDescriptorSetConfig GlobalDescriptorSetConfig = {};
+    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].binding = BindingIndexUBO;
+    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorCount = 1;
+    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    GlobalDescriptorSetConfig.BindingCount++;
+
+    ShaderData->Config.DescriptorSets[DescriptorSetIndexGlobal] = GlobalDescriptorSetConfig;
+    ShaderData->Config.DescriptorSetCount++;
+
+    if (Shader->UseInstances) {
+        // If using instances, add a second descriptor set.
+        VulkanDescriptorSetConfig InstanceDescriptorSetConfig = {};
+        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].binding = BindingIndexUBO;
+        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorCount = 1;
+        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+        InstanceDescriptorSetConfig.BindingCount++;
+
+        ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance] = InstanceDescriptorSetConfig;
+        ShaderData->Config.DescriptorSetCount++;
+    }
+
+    // Invalidate all instance states.
+    // TODO: dynamic
+    for (UInt32 i = 0; i < 1024; ++i) {
+        ShaderData->InstanceStates[i].ID = InvalidID;
+    }
+
+    return true;
+
+}
+
+void VulkanRendererShaderDestroy(Shader* Shader)
+{
+     if (Shader && Shader->InternalData) {
+        VulkanShader* ShaderData = Shader->InternalData;
+        if (!Shader) {
+            FLERROR("VulkanRendererShaderDestroy requires a valid pointer to a shader.");
+            return;
+        }
+
+        VkDevice LogicalDevice = Context.Device.LogicalDevice;
+        VkAllocationCallbacks* VkAllocator = Context.Allocator;
+
+        // Descriptor set layouts.
+        for (UInt32 i = 0; i < ShaderData->Config.DescriptorSetCount; ++i) {
+            if (ShaderData->DescriptorSetLayouts[i]) {
+                vkDestroyDescriptorSetLayout(LogicalDevice, ShaderData->DescriptorSetLayouts[i], VkAllocator);
+                ShaderData->DescriptorSetLayouts[i] = 0;
+            }
+        }
+
+        // Descriptor pool
+        if (ShaderData->DescriptorPool) {
+            vkDestroyDescriptorPool(LogicalDevice, ShaderData->DescriptorPool, VkAllocator);
+        }
+
+        // Uniform buffer.
+        VulkanBufferUnlockMemory(&Context, &ShaderData->UniformBuffer);
+        ShaderData->MappedUniformBufferBlock = 0;
+        VulkanBufferDestroy(&Context, &ShaderData->UniformBuffer);
+
+        // Pipeline
+        VulkanPipelineDestroy(&Context, &ShaderData->Pipeline);
+
+        // Shader modules
+        for (UInt32 i = 0; i < ShaderData->Config.StageCount; ++i) {
+            vkDestroyShaderModule(Context.Device.LogicalDevice, ShaderData->Stages[i].Handle, Context.Allocator);
+        }
+
+        // Destroy the configuration.
+        FMZeroMemory(&ShaderData->Config, sizeof(VulkanShaderConfig));
+
+        // Free the ShaderData data memory.
+        FMFree(Shader->InternalData, sizeof(VulkanShader), MEMORY_TAG_RENDERER);
+        Shader->InternalData = 0;
+    }
+}
+
+Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
+    VkDevice LogicalDevice = Context.Device.LogicalDevice;
+    VkAllocationCallbacks* VkAllocator = Context.Allocator;
+    VulkanShader* ShaderData = (VulkanShader*)Shader->InternalData;
+
+    // Create a module for each stage.
+    FMZeroMemory(ShaderData->Stages, sizeof(VulkanShaderStage) * VulkanShaderMaxStages);
+    for (UInt32 i = 0; i < ShaderData->Config.StageCount; ++i) {
+        if (!CreateModule(ShaderData, ShaderData->Config.Stages[i], &ShaderData->Stages[i])) {
+            FLERROR("Unable to create %s shader module for '%s'. Shader will be destroyed.", ShaderData->Config.Stages[i].FileName, Shader->Name);
+            return false;
+        }
+    }
+
+    // Static lookup table for our types->Vulkan ones.
+    static VkFormat* Types = 0;
+    static VkFormat T[11];
+    if (!Types) {
+        T[SHADER_ATTRIBUTE_TYPE_FLOAT32] = VK_FORMAT_R32_SFLOAT;
+        T[SHADER_ATTRIBUTE_TYPE_FLOAT32_2] = VK_FORMAT_R32G32_SFLOAT;
+        T[SHADER_ATTRIBUTE_TYPE_FLOAT32_3] = VK_FORMAT_R32G32B32_SFLOAT;
+        T[SHADER_ATTRIBUTE_TYPE_FLOAT32_4] = VK_FORMAT_R32G32B32A32_SFLOAT;
+        T[SHADER_ATTRIBUTE_TYPE_INT8] = VK_FORMAT_R8_SINT;
+        T[SHADER_ATTRIBUTE_TYPE_UINT8] = VK_FORMAT_R8_UINT;
+        T[SHADER_ATTRIBUTE_TYPE_INT16] = VK_FORMAT_R16_SINT;
+        T[SHADER_ATTRIBUTE_TYPE_UINT16] = VK_FORMAT_R16_UINT;
+        T[SHADER_ATTRIBUTE_TYPE_INT32] = VK_FORMAT_R32_SINT;
+        T[SHADER_ATTRIBUTE_TYPE_UINT32] = VK_FORMAT_R32_UINT;
+        Types = T;
+    }
+
+    // Process attributes
+    UInt32 AttributeCount = VectorSize(Shader->Attributes);
+    UInt32 Offset = 0;
+    for (UInt32 i = 0; i < AttributeCount; ++i) {
+        // Setup the new attribute.
+        VkVertexInputAttributeDescription Attribute;
+        Attribute.location = i;
+        Attribute.binding = 0;
+        Attribute.offset = Offset;
+        Attribute.format = Types[Shader->Attributes[i].Type];
+
+        // Push into the config'ShaderData attribute collection and add to the stride.
+        ShaderData->Config.Attributes[i] = Attribute;
+
+        Offset += Shader->Attributes[i].Size;
+    }
+
+    UInt32 UniformCount = VectorSize(Shader->Uniforms);
+    for (UInt32 i = 0; i < UniformCount; ++i) {
+        // For samplers, the descriptor bindings need to be updated. Other types of uniforms don't need anything to be done here.
+        if (Shader->Uniforms[i].Type == SHADER_UNIFORM_TYPE_SAMPLER) {
+            const UInt32 SetIndex = (Shader->Uniforms[i].Scope == SHADER_SCOPE_GLOBAL ? DescriptorSetIndexGlobal : DescriptorSetIndexInstance);
+            VulkanDescriptorSetConfig* SetConfig = &ShaderData->Config.DescriptorSets[SetIndex];
+            if (SetConfig->BindingCount < 2) {
+                // There isn't a binding yet, meaning this is the first sampler to be added.
+                // Create the binding with a single descriptor for this sampler.
+                SetConfig->Bindings[BindingIndexSampler].binding = BindingIndexSampler;  // Always going to be the second one.
+                SetConfig->Bindings[BindingIndexSampler].descriptorCount = 1;              // Default to 1, will increase with each sampler added to the appropriate level.
+                SetConfig->Bindings[BindingIndexSampler].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+                SetConfig->Bindings[BindingIndexSampler].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+                SetConfig->BindingCount++;
+            } else {
+                // There is already a binding for samplers, so just add a descriptor to it.
+                // Take the current descriptor count as the location and increment the number of descriptors.
+                SetConfig->Bindings[BindingIndexSampler].descriptorCount++;
+            }
+        }
+    }
+
+    // Descriptor pool.
+    VkDescriptorPoolCreateInfo PoolInfo = {};
+    PoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    PoolInfo.poolSizeCount = 2;
+    PoolInfo.pPoolSizes = ShaderData->Config.PoolSizes;
+    PoolInfo.maxSets = ShaderData->Config.MaxDescriptorSetCount;
+    PoolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
+
+    // Create descriptor pool.
+    VkResult Result = vkCreateDescriptorPool(LogicalDevice, &PoolInfo, VkAllocator, &ShaderData->DescriptorPool);
+    if (!VulkanResultIsSuccess(Result)) {
+        FLERROR("VulkanShaderInitialize failed creating descriptor pool: '%s'", VulkanResultString(Result, true));
+        return false;
+    }
+
+    // Create descriptor set layouts.
+    FMZeroMemory(ShaderData->DescriptorSetLayouts, ShaderData->Config.DescriptorSetCount);
+    for (UInt32 i = 0; i < ShaderData->Config.DescriptorSetCount; ++i) {
+        VkDescriptorSetLayoutCreateInfo LayoutInfo = {};
+        LayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        LayoutInfo.bindingCount = ShaderData->Config.DescriptorSets[i].BindingCount;
+        LayoutInfo.pBindings = ShaderData->Config.DescriptorSets[i].Bindings;
+        Result = vkCreateDescriptorSetLayout(LogicalDevice, &LayoutInfo, VkAllocator, &ShaderData->DescriptorSetLayouts[i]);
+        if (!VulkanResultIsSuccess(Result)) {
+            FLERROR("VulkanShaderInitialize failed creating descriptor pool: '%s'", VulkanResultString(Result, true));
+            return false;
+        }
+    }
+
+    // TODO: This feels wrong to have these here, at least in this fashion. Should probably
+    // Be configured to pull from someplace instead.
+    // Viewport.
+    VkViewport Viewport;
+    Viewport.x = 0.0f;
+    Viewport.y = (Float32)Context.FramebufferHeight;
+    Viewport.width = (Float32)Context.FramebufferWidth;
+    Viewport.height = -(Float32)Context.FramebufferHeight;
+    Viewport.minDepth = 0.0f;
+    Viewport.maxDepth = 1.0f;
+
+    // Scissor
+    VkRect2D Scissor;
+    Scissor.offset.x = Scissor.offset.y = 0;
+    Scissor.extent.width = Context.FramebufferWidth;
+    Scissor.extent.height = Context.FramebufferHeight;
+
+    VkPipelineShaderStageCreateInfo StageCreateInfos[VulkanShaderMaxStages];
+    FMZeroMemory(StageCreateInfos, sizeof(VkPipelineShaderStageCreateInfo) * VulkanShaderMaxStages);
+    for (UInt32 i = 0; i < ShaderData->Config.StageCount; ++i) {
+        StageCreateInfos[i] = ShaderData->Stages[i].ShaderStageCreateInfo;
+    }
+
+    Bool8 PipelineResult = VulkanGraphicsPipelineCreate(
+        &Context,
+        ShaderData->Renderpass,
+        Shader->AttributeStride,
+        VectorSize(Shader->Attributes),
+        ShaderData->Config.Attributes,
+        ShaderData->Config.DescriptorSetCount,
+        ShaderData->DescriptorSetLayouts,
+        ShaderData->Config.StageCount,
+        StageCreateInfos,
+        Viewport,
+        Scissor,
+        false,
+        true,
+        Shader->PushConstantRangeCount,
+        Shader->PushConstantRanges,
+        &ShaderData->Pipeline);
+
+    if (!PipelineResult) {
+        FLERROR("Failed to load graphics pipeline for object shader.");
+        return false;
+    }
+
+    // Grab the UBO alignment requirement from the device.
+    Shader->RequiredUBOAlignment = Context.Device.Properties.limits.minUniformBufferOffsetAlignment;
+
+    // Make sure the UBO is aligned according to device requirements.
+    Shader->GlobalUBOStride = GetAligned(Shader->GlobalUBOSize, Shader->RequiredUBOAlignment);
+    Shader->UBOStride = GetAligned(Shader->UBOSize, Shader->RequiredUBOAlignment);
+
+    // Uniform  buffer.
+    UInt32 DeviceLocalBits = Context.Device.SupportsDeviceLocalHostVisible ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : 0;
+    // TODO: max count should be configurable, or perhaps long term support of buffer resizing.
+    UInt64 TotalBufferSize = Shader->GlobalUBOStride + (Shader->UBOStride * VulkanMaxMaterialCount);  // global + (locals)
+    if (!VulkanBufferCreate(
+            &Context,
+            TotalBufferSize,
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | DeviceLocalBits,
+            true,
+            true,
+            &ShaderData->UniformBuffer)) {
+        FLERROR("Vulkan buffer creation failed for object shader.");
+        return false;
+    }
+
+    // Allocate space for the global UBO, whcih should occupy the _stride_ space, _not_ the actual size used.
+    if (!VulkanBufferAllocate(&ShaderData->UniformBuffer, Shader->GlobalUBOStride, &Shader->GlobalUBOOffset)) {
+        FLERROR("Failed to allocate space for the uniform buffer!");
+        return false;
+    }
+
+    // Map the entire buffer's memory.
+    ShaderData->MappedUniformBufferBlock = VulkanBufferLockMemory(&Context, &ShaderData->UniformBuffer, 0, VK_WHOLE_SIZE /*TotalBufferSize*/, 0);
+
+    // Allocate global descriptor sets, one per frame. Global is always the first set.
+    VkDescriptorSetLayout GlobalLayouts[3] = {
+        ShaderData->DescriptorSetLayouts[DescriptorSetIndexGlobal],
+        ShaderData->DescriptorSetLayouts[DescriptorSetIndexGlobal],
+        ShaderData->DescriptorSetLayouts[DescriptorSetIndexGlobal]};
+
+    VkDescriptorSetAllocateInfo AllocateInfo = {};
+    AllocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    AllocateInfo.descriptorPool = ShaderData->DescriptorPool;
+    AllocateInfo.descriptorSetCount = 3;
+    AllocateInfo.pSetLayouts = GlobalLayouts;
+    VK_CHECK(vkAllocateDescriptorSets(Context.Device.LogicalDevice, &AllocateInfo, ShaderData->GlobalDescriptorSets));
+
+    return true;
+}
+
+Bool8 VulkanRendererShaderUse(Shader* Shader) {
+    VulkanShader* ShaderData = Shader->InternalData;
+    VulkanPipelineBind(&Context.GraphicsCommandBuffers[Context.ImageIndex], VK_PIPELINE_BIND_POINT_GRAPHICS, &ShaderData->Pipeline);
+    return true;
+}
+
+Bool8 VulkanRendererShaderBindGlobals(Shader* Shader) {
+    if (!Shader) {
+        return false;
+    }
+
+    // Global UBO is always at the beginning, but use this anyway.
+    Shader->BoundUBOOffset = Shader->GlobalUBOOffset;
+    return true;
+}
+
+Bool8 VulkanRendererShaderBindInstance(Shader* Shader, UInt32 InstanceID) {
+    if (!Shader) {
+        FLERROR("VulkanRendererShaderBindInstance requires a valid pointer to a shader.");
+        return false;
+    }
+    VulkanShader* ShaderData = Shader->InternalData;
+
+    Shader->BoundInstanceID = InstanceID;
+    VulkanShaderInstanceState* ObjectState = &ShaderData->InstanceStates[InstanceID];
+    Shader->BoundUBOOffset = ObjectState->Offset;
+    return true;
+}
+
+Bool8 VulkanRendererShaderApplyGlobals(Shader* Shader) {
+    UInt32 ImageIndex = Context.ImageIndex;
+    VulkanShader* ShaderData = Shader->InternalData;
+    VkCommandBuffer CommandBuffer = Context.GraphicsCommandBuffers[ImageIndex].Handle;
+    VkDescriptorSet GlobalDescriptor = ShaderData->GlobalDescriptorSets[ImageIndex];
+
+    // Apply UBO first
+    VkDescriptorBufferInfo BufferInfo = {0};
+    BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
+    BufferInfo.offset = Shader->GlobalUBOOffset;
+    BufferInfo.range = Shader->GlobalUBOStride;
+
+    // Update descriptor sets.
+    VkWriteDescriptorSet UBOWrite = {0};
+    UBOWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    UBOWrite.dstSet = ShaderData->GlobalDescriptorSets[ImageIndex];
+    UBOWrite.dstBinding = 0;
+    UBOWrite.dstArrayElement = 0;
+    UBOWrite.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    UBOWrite.descriptorCount = 1;
+    UBOWrite.pBufferInfo = &BufferInfo;
+
+    VkWriteDescriptorSet DescriptorWrites[2] = {0};
+    DescriptorWrites[0] = UBOWrite;
+
+    UInt32 GlobalSetBindingCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexGlobal].BindingCount;
+    if (GlobalSetBindingCount > 1) {
+        // TODO: There are samplers to be written. Support this.
+        GlobalSetBindingCount = 1;
+        FLERROR("Global image samplers are not yet supported.");
+
+        // VkWriteDescriptorSet SamplerWrite = {0};
+        // SamplerWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        // DescriptorWrites[1] = ...
+    }
+
+    vkUpdateDescriptorSets(Context.Device.LogicalDevice, GlobalSetBindingCount, DescriptorWrites, 0, 0);
+
+    // Bind the global descriptor set to be updated.
+    vkCmdBindDescriptorSets(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, ShaderData->Pipeline.PipelineLayout, 0, 1, &GlobalDescriptor, 0, 0);
+    return true;
+}
+
+Bool8 VulkanRendererShaderApplyInstance(Shader* Shader) {
+    if (!Shader->UseInstances) {
+        FLERROR("This shader does not use instances.");
+        return false;
+    }
+    VulkanShader* ShaderData = Shader->InternalData;
+    UInt32 ImageIndex = Context.ImageIndex;
+    VkCommandBuffer CommandBuffer = Context.GraphicsCommandBuffers[ImageIndex].Handle;
+
+    // Obtain instance data.
+    VulkanShaderInstanceState* ObjectState = &ShaderData->InstanceStates[Shader->BoundInstanceID];
+    VkDescriptorSet ObjectDescriptorState = ObjectState->DescriptorSetState.DescriptorSets[ImageIndex];
+
+    // TODO: if needs update
+    VkWriteDescriptorSet DescriptorWrites[2];  // Always a max of 2 descriptor sets.
+    FMZeroMemory(DescriptorWrites, sizeof(VkWriteDescriptorSet) * 2);
+    UInt32 DescriptorCount = 0;
+    UInt32 DescriptorIndex = 0;
+
+    // Descriptor 0 - Uniform buffer
+    // Only do this if the descriptor has not yet been updated.
+    UInt8* InstanceUBOGeneration = &(ObjectState->DescriptorSetState.DescriptorStates[DescriptorIndex].Generations[ImageIndex]);
+    // TODO: determine if update is required.
+    if (*InstanceUBOGeneration == InvalidIDUInt8 /*|| *global_ubo_generation != material->generation*/) {
+        VkDescriptorBufferInfo BufferInfo;
+        BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
+        BufferInfo.offset = ObjectState->Offset;
+        BufferInfo.range = Shader->UBOStride;
+
+        VkWriteDescriptorSet UBODescriptor = {};
+        UBODescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        UBODescriptor.dstSet = ObjectDescriptorState;
+        UBODescriptor.dstBinding = DescriptorIndex;
+        UBODescriptor.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        UBODescriptor.descriptorCount = 1;
+        UBODescriptor.pBufferInfo = &BufferInfo;
+
+        DescriptorWrites[DescriptorCount] = UBODescriptor;
+        DescriptorCount++;
+
+        // Update the frame generation. In this case it is only needed once since this is a buffer.
+        *InstanceUBOGeneration = 1;  // material->generation; TODO: some generation from... somewhere
+    }
+    DescriptorIndex++;
+
+    // Samplers will always be in the binding. If the binding count is less than 2, there are no samplers.
+    if (ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].BindingCount > 1) {
+        // Iterate samplers.
+        UInt32 TotalSamplerCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[BindingIndexSampler].descriptorCount;
+        UInt32 UpdateSamplerCount = 0;
+        VkDescriptorImageInfo ImageInfos[VulkanShaderMaxGlobalTextures];
+        for (UInt32 i = 0; i < TotalSamplerCount; ++i) {
+            // TODO: only update in the list if actually needing an update.
+            Texture* Textures = ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextures[i];
+            VulkanTextureData* TextureData = (VulkanTextureData*)Textures->InternalData;
+            ImageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            ImageInfos[i].imageView = TextureData->Image.View;
+            ImageInfos[i].sampler = TextureData->Sampler;
+
+            // TODO: change up descriptor state to handle this properly.
+            // Sync frame generation if not using a default texture.
+            // if (t->generation != INVALID_ID) {
+            //     *descriptor_generation = t->generation;
+            //     *descriptor_id = t->id;
+            // }
+
+            UpdateSamplerCount++;
+        }
+
+        VkWriteDescriptorSet SamplerDescriptor = {};
+        SamplerDescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        SamplerDescriptor.dstSet = ObjectDescriptorState;
+        SamplerDescriptor.dstBinding = DescriptorIndex;
+        SamplerDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        SamplerDescriptor.descriptorCount = UpdateSamplerCount;
+        SamplerDescriptor.pImageInfo = ImageInfos;
+
+        DescriptorWrites[DescriptorCount] = SamplerDescriptor;
+        DescriptorCount++;
+    }
+
+    if (DescriptorCount > 0) {
+        vkUpdateDescriptorSets(Context.Device.LogicalDevice, DescriptorCount, DescriptorWrites, 0, 0);
+    }
+
+    // Bind the descriptor set to be updated, or in case the shader changed.
+    vkCmdBindDescriptorSets(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, ShaderData->Pipeline.PipelineLayout, 1, 1, &ObjectDescriptorState, 0, 0);
+    return true;
+}
+
+Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, UInt32* InstanceID) {
+    VulkanShader* ShaderData = Shader->InternalData;
+    // TODO: dynamic
+    *InstanceID = InvalidID;
+    for (UInt32 i = 0; i < 1024; ++i) {
+        if (ShaderData->InstanceStates[i].ID == InvalidID) {
+            ShaderData->InstanceStates[i].ID = i;
+            *InstanceID = i;
+            break;
+        }
+    }
+    if (*InstanceID == InvalidID) {
+        FLERROR("VulkanRendererShaderAcquireInstanceResources failed to acquire new id");
+        return false;
+    }
+
+    VulkanShaderInstanceState* InstanceStates = &ShaderData->InstanceStates[*InstanceID];
+    UInt32 InstanceTextureCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[BindingIndexSampler].descriptorCount;
+    // Wipe out the memory for the entire array, even if it isn't all used.
+    InstanceStates->InstanceTextures = FMAllocate(sizeof(Texture*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
+    Texture* DefaultTexture = TextureSystemGetDefault();
+    // Set all the texture pointers to default until assigned.
+    for (UInt32 i = 0; i < InstanceTextureCount; ++i) {
+        InstanceStates->InstanceTextures[i] = DefaultTexture;
+    }
+
+    // Allocate some space in the UBO - by the stride, not the size.
+    UInt64 Size = Shader->UBOStride;
+    if (!VulkanBufferAllocate(&ShaderData->UniformBuffer, Size, &InstanceStates->Offset)) {
+        FLERROR("VulkanRendererShaderAcquireResources failed to acquire ubo space");
+        return false;
+    }
+
+    VulkanShaderDescriptorSetState* SetState = &InstanceStates->DescriptorSetState;
+
+    // Each descriptor binding in the set
+    UInt32 BindingCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].BindingCount;
+    FMZeroMemory(SetState->DescriptorStates, sizeof(VulkanDescriptorState) * VulkanShaderMaxBindings);
+    for (UInt32 i = 0; i < BindingCount; ++i) {
+        for (UInt32 j = 0; j < 3; ++j) {
+            SetState->DescriptorStates[i].Generations[j] = InvalidIDUInt8;
+            SetState->DescriptorStates[i].IDs[j] = InvalidID;
+        }
+    }
+
+    // Allocate 3 descriptor sets (one per frame).
+    VkDescriptorSetLayout Layouts[3] = {
+        ShaderData->DescriptorSetLayouts[DescriptorSetIndexInstance],
+        ShaderData->DescriptorSetLayouts[DescriptorSetIndexInstance],
+        ShaderData->DescriptorSetLayouts[DescriptorSetIndexInstance]};
+
+    VkDescriptorSetAllocateInfo AllocateInfo = {};
+    AllocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    AllocateInfo.descriptorPool = ShaderData->DescriptorPool;
+    AllocateInfo.descriptorSetCount = 3;
+    AllocateInfo.pSetLayouts = Layouts;
+    VkResult Result = vkAllocateDescriptorSets(
+        Context.Device.LogicalDevice,
+        &AllocateInfo,
+        InstanceStates->DescriptorSetState.DescriptorSets);
+    if (Result != VK_SUCCESS) {
+        FLERROR("Error allocating instance descriptor sets in shader: '%s'.", VulkanResultString(Result, true));
+        return false;
+    }
+
+    return true;
+}
+
+Bool8 VulkanRendererShaderReleaseInstanceResources(Shader* Shader, UInt32 InstanceID) {
+    VulkanShader* ShaderData = Shader->InternalData;
+    VulkanShaderInstanceState* InstanceState = &ShaderData->InstanceStates[InstanceID];
+
+    // Wait for any pending operations using the descriptor set to finish.
+    vkDeviceWaitIdle(Context.Device.LogicalDevice);
+
+    // Free 3 descriptor sets (one per frame)
+    VkResult Result = vkFreeDescriptorSets(
+        Context.Device.LogicalDevice,
+        ShaderData->DescriptorPool,
+        3,
+        InstanceState->DescriptorSetState.DescriptorSets);
+    if (Result != VK_SUCCESS) {
+        FLERROR("Error freeing object shader descriptor sets!");
+    }
+
+    // Destroy descriptor states.
+    FMZeroMemory(InstanceState->DescriptorSetState.DescriptorStates, sizeof(VulkanDescriptorState) * VulkanShaderMaxBindings);
+
+    if (InstanceState->InstanceTextures) {
+        FMFree(InstanceState->InstanceTextures, sizeof(Texture*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
+        InstanceState->InstanceTextures = 0;
+    }
+
+    VulkanBufferFree(&ShaderData->UniformBuffer, Shader->UBOStride, InstanceState->Offset);
+    InstanceState->Offset = InvalidID;
+    InstanceState->ID = InvalidID;
+
+    return true;
+}
+
+Bool8 VulkanRendererSetUniform(Shader* Shader, ShaderUniform* Uniform, const void* Value) {
+    VulkanShader* ShaderData = Shader->InternalData;
+
+    if (Uniform->Type == SHADER_UNIFORM_TYPE_SAMPLER) {
+        if (Uniform->Scope == SHADER_SCOPE_GLOBAL) {
+            Shader->GlobalTextures[Uniform->Location] = (Texture*)Value;
+        } else {
+            ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextures[Uniform->Location] = (Texture*)Value;
+        }
+    } else {
+        if (Uniform->Scope == SHADER_SCOPE_LOCAL) {
+            // Is local, using push constants. Do this immediately.
+            VkCommandBuffer CommandBuffer = Context.GraphicsCommandBuffers[Context.ImageIndex].Handle;
+            vkCmdPushConstants(CommandBuffer, ShaderData->Pipeline.PipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, Uniform->Offset, Uniform->Size, Value);
+            return true;
+        } else {
+            // Map the appropriate memory location and copy the data over.
+            UInt64 Address = (UInt64)ShaderData->MappedUniformBufferBlock;
+            Address += Shader->BoundUBOOffset + Uniform->Offset;
+            FMCopyMemory((void*)Address, Value, Uniform->Size);
+            if (Address) {
+            }
+        }
+    }
+
+    return true;
+}
+
+Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanShaderStage* ShaderStage)
+{
+    (void)Shader;
+    Resource BinaryResource;
+    if (!ResourceSystemLoad(Config.FileName, RESOURCE_TYPE_BINARY, &BinaryResource))
+    {
+        FLERROR("Unable to read shader module: '%s'", Config.FileName);
+        return false;
+    }
+
+    FMZeroMemory(&ShaderStage->CreateInfo, sizeof(VkShaderModuleCreateInfo));
+    ShaderStage->CreateInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+
+    ShaderStage->CreateInfo.codeSize = BinaryResource.DataSize;
+    ShaderStage->CreateInfo.pCode    = (UInt32*)BinaryResource.Data;
+
+    VK_CHECK(vkCreateShaderModule(
+        Context.Device.LogicalDevice,
+        &ShaderStage->CreateInfo,
+        Context.Allocator,
+        &ShaderStage->Handle));
+
+    ResourceSystemUnload(&BinaryResource);
+
+    // Shader stage info
+    FMZeroMemory(&ShaderStage->ShaderStageCreateInfo, sizeof(VkPipelineShaderStageCreateInfo));
+    ShaderStage->ShaderStageCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    ShaderStage->ShaderStageCreateInfo.stage = Config.Stage;
+    ShaderStage->ShaderStageCreateInfo.module = ShaderStage->Handle;
+    ShaderStage->ShaderStageCreateInfo.pName = "main";
 
     return true;
 }

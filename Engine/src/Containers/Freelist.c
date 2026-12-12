@@ -21,13 +21,13 @@ void ReturnNode(Freelist* List, FreelistNode* Node);
 
 void FreelistCreate(UInt64 TotalSize, UInt64* MemoryRequirement, void* Memory, Freelist* OutList) {
     // FIX: Prevent the metadata explosion by capping MaxEntries to a safe maximum limit.
-    // 32,768 entries is more than enough to track fragmentation for large Memory pools.
+    // 65,536 entries is more than enough to track fragmentation for large Memory pools.
     UInt64 MaxEntries = TotalSize / 64; 
     if (MaxEntries < 512) {
         MaxEntries = 512;
     }
-    if (MaxEntries > 32768) {
-        MaxEntries = 32768; // Hard cap! Never let tracking Nodes spiral out of control.
+    if (MaxEntries > 65536) {
+        MaxEntries = 65536; // Hard cap! Never let tracking Nodes spiral out of control.
     }
 
     *MemoryRequirement = sizeof(InternalState) + (sizeof(FreelistNode) * MaxEntries);

@@ -111,7 +111,7 @@ Bool8 PlatformSystemStartup(UInt64* MemoryRequirement, void* State, const char* 
         StatePtr->Connection,
         XCB_COPY_FROM_PARENT,  // depth
         StatePtr->Window,
-        StatePtr->Screen->root,            // parent
+        StatePtr->Screen->root,         // parent
         X,                              //x
         Y,                              //y
         Width,                          //width
@@ -133,48 +133,51 @@ Bool8 PlatformSystemStartup(UInt64* MemoryRequirement, void* State, const char* 
         strlen(WindowName),
         WindowName);
 
-xcb_intern_atom_cookie_t WmDeleteCookie = xcb_intern_atom(
-    StatePtr->Connection,
-    0,
-    strlen("WM_DELETE_WINDOW"),
-    "WM_DELETE_WINDOW"
-);
-
-xcb_intern_atom_cookie_t WmProtocolsCookie = xcb_intern_atom(
-    StatePtr->Connection,
-    0,
-    strlen("WM_PROTOCOLS"),
-    "WM_PROTOCOLS"
-);
-
-xcb_intern_atom_reply_t* WmDeleteReply = xcb_intern_atom_reply(
-    StatePtr->Connection,
-    WmDeleteCookie,
-    NULL
-);
-
-xcb_intern_atom_reply_t* WmProtocolsReply = xcb_intern_atom_reply(
-    StatePtr->Connection,
-    WmProtocolsCookie,
-    NULL
-);
-
-StatePtr->WmDeleteWin = WmDeleteReply->atom;
-StatePtr->WmProtocols = WmProtocolsReply->atom;
-
-xcb_change_property(
+    xcb_intern_atom_cookie_t WmDeleteCookie = xcb_intern_atom(
         StatePtr->Connection,
-        XCB_PROP_MODE_REPLACE,
-        StatePtr->Window,
-        WmProtocolsReply->atom,
-        4,
-        32,
-        1,
-        &WmDeleteReply->atom);
-
+        0,
+        strlen("WM_DELETE_WINDOW"),
+        "WM_DELETE_WINDOW"
+    );
+    
+    xcb_intern_atom_cookie_t WmProtocolsCookie = xcb_intern_atom(
+        StatePtr->Connection,
+        0,
+        strlen("WM_PROTOCOLS"),
+        "WM_PROTOCOLS"
+    );
+    
+    xcb_intern_atom_reply_t* WmDeleteReply = xcb_intern_atom_reply(
+        StatePtr->Connection,
+        WmDeleteCookie,
+        NULL
+    );
+    
+    xcb_intern_atom_reply_t* WmProtocolsReply = xcb_intern_atom_reply(
+        StatePtr->Connection,
+        WmProtocolsCookie,
+        NULL
+    );
+    
+    StatePtr->WmDeleteWin = WmDeleteReply->atom;
+    StatePtr->WmProtocols = WmProtocolsReply->atom;
+    
+    free(WmDeleteReply);
+    free(WmProtocolsReply);
+    
+    xcb_change_property(
+            StatePtr->Connection,
+            XCB_PROP_MODE_REPLACE,
+            StatePtr->Window,
+            WmProtocolsReply->atom,
+            4,
+            32,
+            1,
+            &WmDeleteReply->atom);
+    
     // Map the window to the screen
     xcb_map_window(StatePtr->Connection, StatePtr->Window);
-
+    
     // Flush the stream
     Int32 StreamResult = xcb_flush(StatePtr->Connection);
     if (StreamResult <= 0) {
@@ -183,7 +186,6 @@ xcb_change_property(
     }
 
     return true;
-
 }
 
 void PlatformSystemShutdown(void* State)
