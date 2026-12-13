@@ -1,13 +1,13 @@
-# Material file example
+# Material file
 
 [Info]
 Version = 1.0
-Name = TestMaterial
+Name = OrangeLines512
 Shader = Shader.Builtin.Material
 
 [Properties]
 BaseColor = 1.0 1.0 1.0 1.0
-Shininess = 64
+Shininess = 32.0
 
 [Textures]
 BaseColorMapName = OrangeLines512

@@ -123,12 +123,14 @@ Bool8 MaterialSystemInitialize(UInt64* MemoryRequirement, void* State, MaterialS
     InvalidReference.ReferenceCount = 0;
     HashtableFill(&StatePtr->RegisteredMaterialTable, &InvalidReference);
 
+
     // Invalidate all materials in the array.
     UInt32 Count = StatePtr->Config.MaxMaterialCount;
     for (UInt32 i = 0; i < Count; ++i) {
         StatePtr->RegisteredMaterials[i].ID = InvalidID;
         StatePtr->RegisteredMaterials[i].InternalID = InvalidID;
         StatePtr->RegisteredMaterials[i].Generation = InvalidID;
+        StatePtr->RegisteredMaterials[i].RenderFrameNumber = InvalidID;
     }
 
     // Create default material for use in the system.
@@ -431,8 +433,8 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
         }
     } else {
         // NOTE: Sets for clarity
-        M->SpecularMap.Use = TEXTURE_USE_UNKNOWN;
-        M->SpecularMap.Texture = 0;
+        M->NormalMap.Use = TEXTURE_USE_UNKNOWN;
+        M->NormalMap.Texture = 0;
     }
 
     // TODO: Other maps like normals
@@ -481,6 +483,7 @@ void DestroyMaterial(Material* M)
     M->ID = InvalidID;
     M->InternalID = InvalidID;
     M->Generation = InvalidID;
+    M->RenderFrameNumber = InvalidID;
 }
 
 Bool8 CreateDefaultMaterial(MaterialSystemState* State)

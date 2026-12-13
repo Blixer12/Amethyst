@@ -1,0 +1,15 @@
+# Material file
+
+[Info]
+Version = 1.0
+Name = Paving
+Shader = Shader.Builtin.Material
+
+[Properties]
+BaseColor = 1.0 1.0 1.0 1.0
+Shininess = 32.0
+
+[Textures]
+BaseColorMapName = Paving
+SpecularMapName = Paving_SPEC
+NormalMapName = Paving_NRM

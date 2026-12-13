@@ -45,7 +45,7 @@ typedef enum RendererDebugViewMode {
  * the way things actually work on the backend.
  */
 typedef struct CrystalBackend {
-    UInt64 FrameNumber;
+    UInt32 FrameNumber;
 
     /**
      * @brief Initializes the backend.

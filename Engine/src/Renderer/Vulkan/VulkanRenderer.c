@@ -398,7 +398,7 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
             return false;
         }
 
-        if(!RecreateSwapchain(Backend)) {
+        if (!RecreateSwapchain(Backend)) {
             return false;
         }
 

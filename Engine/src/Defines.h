@@ -111,9 +111,9 @@ STATIC_ASSERT(sizeof(Float64) == 8, "Expected Float64 to be 8 bytes.");
  * @brief Any ID set to this should be considered Invalid
  * and not actually pointing to a real Object (UInt32 limit, (UInt32)-1)
  */
-constexpr UInt32 InvalidID = 0xFFFFFFFF;
-constexpr UInt16 InvalidIDUInt16 = 0xFFFF;
-constexpr UInt8 InvalidIDUInt8 = 0xFF;
+constexpr UInt32 InvalidID = 0xFFFFFFFFU;
+constexpr UInt16 InvalidIDUInt16 = 0xFFFFU;
+constexpr UInt8 InvalidIDUInt8 = 0xFFU;
 
 // Platform detection
 #if defined(WIN32) || defined(_WIN32) || defined(__WIN32__)

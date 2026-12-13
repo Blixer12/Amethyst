@@ -175,6 +175,9 @@ typedef struct Material {
 
     /** @brief The material shader. */
     UInt32 ShaderID;
+
+    /** @brief Synced to the renderer's current frame number when the material has been applied that frame. */
+    UInt32 RenderFrameNumber;
 } Material;
 
 //-----------
@@ -200,6 +203,12 @@ typedef struct Geometry {
     /** @brief A pointer to the material associated with this geometry.. */
     Material* Material;
 } Geometry;
+
+typedef struct Mesh {
+    UInt16 GeometryCount;
+    Geometry** Geometries;
+    Mat4 Model;
+} Mesh;
 
 // --------
 //  Shader

@@ -17,11 +17,11 @@ void RecalculateViewMatrix(GameState* State)
         Mat4 Rotation;
         Mat4 Translation;
 
-        Mat4EulerXYZ(State->CameraEuler.x, State->CameraEuler.y, State->CameraEuler.z, &Rotation);
-        Mat4Translation(State->CameraPosition, &Translation);
+        Rotation = Mat4EulerXYZ(State->CameraEuler.x, State->CameraEuler.y, State->CameraEuler.z);
+        Translation = Mat4Translation(State->CameraPosition);
 
-        Mat4Mul(&Rotation, &Translation, &State->View);
-        Mat4Inverse(&State->View);
+        State->View = Mat4Mul(Rotation, Translation);
+        State->View = Mat4Inverse(State->View);
 
         State->CameraViewUpdated = false;
     }
@@ -53,7 +53,7 @@ Bool8 GameInitialize(Game* Instance)
     State->CameraPosition = (Vec3){.x = 0.0f, .y = 0.0f, .z = 30.0f};
     State->CameraEuler = Vec3Zero();
 
-    Mat4Translation(State->CameraPosition, &State->View);
+    State->View = Mat4Translation(State->CameraPosition);
     State->CameraViewUpdated = true;
 
     return true;

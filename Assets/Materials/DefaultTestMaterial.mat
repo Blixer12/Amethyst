@@ -1,0 +1,15 @@
+# Material file example
+
+[Info]
+Version = 1.0
+Name = DefaultTestMaterial
+Shader = Shader.Builtin.Material
+
+[Properties]
+BaseColor = 1.0 1.0 1.0 1.0
+Shininess = 64.0
+
+[Textures]
+BaseColorMapName = OrangeLines512
+SpecularMapName = OrangeLines512_SPEC
+NormalMapName = OrangeLines512_NRM

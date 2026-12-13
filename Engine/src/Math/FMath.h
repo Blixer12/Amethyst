@@ -728,34 +728,31 @@ FINLINE Float32 Vec4DotFloat32(
 
 /**
  * @brief Creates and populates an identity matrix.
- * 
- * @param OutMatrix A pointer to the matrix to be filled.
- * @return A pointer to the populated identity matrix.
+ *
+ * @return The populated identity matrix.
  */
-FINLINE Mat4* Mat4Identity(Mat4* OutMatrix) {
-    FMZeroMemory(OutMatrix->Data, sizeof(Float32) * 16);
-    OutMatrix->Data[0] = 1.0f;
-    OutMatrix->Data[5] = 1.0f;
-    OutMatrix->Data[10] = 1.0f;
-    OutMatrix->Data[15] = 1.0f;
+FINLINE Mat4 Mat4Identity(void) {
+    Mat4 OutMatrix = { 0 };
+    OutMatrix.Data[0] = 1.0f;
+    OutMatrix.Data[5] = 1.0f;
+    OutMatrix.Data[10] = 1.0f;
+    OutMatrix.Data[15] = 1.0f;
     return OutMatrix;
 }
 
 /**
- * @brief Multiplies Matrix0 and Matrix1 and stores the result in OutMatrix.
- * 
+ * @brief Multiplies Matrix0 and Matrix1 and returns the result.
+ *
  * @param Matrix0 The first matrix.
  * @param Matrix1 The second matrix.
- * @param OutMatrix A pointer to the destination matrix.
- * @return A pointer to the resulting matrix.
+ * @return The resulting matrix.
  */
-FINLINE Mat4* Mat4Mul(Mat4* Matrix0, Mat4* Matrix1, Mat4* OutMatrix) {
-    Mat4 Temp;
-    Mat4Identity(&Temp);
+FINLINE Mat4 Mat4Mul(Mat4 Matrix0, Mat4 Matrix1) {
+    Mat4 OutMatrix = Mat4Identity();
 
-    const Float32* M1Ptr = Matrix0->Data;
-    const Float32* M2Ptr = Matrix1->Data;
-    Float32* DstPtr = Temp.Data;
+    const Float32* M1Ptr = Matrix0.Data;
+    const Float32* M2Ptr = Matrix1.Data;
+    Float32* DstPtr = OutMatrix.Data;
 
     for (Int32 i = 0; i < 4; ++i) {
         for (Int32 j = 0; j < 4; ++j) {
@@ -768,153 +765,139 @@ FINLINE Mat4* Mat4Mul(Mat4* Matrix0, Mat4* Matrix1, Mat4* OutMatrix) {
         }
         M1Ptr += 4;
     }
-    
-    FMCopyMemory(OutMatrix->Data, Temp.Data, sizeof(Float32) * 16);
+
     return OutMatrix;
 }
 
 /**
  * @brief Creates an orthographic projection matrix.
- * 
+ *
  * @param Left The left side of the view frustum.
  * @param Right The right side of the view frustum.
  * @param Bottom The bottom side of the view frustum.
  * @param Top The top side of the view frustum.
  * @param NearClip The near clipping plane distance.
  * @param FarClip The far clipping plane distance.
- * @param OutMatrix A pointer to the matrix to be filled.
- * @return A pointer to the orthographic matrix. 
+ * @return The orthographic matrix.
  */
-FINLINE Mat4* Mat4Orthographic(Float32 Left, Float32 Right, Float32 Bottom, Float32 Top, Float32 NearClip, Float32 FarClip, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
+FINLINE Mat4 Mat4Orthographic(Float32 Left, Float32 Right, Float32 Bottom, Float32 Top, Float32 NearClip, Float32 FarClip) {
+    Mat4 OutMatrix = Mat4Identity();
 
     Float32 Lr = 1.0f / (Left - Right);
     Float32 Bt = 1.0f / (Bottom - Top);
     Float32 Nf = 1.0f / (NearClip - FarClip);
 
-    OutMatrix->Data[0] = -2.0f * Lr;
-    OutMatrix->Data[5] = -2.0f * Bt;
-    OutMatrix->Data[10] = 2.0f * Nf;
+    OutMatrix.Data[0] = -2.0f * Lr;
+    OutMatrix.Data[5] = -2.0f * Bt;
+    OutMatrix.Data[10] = 2.0f * Nf;
 
-    OutMatrix->Data[12] = (Left + Right) * Lr;
-    OutMatrix->Data[13] = (Top + Bottom) * Bt;
-    OutMatrix->Data[14] = (FarClip + NearClip) * Nf;
-    
+    OutMatrix.Data[12] = (Left + Right) * Lr;
+    OutMatrix.Data[13] = (Top + Bottom) * Bt;
+    OutMatrix.Data[14] = (FarClip + NearClip) * Nf;
+
     return OutMatrix;
 }
 
 /**
  * @brief Creates a perspective matrix.
- * 
+ *
  * @param FovRadians The field of view in radians.
  * @param AspectRatio The aspect ratio.
  * @param NearClip The near clipping plane distance.
  * @param FarClip The far clipping plane distance.
- * @param OutMatrix A pointer to the matrix to be filled.
- * @return A pointer to the perspective matrix. 
+ * @return The perspective matrix.
  */
-FINLINE Mat4* Mat4Perspective(Float32 FovRadians, Float32 AspectRatio, Float32 NearClip, Float32 FarClip, Mat4* OutMatrix) {
+FINLINE Mat4 Mat4Perspective(Float32 FovRadians, Float32 AspectRatio, Float32 NearClip, Float32 FarClip) {
     Float32 HalfTanFov = Ftan(FovRadians * 0.5f);
-    FMZeroMemory(OutMatrix->Data, sizeof(Float32) * 16); 
-    OutMatrix->Data[0] = 1.0f / (AspectRatio * HalfTanFov);
-    OutMatrix->Data[5] = 1.0f / HalfTanFov;
-    OutMatrix->Data[10] = -((FarClip + NearClip) / (FarClip - NearClip));
-    OutMatrix->Data[11] = -1.0f;
-    OutMatrix->Data[14] = -((2.0f * FarClip * NearClip) / (FarClip - NearClip));
+    Mat4 OutMatrix = { 0 };
+    OutMatrix.Data[0] = 1.0f / (AspectRatio * HalfTanFov);
+    OutMatrix.Data[5] = 1.0f / HalfTanFov;
+    OutMatrix.Data[10] = -((FarClip + NearClip) / (FarClip - NearClip));
+    OutMatrix.Data[11] = -1.0f;
+    OutMatrix.Data[14] = -((2.0f * FarClip * NearClip) / (FarClip - NearClip));
 
     return OutMatrix;
 }
 
 /**
  * @brief Creates a look-at matrix.
- * 
+ *
  * @param Position The position of the matrix.
  * @param Target The position to look at.
  * @param Up The up vector.
- * @param OutMatrix A pointer to the matrix to be filled.
- * @return A pointer to the look-at matrix. 
+ * @return The look-at matrix.
  */
-FINLINE Mat4* Mat4LookAt(Vec3 Position, Vec3 Target, Vec3 Up, Mat4* OutMatrix) {
-    Vec3 ZAxis;
-    ZAxis.x = Target.x - Position.x;
-    ZAxis.y = Target.y - Position.y;
-    ZAxis.z = Target.z - Position.z;
+FINLINE Mat4 Mat4LookAt(Vec3 Position, Vec3 Target, Vec3 Up) {
+    Vec3 ZAxis = {
+        .x = Target.x - Position.x,
+        .y = Target.y - Position.y,
+        .z = Target.z - Position.z,
+    };
 
     ZAxis = Vec3Normalized(ZAxis);
     Vec3 XAxis = Vec3Normalized(Vec3Cross(ZAxis, Up));
     Vec3 YAxis = Vec3Cross(XAxis, ZAxis);
 
-    OutMatrix->Data[0] = XAxis.x;
-    OutMatrix->Data[1] = YAxis.x;
-    OutMatrix->Data[2] = -ZAxis.x;
-    OutMatrix->Data[3] = 0.0f;
-    OutMatrix->Data[4] = XAxis.y;
-    OutMatrix->Data[5] = YAxis.y;
-    OutMatrix->Data[6] = -ZAxis.y;
-    OutMatrix->Data[7] = 0.0f;
-    OutMatrix->Data[8] = XAxis.z;
-    OutMatrix->Data[9] = YAxis.z;
-    OutMatrix->Data[10] = -ZAxis.z;
-    OutMatrix->Data[11] = 0.0f;
-    OutMatrix->Data[12] = -Vec3Dot(XAxis, Position);
-    OutMatrix->Data[13] = -Vec3Dot(YAxis, Position);
-    OutMatrix->Data[14] = Vec3Dot(ZAxis, Position);
-    OutMatrix->Data[15] = 1.0f;
+    Mat4 OutMatrix = {
+        .Data = {
+            XAxis.x, YAxis.x, -ZAxis.x, 0.0f,
+            XAxis.y, YAxis.y, -ZAxis.y, 0.0f,
+            XAxis.z, YAxis.z, -ZAxis.z, 0.0f,
+            -Vec3Dot(XAxis, Position), -Vec3Dot(YAxis, Position), Vec3Dot(ZAxis, Position), 1.0f,
+        },
+    };
 
     return OutMatrix;
 }
 
-FINLINE Mat4* Mat4EulerX(Float32 AngleRadians, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
+FINLINE Mat4 Mat4EulerX(Float32 AngleRadians) {
+    Mat4 OutMatrix = Mat4Identity();
     Float32 C = Fcos(AngleRadians);
     Float32 S = Fsin(AngleRadians);
 
-    OutMatrix->Data[5] = C;
-    OutMatrix->Data[6] = S;
-    OutMatrix->Data[9] = -S;
-    OutMatrix->Data[10] = C;
+    OutMatrix.Data[5] = C;
+    OutMatrix.Data[6] = S;
+    OutMatrix.Data[9] = -S;
+    OutMatrix.Data[10] = C;
     return OutMatrix;
 }
 
-FINLINE Mat4* Mat4EulerY(Float32 AngleRadians, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
+FINLINE Mat4 Mat4EulerY(Float32 AngleRadians) {
+    Mat4 OutMatrix = Mat4Identity();
     Float32 C = Fcos(AngleRadians);
     Float32 S = Fsin(AngleRadians);
 
-    OutMatrix->Data[0] = C;
-    OutMatrix->Data[2] = -S;
-    OutMatrix->Data[8] = S;
-    OutMatrix->Data[10] = C;
+    OutMatrix.Data[0] = C;
+    OutMatrix.Data[2] = -S;
+    OutMatrix.Data[8] = S;
+    OutMatrix.Data[10] = C;
     return OutMatrix;
 }
 
-FINLINE Mat4* Mat4EulerZ(Float32 AngleRadians, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
+FINLINE Mat4 Mat4EulerZ(Float32 AngleRadians) {
+    Mat4 OutMatrix = Mat4Identity();
     Float32 C = Fcos(AngleRadians);
     Float32 S = Fsin(AngleRadians);
 
-    OutMatrix->Data[0] = C;
-    OutMatrix->Data[1] = S;
-    OutMatrix->Data[4] = -S;
-    OutMatrix->Data[5] = C;
+    OutMatrix.Data[0] = C;
+    OutMatrix.Data[1] = S;
+    OutMatrix.Data[4] = -S;
+    OutMatrix.Data[5] = C;
     return OutMatrix;
 }
 
-FINLINE Mat4* Mat4EulerXYZ(Float32 XRadians, Float32 YRadians, Float32 ZRadians, Mat4* OutMatrix) {
-    Mat4 Rx, Ry, Rz;
-    Mat4EulerX(XRadians, &Rx);
-    Mat4EulerY(YRadians, &Ry);
-    Mat4EulerZ(ZRadians, &Rz);
+FINLINE Mat4 Mat4EulerXYZ(Float32 XRadians, Float32 YRadians, Float32 ZRadians) {
+    Mat4 Rx = Mat4EulerX(XRadians);
+    Mat4 Ry = Mat4EulerY(YRadians);
+    Mat4 Rz = Mat4EulerZ(ZRadians);
 
-    Mat4 Temp;
-    Mat4Mul(&Rx, &Ry, &Temp);
-    Mat4Mul(&Temp, &Rz, OutMatrix);
-    return OutMatrix;
+    Mat4 Temp = Mat4Mul(Rx, Ry);
+    return Mat4Mul(Temp, Rz);
 }
 
 /**
  * @brief Returns a forward vector relative to the provided matrix.
- * 
+ *
  * @param Matrix A pointer to the base matrix.
  * @return A 3-component directional vector.
  */
@@ -929,7 +912,7 @@ FINLINE Vec3 Mat4Forward(const Mat4* Matrix) {
 
 /**
  * @brief Returns a backward vector relative to the provided matrix.
- * 
+ *
  * @param Matrix A pointer to the base matrix.
  * @return A 3-component directional vector.
  */
@@ -944,7 +927,7 @@ FINLINE Vec3 Mat4Backward(const Mat4* Matrix) {
 
 /**
  * @brief Returns an upward vector relative to the provided matrix.
- * 
+ *
  * @param Matrix A pointer to the base matrix.
  * @return A 3-component directional vector.
  */
@@ -959,7 +942,7 @@ FINLINE Vec3 Mat4Up(const Mat4* Matrix) {
 
 /**
  * @brief Returns a downward vector relative to the provided matrix.
- * 
+ *
  * @param Matrix A pointer to the base matrix.
  * @return A 3-component directional vector.
  */
@@ -974,7 +957,7 @@ FINLINE Vec3 Mat4Down(const Mat4* Matrix) {
 
 /**
  * @brief Returns a left vector relative to the provided matrix.
- * 
+ *
  * @param Matrix A pointer to the base matrix.
  * @return A 3-component directional vector.
  */
@@ -989,7 +972,7 @@ FINLINE Vec3 Mat4Left(const Mat4* Matrix) {
 
 /**
  * @brief Returns a right vector relative to the provided matrix.
- * 
+ *
  * @param Matrix A pointer to the base matrix.
  * @return A 3-component directional vector.
  */
@@ -1002,32 +985,30 @@ FINLINE Vec3 Mat4Right(const Mat4* Matrix) {
     return Right;
 }
 
-FINLINE Mat4* Mat4Translation(Vec3 Position, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
-    OutMatrix->Data[12] = Position.x;
-    OutMatrix->Data[13] = Position.y;
-    OutMatrix->Data[14] = Position.z;
+FINLINE Mat4 Mat4Translation(Vec3 Position) {
+    Mat4 OutMatrix = Mat4Identity();
+    OutMatrix.Data[12] = Position.x;
+    OutMatrix.Data[13] = Position.y;
+    OutMatrix.Data[14] = Position.z;
     return OutMatrix;
 }
 
-FINLINE Mat4* Mat4Scale(Vec3 Scale, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
-    OutMatrix->Data[0] = Scale.x;
-    OutMatrix->Data[5] = Scale.y;
-    OutMatrix->Data[10] = Scale.z;
+FINLINE Mat4 Mat4Scale(Vec3 Scale) {
+    Mat4 OutMatrix = Mat4Identity();
+    OutMatrix.Data[0] = Scale.x;
+    OutMatrix.Data[5] = Scale.y;
+    OutMatrix.Data[10] = Scale.z;
     return OutMatrix;
 }
 
 /**
- * @brief Inverts the provided matrix in place.
- * 
- * @param Matrix A pointer to the matrix to be inverted (modified in place).
- * @return A pointer to the inverted matrix. 
+ * @brief Inverts the provided matrix and returns the inverted copy.
+ *
+ * @param Matrix The matrix to invert.
+ * @return The inverted matrix.
  */
-FINLINE Mat4* Mat4Inverse(Mat4* Matrix) {
-    // Copy the input values so we can safely read them while writing back
-    Mat4 Temp = *Matrix;
-    const Float32* m = Temp.Data;
+FINLINE Mat4 Mat4Inverse(Mat4 Matrix) {
+    const Float32* m = Matrix.Data;
 
     Float32 t0 = m[10] * m[15];
     Float32 t1 = m[14] * m[11];
@@ -1054,7 +1035,8 @@ FINLINE Mat4* Mat4Inverse(Mat4* Matrix) {
     Float32 t22 = m[0] * m[5];
     Float32 t23 = m[4] * m[1];
 
-    Float32* o = Matrix->Data;
+    Mat4 OutMatrix = { 0 };
+    Float32* o = OutMatrix.Data;
 
     o[0] = (t0 * m[5] + t3 * m[9] + t4 * m[13]) - (t1 * m[5] + t2 * m[9] + t5 * m[13]);
     o[1] = (t1 * m[1] + t6 * m[9] + t9 * m[13]) - (t0 * m[1] + t7 * m[9] + t8 * m[13]);
@@ -1063,8 +1045,7 @@ FINLINE Mat4* Mat4Inverse(Mat4* Matrix) {
 
     Float32 det = m[0] * o[0] + m[4] * o[1] + m[8] * o[2] + m[12] * o[3];
     if (Fabs(det) < F_FLOAT_EPSILON) {
-        Mat4Identity(Matrix);
-        return Matrix;
+        return Mat4Identity();
     }
 
     Float32 d = 1.0f / det;
@@ -1086,27 +1067,18 @@ FINLINE Mat4* Mat4Inverse(Mat4* Matrix) {
     o[14] = d * ((t18 * m[6] + t23 * m[14] + t15 * m[2]) - (t22 * m[14] + t14 * m[2] + t19 * m[6]));
     o[15] = d * ((t22 * m[10] + t16 * m[2] + t21 * m[6]) - (t20 * m[6] + t23 * m[10] + t17 * m[2]));
 
-    return Matrix;
+    return OutMatrix;
 }
 
-FINLINE Mat4* Mat4Transposed(const Mat4* Matrix, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
-    OutMatrix->Data[0] = Matrix->Data[0];
-    OutMatrix->Data[1] = Matrix->Data[4];
-    OutMatrix->Data[2] = Matrix->Data[8];
-    OutMatrix->Data[3] = Matrix->Data[12];
-    OutMatrix->Data[4] = Matrix->Data[1];
-    OutMatrix->Data[5] = Matrix->Data[5];
-    OutMatrix->Data[6] = Matrix->Data[9];
-    OutMatrix->Data[7] = Matrix->Data[13];
-    OutMatrix->Data[8] = Matrix->Data[2];
-    OutMatrix->Data[9] = Matrix->Data[6];
-    OutMatrix->Data[10] = Matrix->Data[10];
-    OutMatrix->Data[11] = Matrix->Data[14];
-    OutMatrix->Data[12] = Matrix->Data[3];
-    OutMatrix->Data[13] = Matrix->Data[7];
-    OutMatrix->Data[14] = Matrix->Data[11];
-    OutMatrix->Data[15] = Matrix->Data[15];
+FINLINE Mat4 Mat4Transposed(Mat4 Matrix) {
+    Mat4 OutMatrix = {
+        .Data = {
+            Matrix.Data[0], Matrix.Data[4], Matrix.Data[8],  Matrix.Data[12],
+            Matrix.Data[1], Matrix.Data[5], Matrix.Data[9],  Matrix.Data[13],
+            Matrix.Data[2], Matrix.Data[6], Matrix.Data[10], Matrix.Data[14],
+            Matrix.Data[3], Matrix.Data[7], Matrix.Data[11], Matrix.Data[15],
+        },
+    };
     return OutMatrix;
 }
 
@@ -1233,21 +1205,21 @@ FINLINE Float32 QuaternionDot(Quaternion Q0, Quaternion Q1) {
  * @param OutMatrix A pointer to the destination matrix.
  * @return A pointer to the resulting matrix.
  */
-FINLINE Mat4* QuaternionToMat4(Quaternion Q, Mat4* OutMatrix) {
-    Mat4Identity(OutMatrix);
+FINLINE Mat4 QuaternionToMat4(Quaternion Q) {
     Quaternion N = QuaternionNormalize(Q);
+    Mat4 OutMatrix = Mat4Identity();
 
-    OutMatrix->Data[0] = 1.0f - 2.0f * N.y * N.y - 2.0f * N.z * N.z;
-    OutMatrix->Data[1] = 2.0f * N.x * N.y - 2.0f * N.z * N.w;
-    OutMatrix->Data[2] = 2.0f * N.x * N.z + 2.0f * N.y * N.w;
+    OutMatrix.Data[0] = 1.0f - 2.0f * N.y * N.y - 2.0f * N.z * N.z;
+    OutMatrix.Data[1] = 2.0f * N.x * N.y - 2.0f * N.z * N.w;
+    OutMatrix.Data[2] = 2.0f * N.x * N.z + 2.0f * N.y * N.w;
 
-    OutMatrix->Data[4] = 2.0f * N.x * N.y + 2.0f * N.z * N.w;
-    OutMatrix->Data[5] = 1.0f - 2.0f * N.x * N.x - 2.0f * N.z * N.z;
-    OutMatrix->Data[6] = 2.0f * N.y * N.z - 2.0f * N.x * N.w;
+    OutMatrix.Data[4] = 2.0f * N.x * N.y + 2.0f * N.z * N.w;
+    OutMatrix.Data[5] = 1.0f - 2.0f * N.x * N.x - 2.0f * N.z * N.z;
+    OutMatrix.Data[6] = 2.0f * N.y * N.z - 2.0f * N.x * N.w;
 
-    OutMatrix->Data[8] = 2.0f * N.x * N.z - 2.0f * N.y * N.w;
-    OutMatrix->Data[9] = 2.0f * N.y * N.z + 2.0f * N.x * N.w;
-    OutMatrix->Data[10] = 1.0f - 2.0f * N.x * N.x - 2.0f * N.y * N.y;
+    OutMatrix.Data[8] = 2.0f * N.x * N.z - 2.0f * N.y * N.w;
+    OutMatrix.Data[9] = 2.0f * N.y * N.z + 2.0f * N.x * N.w;
+    OutMatrix.Data[10] = 1.0f - 2.0f * N.x * N.x - 2.0f * N.y * N.y;
 
     return OutMatrix;
 }
@@ -1260,8 +1232,9 @@ FINLINE Mat4* QuaternionToMat4(Quaternion Q, Mat4* OutMatrix) {
  * @param OutMatrix A pointer to the destination matrix.
  * @return A pointer to the resulting rotation matrix.
  */
-FINLINE Mat4* QuaternionToRotationMatrix(Quaternion Q, Vec3 Center, Mat4* OutMatrix) {
-    Float32* O = OutMatrix->Data;
+FINLINE Mat4 QuaternionToRotationMatrix(Quaternion Q, Vec3 Center) {
+    Mat4 OutMatrix = {0};
+    Float32* O = OutMatrix.Data;
     O[0] = (Q.x * Q.x) - (Q.y * Q.y) - (Q.z * Q.z) + (Q.w * Q.w);
     O[1] = 2.0f * ((Q.x * Q.y) + (Q.z * Q.w));
     O[2] = 2.0f * ((Q.x * Q.z) - (Q.y * Q.w));

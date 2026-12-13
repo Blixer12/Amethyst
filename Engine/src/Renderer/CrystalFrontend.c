@@ -107,18 +107,18 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     // World projection/view
     StatePtr->NearClip = 0.001f;
     StatePtr->FarClip = 1000.0f;
-    Mat4Perspective(DegreesToRadians(45.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip, &StatePtr->Projection);
+    StatePtr->Projection = Mat4Perspective(DegreesToRadians(45.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip);
 
     // TODO: configurable camera starting position maybe, in general, a scene
     Vec3 Position = {.x = 0.0f, .y =0.0f, .z = 30.0f}; // 30.0f
-    Mat4Translation(Position, &StatePtr->View);
-    Mat4Inverse(&StatePtr->View);
+    StatePtr->View = Mat4Translation(Position);
+    StatePtr->View = Mat4Inverse(StatePtr->View);
     // TODO: Get from Scene
     StatePtr->AmbientColor = (Vec4){.r = 0.2f, .g = 0.2f, .b = 0.2f, .a = 1.0f};
 
     // UI Projection
-    Mat4Orthographic(0, 1280.0f, 720.0f, 0, -100.0f, 100.0f, &StatePtr->UIProjection);
-    Mat4Inverse(Mat4Identity(&StatePtr->UIView));
+    StatePtr->UIProjection = Mat4Orthographic(0, 1280.0f, 720.0f, 0, -100.0f, 100.0f);
+    StatePtr->UIView = Mat4Inverse(Mat4Identity());
 
     return true;
 }
@@ -140,8 +140,8 @@ void CrystalOnResize(UInt16 Width, UInt16 Height)
     }
 
     if (StatePtr) {
-        Mat4Perspective(DegreesToRadians(45.0f), Width/(Float32)Height, StatePtr->NearClip, StatePtr->FarClip, &StatePtr->Projection);
-        Mat4Orthographic(0, (Float32)Width, (Float32)Height, 0, -100.0f, 100.0f, &StatePtr->UIProjection); // Intentionally flipped on y axis.
+        StatePtr->Projection = Mat4Perspective(DegreesToRadians(45.0f), Width/(Float32)Height, StatePtr->NearClip, StatePtr->FarClip);
+        StatePtr->UIProjection = Mat4Orthographic(0, (Float32)Width, (Float32)Height, 0, -100.0f, 100.0f); // Intentionally flipped on y axis.
         StatePtr->Backend.Resized(&StatePtr->Backend, Width, Height);
     } else {
         FLERROR("The Crystal backend does not exist to accept resize: %i, %i", Width, Height);
@@ -150,6 +150,7 @@ void CrystalOnResize(UInt16 Width, UInt16 Height)
 
 Bool8 CrystalDrawFrame(RenderPacket* Packet)
 {
+    StatePtr->Backend.FrameNumber++;
     if (StatePtr->Backend.BeginFrame(&StatePtr->Backend, Packet->DeltaTime))
     {
         if (!StatePtr->Backend.BeginRenderpass(&StatePtr->Backend, BUILTIN_RENDERPASS_WORLD))
@@ -158,12 +159,12 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        if(!ShaderSystemUseByID(StatePtr->MaterialShaderID)) {
+        if (!ShaderSystemUseByID(StatePtr->MaterialShaderID)) {
             FLERROR("Failed to use material shader. Render frame failed.");
             return false;
         }
 
-        if(!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor, &StatePtr->ViewPosition, StatePtr->RenderMode)) {
+        if (!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor, &StatePtr->ViewPosition, StatePtr->RenderMode)) {
             FLERROR("Failed to use apply globals for material shader. Render frame failed.");
             return false;
         }
@@ -178,10 +179,16 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
                 MaterialPtr = MaterialSystemGetDefault();
             }
 
-            // Apply the material
-            if (!MaterialSystemApplyInstance(MaterialPtr)) {
-                FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
-                continue;
+            // Apply the material if it hasn't already been this frame. This keeps the
+            // same material from being updated multiple times.
+            if (MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber) {
+                if (!MaterialSystemApplyInstance(MaterialPtr)) {
+                    FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
+                    continue;
+                } else {
+                    // Sync the frame number.
+                    MaterialPtr->RenderFrameNumber = StatePtr->Backend.FrameNumber;
+                }
             }
 
             // Apply the locals
@@ -204,13 +211,13 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        if(!ShaderSystemUseByID(StatePtr->UIShaderID)) {
+        if (!ShaderSystemUseByID(StatePtr->UIShaderID)) {
             FLERROR("Failed to use UI shader. Render frame failed.");
             return false;
         }
 
         // Apply globals
-        if(!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr, nullptr, 0)) {
+        if (!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr, nullptr, 0)) {
             FLERROR("Failed to use apply globals for UI shader. Render frame failed.");
             return false;
         }

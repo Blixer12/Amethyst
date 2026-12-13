@@ -24,6 +24,7 @@
 
 #include "Math/FMath.h"
 #include "Math/GeometryUtils.h"
+#include "Containers/Vector.h"
 
 /** @brief The Application state while running. */
 typedef struct AppState {
@@ -69,7 +70,9 @@ typedef struct AppState {
     UInt64 ShaderSystemMemoryRequirement;
     void* ShaderState;
 
-    Geometry* TestGeometry;
+    // Vector
+    Mesh* Meshes;
+
     Geometry* TestUIGeometry;
 } AppState;
 
@@ -103,54 +106,26 @@ Bool8 EventOnDebugEvent(UInt16 Code, void* Sender, void* Reciever, EventContext 
         "Paving2",
         "WhiteStone",
         "OrangeLines512"};
-    const char* SpecularNames[5] = {
-        "Cobblestone_SPEC",
-        "Paving_SPEC",
-        "Paving2_SPEC",
-        "WhiteStone_SPEC",
-        "OrangeLines512_SPEC"};
-    const char* NormalNames[5] = {
-        "Cobblestone_NRM",
-        "Paving_NRM",
-        "Paving2_NRM",
-        "WhiteStone_NRM",
-        "OrangeLines512_NRM"};
     static Int8 Choice = 4;
 
     const char* OldName = Names[Choice];
-    const char* OldSpecularName = SpecularNames[Choice];
-    const char* OldNormalName = NormalNames[Choice];
 
     Choice++;
     Choice %= 5;
 
-    // Acquire the new texture
-    State->TestGeometry->Material->BaseColorMap.Texture = TextureSystemAcquire(Names[Choice], true);
-    if (!State->TestGeometry->Material->BaseColorMap.Texture)
-    {
-        FLWARN("EventOnDebugEvent - No Diffuse Texture! using default!");
-        State->TestGeometry->Material->BaseColorMap.Texture = TextureSystemGetDefault();
+     // Just swap out the material on the first mesh if it exists.
+    Geometry* GeometryPtr = State->Meshes[0].Geometries[0];
+    if (GeometryPtr) {
+        // Acquire the new material.
+        GeometryPtr->Material = MaterialSystemAcquire(Names[Choice]);
+        if (!GeometryPtr->Material) {
+            FLWARN("EventOnDebugEvent no material found! Using default material.");
+            GeometryPtr->Material = MaterialSystemGetDefault();
+        }
+
+        // Release the old Diffuse Material
+        MaterialSystemRelease(OldName);
     }
-
-    TextureSystemRelease(OldName);
-
-    State->TestGeometry->Material->SpecularMap.Texture = TextureSystemAcquire(SpecularNames[Choice], true);
-    if (!State->TestGeometry->Material->SpecularMap.Texture)
-    {
-        FLWARN("EventOnDebugEvent - No Specular Texture! using default!");
-        State->TestGeometry->Material->SpecularMap.Texture = TextureSystemGetDefaultSpecular();
-    }
-
-    TextureSystemRelease(OldSpecularName);
-
-    State->TestGeometry->Material->NormalMap.Texture = TextureSystemAcquire(NormalNames[Choice], true);
-    if (!State->TestGeometry->Material->NormalMap.Texture)
-    {
-        FLWARN("EventOnDebugEvent - No Normal Texture! using default!");
-        State->TestGeometry->Material->NormalMap.Texture = TextureSystemGetDefaultNormal();
-    }
-
-    TextureSystemRelease(OldNormalName);
 
     return true;
 }
@@ -195,7 +170,7 @@ Bool8 AppCreate(Game* Instance)
     LogCreate(&State->LogSystemMemoryRequirement, 0);
     State->LogState = LinearAllocatorAllocate(&State->SystemAllocator, State->LogSystemMemoryRequirement);
 
-    if(!LogCreate(&State->LogSystemMemoryRequirement, State->LogState))
+    if (!LogCreate(&State->LogSystemMemoryRequirement, State->LogState))
     {
         FLERROR("Failed to Create Log system: Shutting Down...");
         return false;
@@ -252,7 +227,7 @@ Bool8 AppCreate(Game* Instance)
     ShaderSysConfig.MaxInstanceTextures = 31;
     ShaderSystemInitialize(&State->ShaderSystemMemoryRequirement, 0, ShaderSysConfig);
     State->ShaderState = LinearAllocatorAllocate(&State->SystemAllocator, State->ShaderSystemMemoryRequirement);
-    if(!ShaderSystemInitialize(&State->ShaderSystemMemoryRequirement, State->ShaderState, ShaderSysConfig)) {
+    if (!ShaderSystemInitialize(&State->ShaderSystemMemoryRequirement, State->ShaderState, ShaderSysConfig)) {
         FLFATAL("Failed to initialize shader system. Aborting application.");
         return false;
     }
@@ -301,12 +276,34 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "TestMaterial");
-    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
-    State->TestGeometry = GeometrySystemAcquireFromConfig(GConfig, true);
+    // TODO: temp
+    State->Meshes = VectorCreate(Mesh);
 
+    // Load up a cube configuration, and load geometry from it.
+    Mesh CubeMesh;
+    CubeMesh.GeometryCount = 1;
+    CubeMesh.Geometries = FMAllocate(sizeof(Geometry*) * CubeMesh.GeometryCount, MEMORY_TAG_ARRAY);
+    GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "OrangeLines512");
+    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
+    CubeMesh.Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
+    CubeMesh.Model = Mat4Identity();
+    VectorAppend(State->Meshes, CubeMesh);
+    // Clean up the allocations for the geometry config.
     FMFree(GConfig.Vertices, sizeof(Vertex3D) * GConfig.VertexCount, MEMORY_TAG_ARRAY);
     FMFree(GConfig.Indices, sizeof(UInt32) * GConfig.IndexCount, MEMORY_TAG_ARRAY);
+
+    // A second cube
+    Mesh CubeMesh2;
+    CubeMesh2.GeometryCount = 1;
+    CubeMesh2.Geometries = FMAllocate(sizeof(Geometry*) * CubeMesh2.GeometryCount, MEMORY_TAG_ARRAY);
+    GeometryConfig GConfig2 = GeometrySystemGenerateCubeConfig(5.0f, 5.0f, 5.0f, 1.0f, 1.0f, "Test Cube 2", "OrangeLines512");
+    GeometryGenerateTangents(GConfig2.VertexCount, GConfig2.Vertices, GConfig2.IndexCount, GConfig2.Indices);
+    CubeMesh2.Geometries[0] = GeometrySystemAcquireFromConfig(GConfig2, true);
+    CubeMesh2.Model = Mat4Translation((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f});
+    VectorAppend(State->Meshes, CubeMesh2);
+    // Clean up the allocations for the geometry config.
+    FMFree(GConfig2.Vertices, sizeof(Vertex3D) * GConfig2.VertexCount, MEMORY_TAG_ARRAY);
+    FMFree(GConfig2.Indices, sizeof(UInt32) * GConfig2.IndexCount, MEMORY_TAG_ARRAY);
 
     GeometryConfig UIConfig;
     UIConfig.VertexSize = sizeof(Vertex2D);
@@ -410,29 +407,57 @@ Bool8 AppRun()
 
                 // TODO: Refactor Packet Creation
                 RenderPacket Packet;
+                Packet.DeltaTime = (Float32)DeltaTime;
 
-                GeometryRenderData TestRender;
-                TestRender.Geometry = State->TestGeometry;
-                // Mat4Identity(&TestRender.Model);
-                static Float32 Angle = 0;
-                Angle += (1.0f * DeltaTime);
-                Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, Angle, true);
-                QuaternionToMat4(Rotation, &TestRender.Model);  //  quat_to_rotation_matrix(rotation, vec3_zero());
+                UInt32 MeshCount = VectorSize(State->Meshes);
+                if (MeshCount > 0) {
+                    // NOTE: Yes, this allocates/frees every frame. No, it doesn't matter for now since it's temporary.
+                    Packet.Geometries = VectorCreate(GeometryRenderData);
 
-                Packet.GeometryCount = 1;
-                Packet.Geometries = &TestRender;
+                    // Perform a small rotation on the first mesh.
+                    Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
+                    Mat4 RotationMatrix = QuaternionToMat4(Rotation);
+                    State->Meshes[0].Model = Mat4Mul(State->Meshes[0].Model, RotationMatrix);
+
+                    if (MeshCount > 1) {
+                        // "Parent" the second cube to the first.
+                        State->Meshes[1].Model = Mat4Mul(Mat4Translation((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f}), State->Meshes[0].Model);
+                    }
+
+                    // Iterate all meshes and add them to the packet's geometries collection
+                    for (UInt32 i = 0; i < MeshCount; ++i) {
+                        for (UInt32 j = 0; j < State->Meshes[i].GeometryCount; ++j) {
+                            GeometryRenderData Data;
+                            Data.Geometry = State->Meshes[i].Geometries[j];
+                            Data.Model = State->Meshes[i].Model;
+                            VectorAppend(Packet.Geometries, Data);
+                        }
+                    }
+
+                    Packet.GeometryCount = VectorSize(Packet.Geometries);
+
+                } else {
+                    Packet.GeometryCount = 0;
+                    Packet.Geometries = 0;
+                }
+
 
                 GeometryRenderData TestUIRender;
                 TestUIRender.Geometry = State->TestUIGeometry;
-                Mat4Identity(&TestUIRender.Model);
-                Mat4Translation((Vec3){.x = 0, .y = 0, .z = 0}, &TestUIRender.Model);
+                TestUIRender.Model = Mat4Identity();
+                TestUIRender.Model = Mat4Translation((Vec3){.x = 0, .y = 0, .z = 0});
 
                 Packet.UIGeometryCount = 1;
                 Packet.UIGeometries = &TestUIRender;
-
-                Packet.DeltaTime = (Float32)DeltaTime;
                 
                 CrystalDrawFrame(&Packet);
+
+                // Clean-up
+                if (Packet.Geometries) {
+                    VectorDestroy(Packet.Geometries);
+                    Packet.Geometries = 0;
+                }
+
 
                 Float64 FrameEndTime = PlatformGetAbsoluteTime();
                 Float64 FrameElapsedTime = FrameEndTime - FrameStartTime;
