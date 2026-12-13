@@ -317,8 +317,8 @@ Bool8 ShaderSystemSamplerSetByIndex(UInt16 Index, const Texture* Texture) {
 Bool8 ShaderSystemApplyGlobal() {
     return CrystalShaderApplyGlobals(&StatePtr->Shaders[StatePtr->CurrentShaderID]);
 }
-Bool8 ShaderSystemApplyInstance() {
-    return CrystalShaderApplyInstance(&StatePtr->Shaders[StatePtr->CurrentShaderID]);
+Bool8 ShaderSystemApplyInstance(Bool8 NeedsUpdate) {
+    return CrystalShaderApplyInstance(&StatePtr->Shaders[StatePtr->CurrentShaderID], NeedsUpdate);
 }
 
 Bool8 ShaderSystemBindInstance(UInt32 InstanceID) {

@@ -1,6 +1,7 @@
 #include "GeometryUtils.h"
 
 #include "FMath.h"
+#include "Core/Logger.h"
 
 void GeometryGenerateNormals(UInt32 VertexCount, Vertex3D* Vertices, UInt32 IndexCount, UInt32* Indices) {
     (void)VertexCount;
@@ -55,4 +56,59 @@ void GeometryGenerateTangents(UInt32 VertexCount, Vertex3D* Vertices, UInt32 Ind
         Vertices[Index1].Tangent = T4;
         Vertices[Index2].Tangent = T4;
     }
+}
+
+Bool8 Vertex3DEqual(Vertex3D Vert0, Vertex3D Vert1) {
+    return Vec3Compare(Vert0.Position, Vert1.Position, F_FLOAT_EPSILON) &&
+           Vec3Compare(Vert0.Normal, Vert1.Normal, F_FLOAT_EPSILON) &&
+           Vec2Compare(Vert0.TextureCoordinates, Vert1.TextureCoordinates, F_FLOAT_EPSILON) &&
+           Vec4Compare(Vert0.Color, Vert1.Color, F_FLOAT_EPSILON) &&
+           Vec4Compare(Vert0.Tangent, Vert1.Tangent, F_FLOAT_EPSILON);
+}
+
+void ReassignIndex(UInt32 IndexCount, UInt32* Indices, UInt32 From, UInt32 To) {
+    for (UInt32 i = 0; i < IndexCount; ++i) {
+        if (Indices[i] == From) {
+            Indices[i] = To;
+        } else if (Indices[i] > From) {
+            // Pull in all indices higher than 'From' by 1.
+            Indices[i]--;
+        }
+    }
+}
+
+void GeometryDeduplicateVertices(UInt32 VertexCount, Vertex3D* Vertices, UInt32 IndexCount, UInt32* Indices, UInt32* OutVertexCount, Vertex3D** OutVertices) {
+    // Create new arrays for the collection to sit in.
+    Vertex3D* UniqueVerts = FMAllocate(sizeof(Vertex3D) * VertexCount, MEMORY_TAG_ARRAY);
+    *OutVertexCount = 0;
+
+    UInt32 FoundCount = 0;
+    for (UInt32 v = 0; v < VertexCount; ++v) {
+        Bool8 Found = false;
+        for (UInt32 u = 0; u < *OutVertexCount; ++u) {
+            if (Vertex3DEqual(Vertices[v], UniqueVerts[u])) {
+                // Reassign indices, do _not_ copy
+                ReassignIndex(IndexCount, Indices, v - FoundCount, u);
+                Found = true;
+                FoundCount++;
+                break;
+            }
+        }
+
+        if (!Found) {
+            // Copy over to unique.
+            UniqueVerts[*OutVertexCount] = Vertices[v];
+            (*OutVertexCount)++;
+        }
+    }
+
+    // Allocate new vertices array
+    *OutVertices = FMAllocate(sizeof(Vertex3D) * (*OutVertexCount), MEMORY_TAG_ARRAY);
+    // Copy over unique
+    FMCopyMemory(*OutVertices, UniqueVerts, sizeof(Vertex3D) * (*OutVertexCount));
+    // Destroy temp array
+    FMFree(UniqueVerts, sizeof(Vertex3D) * VertexCount, MEMORY_TAG_ARRAY);
+
+    UInt32 RemovedCount = VertexCount - *OutVertexCount;
+    FLDEBUG("GeometryDeduplicateVertices: removed %d vertices, Original/Now %d/%d.", RemovedCount, VertexCount, *OutVertexCount);
 }

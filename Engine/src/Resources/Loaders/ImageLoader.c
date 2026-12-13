@@ -8,6 +8,8 @@
 
 #include "Systems/ResourceSystem.h"
 
+#include "Platform/Filesystem.h"
+
 #include "LoaderUtils.h"
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -25,8 +27,22 @@ Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* R
     stbi_set_flip_vertically_on_load(true); // The memory of a image is fliped in memory by default (idk why, but it is a fun fact!)
     char FullFilePath[4096]; // Probably wont overflow (unless you SERIOUSLY use a BUNCH of subfolders!)
 
-    // TODO: Try different extensions, because not EVERY IMAGE IS PNG!!!!
-    StringFormat(FullFilePath, FormatString, ResourceSystemBasePath(), Self->TypePath, Name, ".png");
+    // Try different extensions.
+    #define ImageExtensionCount 4
+        Bool8 Found = false;
+        char* Extensions[ImageExtensionCount] = {".tga", ".png", ".jpg", ".bmp"};
+        for (UInt32 i = 0; i < ImageExtensionCount; ++i) {
+            StringFormat(FullFilePath, FormatString, ResourceSystemBasePath(), Self->TypePath, Name, Extensions[i]);
+            if (FilesystemExists(FullFilePath)) {
+                Found = true;
+                break;
+            }
+        }
+
+        if (!Found) {
+            FLERROR("Image resource loader failed find file '%s'.", FullFilePath);
+            return false;
+        }
 
     Int32 Width;
     Int32 Height;
@@ -40,20 +56,21 @@ Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* R
         &ChannelCount,
         RequiredChannelCount);
 
-    const char* FailReason = stbi_failure_reason();
-    if (FailReason)
-    {
-       FLERROR("Image resource loader failed to load file '%s': %s", FullFilePath, FailReason);
-       stbi__err(0, 0);
-
-       if (Data) stbi_image_free(Data);
-
-       return false;
-    }
+    // // Check for a failure reason. If there is one, abort, clear memory if allocated, return false.
+    //const char* FailReason = stbi_failure_reason();
+    //if (FailReason)
+    //{
+    //   FLERROR("Image resource loader failed to load file '%s': %s", FullFilePath, FailReason);
+    //   stbi__err(0, 0);
+    //
+    //   if (Data) stbi_image_free(Data);
+    //
+    //   return false;
+    //}
 
     if (!Data)
     {
-        FLERROR("Image resource loader failed to load filw '%s'", FullFilePath);
+        FLERROR("Image resource loader failed to load file '%s'", FullFilePath);
         return false;
     }
 

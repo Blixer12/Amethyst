@@ -95,9 +95,10 @@ Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const M
  * @brief Applies instance-level material data for the given material.
  *
  * @param MaterialPtr A pointer to the material to be applied.
+ * @param NeedsUpdate Indicates if material internals require updating, or if they should just be bound.
  * @return True on success; otherwise false.
  */
-Bool8 MaterialSystemApplyInstance(Material* MaterialPtr);
+Bool8 MaterialSystemApplyInstance(Material* MaterialPtr, Bool8 NeedsUpdate);
 
 /**
  * @brief Applies local-level material data (typically just model matrix).

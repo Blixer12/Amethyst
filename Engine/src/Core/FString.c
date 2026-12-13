@@ -42,6 +42,18 @@ Bool8 StringsEqualI(const char* String0, const char* String1)
     #endif
 }
 
+Bool8 StringsNequal(const char* String0, const char* String1, UInt64 Length) {
+    return strncmp(String0, String1, Length) == 0;
+}
+
+Bool8 StringsNequalI(const char* String0, const char* String1, UInt64 Length) {
+#if defined(__GNUC__)
+    return strncasecmp(String0, String1, Length) == 0;
+#elif (defined _MSC_VER)
+    return _strnicmp(String0, String1, Length) == 0;
+#endif
+}
+
 Int32 StringFormat(char* Dest, const char* Format, ...) {
     if (Dest) {
         __builtin_va_list ArgPtr;
@@ -415,4 +427,64 @@ void StringCleanupSplitArray(char** StringVector) {
         // Clear the darray
         VectorClear(StringVector);
     }
+}
+
+void StringAppendString(char* Dest, const char* Source, const char* String) {
+    sprintf(Dest, "%s%s", Source, String);
+}
+
+void StringAppendInt(char* Dest, const char* Source, Int64 Integer) {
+    sprintf(Dest, "%s%lli", Source, Integer);
+}
+
+void StringAppendFloat(char* Dest, const char* Source, Float32 Float) {
+    sprintf(Dest, "%s%f", Source, Float);
+}
+
+void StringAppendBool(char* Dest, const char* Source, Bool8 Boolean) {
+    sprintf(Dest, "%s%s", Source, Boolean ? "true" : "false");
+}
+
+void StringAppendChar(char* Dest, const char* Source, char Character) {
+    sprintf(Dest, "%s%c", Source, Character);
+}
+
+void StringDirectoryFromPath(char* Dest, const char* Path) {
+    UInt64 Length = strlen(Path);
+    for (Int32 i = Length; i >= 0; --i) {
+        char c = Path[i];
+        if (c == '/' || c == '\\') {
+            strncpy(Dest, Path, i + 1);
+            return;
+        }
+    }
+}
+
+void StringFilenameFromPath(char* Dest, const char* Path) {
+    UInt64 Length = strlen(Path);
+    for (Int32 i = Length; i >= 0; --i) {
+        char c = Path[i];
+        if (c == '/' || c == '\\') {
+            strcpy(Dest, Path + i + 1);
+            return;
+        }
+    }
+}
+
+void StringFilenameNoExtensionFromPath(char* Dest, const char* Path) {
+    UInt64 Length = strlen(Path);
+    UInt64 Start = 0;
+    UInt64 End = 0;
+    for (Int32 i = Length; i >= 0; --i) {
+        char c = Path[i];
+        if (End == 0 && c == '.') {
+            End = i;
+        }
+        if (Start == 0 && (c == '/' || c == '\\')) {
+            Start = i + 1;
+            break;
+        }
+    }
+
+    StringMid(Dest, Path, Start, End - Start);
 }

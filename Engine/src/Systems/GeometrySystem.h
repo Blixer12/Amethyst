@@ -44,6 +44,11 @@ typedef struct GeometryConfig {
     UInt32 IndexCount;
     /** @brief An array of indices. */
     void* Indices;
+
+    Vec3 Center;
+    Vec3 MinExtents;
+    Vec3 MaxExtents;
+
     /** @brief The name of the geometry. */
     char Name[GeometryNameMaxLength];
     /** @brief The name of the material used by the geometry. */

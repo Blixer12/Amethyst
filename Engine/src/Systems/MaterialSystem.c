@@ -328,25 +328,28 @@ Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const M
     return true;
 }
 
-Bool8 MaterialSystemApplyInstance(Material* MaterialPtr) {
+Bool8 MaterialSystemApplyInstance(Material* MaterialPtr, Bool8 NeedsUpdate) {
     // Apply instance-level uniforms.
-    MaterialApplyOrFail(ShaderSystemBindInstance(MaterialPtr->InternalID));
-    if (MaterialPtr->ShaderID == StatePtr->MaterialShaderID) {
-        // Material shader
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseColor, &MaterialPtr->BaseColor));
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Shininess, &MaterialPtr->Shininess));
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.SpecularTexture, MaterialPtr->SpecularMap.Texture));
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.NormalTexture, MaterialPtr->NormalMap.Texture));
-    } else if (MaterialPtr->ShaderID == StatePtr->UIShaderID) {
-        // UI shader
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseColor, &MaterialPtr->BaseColor));
-        MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
-    } else {
-        FLERROR("MaterialSystemApplyInstance(): Unrecognized shader id '%d' on shader '%s'.", MaterialPtr->ShaderID, MaterialPtr->Name);
-        return false;
+    if (NeedsUpdate) {
+        MaterialApplyOrFail(ShaderSystemBindInstance(MaterialPtr->InternalID));
+        if (MaterialPtr->ShaderID == StatePtr->MaterialShaderID) {
+            // Material shader
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseColor, &MaterialPtr->BaseColor));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Shininess, &MaterialPtr->Shininess));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.SpecularTexture, MaterialPtr->SpecularMap.Texture));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.NormalTexture, MaterialPtr->NormalMap.Texture));
+        } else if (MaterialPtr->ShaderID == StatePtr->UIShaderID) {
+            // UI shader
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseColor, &MaterialPtr->BaseColor));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
+        } else {
+            FLERROR("MaterialSystemApplyInstance(): Unrecognized shader id '%d' on shader '%s'.", MaterialPtr->ShaderID, MaterialPtr->Name);
+            return false;
+        }
     }
-    MaterialApplyOrFail(ShaderSystemApplyInstance());
+    
+    MaterialApplyOrFail(ShaderSystemApplyInstance(NeedsUpdate));
 
     return true;
 }
@@ -400,9 +403,9 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
             M->BaseColorMap.Texture = TextureSystemGetDefault();
         }
     } else {
-        // NOTE: Sets for clarity
-        M->BaseColorMap.Use = TEXTURE_USE_UNKNOWN;
-        M->BaseColorMap.Texture = 0;
+        // This is done when a texture is not configured, as opposed to when it is configured and not found (above).
+        M->BaseColorMap.Use = TEXTURE_USE_MAP_DIFFUSE;
+        M->BaseColorMap.Texture = TextureSystemGetDefaultDiffuse();
     }
 
     // Specular Map
@@ -416,9 +419,9 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
             M->SpecularMap.Texture = TextureSystemGetDefaultSpecular();
         }
     } else {
-        // NOTE: Sets for clarity
-        M->SpecularMap.Use = TEXTURE_USE_UNKNOWN;
-        M->SpecularMap.Texture = 0;
+        // This is done when a texture is not configured, as opposed to when it is configured and not found (above).
+        M->SpecularMap.Use = TEXTURE_USE_MAP_SPECULAR;
+        M->SpecularMap.Texture = TextureSystemGetDefaultSpecular();
     }
 
     // Normal Map
@@ -432,9 +435,9 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
             M->NormalMap.Texture = TextureSystemGetDefaultNormal();
         }
     } else {
-        // NOTE: Sets for clarity
-        M->NormalMap.Use = TEXTURE_USE_UNKNOWN;
-        M->NormalMap.Texture = 0;
+        // This is done when a texture is not configured, as opposed to when it is configured and not found (above).
+        M->NormalMap.Use = TEXTURE_USE_MAP_NORMAL;
+        M->NormalMap.Texture = TextureSystemGetDefaultNormal();
     }
 
     // TODO: Other maps like normals

@@ -406,7 +406,7 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
         return false;
     }
 
-    VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.InFlightFences[Context.CurrentFrame], true, UINT64_MAX);
+    VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.InFlightFences[Context.CurrentFrame], true, 0xFFFFFFFFFFFFFFFF);
     if (!VulkanResultIsSuccess(Result)) {
         FLERROR("In-Flight Fence wait Failiure: Error: %s", VulkanResultString(Result, true));
         return false;
@@ -415,7 +415,7 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
      if (!VulkanSwapchainAcquireNextImageIndex(
             &Context,
             &Context.Swapchain,
-            UINT64_MAX,
+            0xFFFFFFFFFFFFFFFF,
             Context.ImageAvailableSemaphores[Context.CurrentFrame],
             0,
             &Context.ImageIndex)) {
@@ -464,7 +464,7 @@ Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime)
     VulkanCommandBufferEnd(CommandBuffer);
 
     if (Context.ImagesInFlight[Context.ImageIndex] != VK_NULL_HANDLE) {  // was frame
-        VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.ImagesInFlight[Context.ImageIndex], true, UINT64_MAX);
+        VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.ImagesInFlight[Context.ImageIndex], true, 0xFFFFFFFFFFFFFFFF);
         if (!VulkanResultIsSuccess(Result))
         {
             FLFATAL("VkFenceWait Error: %s", VulkanResultString(Result, true));
@@ -1464,7 +1464,7 @@ Bool8 VulkanRendererShaderApplyGlobals(Shader* Shader) {
     return true;
 }
 
-Bool8 VulkanRendererShaderApplyInstance(Shader* Shader) {
+Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
     if (!Shader->UseInstances) {
         FLERROR("This shader does not use instances.");
         return false;
@@ -1478,75 +1478,77 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader) {
     VkDescriptorSet ObjectDescriptorState = ObjectState->DescriptorSetState.DescriptorSets[ImageIndex];
 
     // TODO: if needs update
-    VkWriteDescriptorSet DescriptorWrites[2];  // Always a max of 2 descriptor sets.
-    FMZeroMemory(DescriptorWrites, sizeof(VkWriteDescriptorSet) * 2);
-    UInt32 DescriptorCount = 0;
-    UInt32 DescriptorIndex = 0;
+    if (NeedsUpdate) {
+        VkWriteDescriptorSet DescriptorWrites[2];  // Always a max of 2 descriptor sets.
+        FMZeroMemory(DescriptorWrites, sizeof(VkWriteDescriptorSet) * 2);
+        UInt32 DescriptorCount = 0;
+        UInt32 DescriptorIndex = 0;
 
-    // Descriptor 0 - Uniform buffer
-    // Only do this if the descriptor has not yet been updated.
-    UInt8* InstanceUBOGeneration = &(ObjectState->DescriptorSetState.DescriptorStates[DescriptorIndex].Generations[ImageIndex]);
-    // TODO: determine if update is required.
-    if (*InstanceUBOGeneration == InvalidIDUInt8 /*|| *global_ubo_generation != material->generation*/) {
-        VkDescriptorBufferInfo BufferInfo;
-        BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
-        BufferInfo.offset = ObjectState->Offset;
-        BufferInfo.range = Shader->UBOStride;
+        // Descriptor 0 - Uniform buffer
+        // Only do this if the descriptor has not yet been updated.
+        UInt8* InstanceUBOGeneration = &(ObjectState->DescriptorSetState.DescriptorStates[DescriptorIndex].Generations[ImageIndex]);
+        // TODO: determine if update is required.
+        if (*InstanceUBOGeneration == InvalidIDUInt8 /*|| *global_ubo_generation != material->generation*/) {
+            VkDescriptorBufferInfo BufferInfo;
+            BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
+            BufferInfo.offset = ObjectState->Offset;
+            BufferInfo.range = Shader->UBOStride;
 
-        VkWriteDescriptorSet UBODescriptor = {};
-        UBODescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        UBODescriptor.dstSet = ObjectDescriptorState;
-        UBODescriptor.dstBinding = DescriptorIndex;
-        UBODescriptor.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        UBODescriptor.descriptorCount = 1;
-        UBODescriptor.pBufferInfo = &BufferInfo;
+            VkWriteDescriptorSet UBODescriptor = {};
+            UBODescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            UBODescriptor.dstSet = ObjectDescriptorState;
+            UBODescriptor.dstBinding = DescriptorIndex;
+            UBODescriptor.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            UBODescriptor.descriptorCount = 1;
+            UBODescriptor.pBufferInfo = &BufferInfo;
 
-        DescriptorWrites[DescriptorCount] = UBODescriptor;
-        DescriptorCount++;
+            DescriptorWrites[DescriptorCount] = UBODescriptor;
+            DescriptorCount++;
 
-        // Update the frame generation. In this case it is only needed once since this is a buffer.
-        *InstanceUBOGeneration = 1;  // material->generation; TODO: some generation from... somewhere
-    }
-    DescriptorIndex++;
+            // Update the frame generation. In this case it is only needed once since this is a buffer.
+            *InstanceUBOGeneration = 1;  // material->generation; TODO: some generation from... somewhere
+        }
+        DescriptorIndex++;
 
-    // Samplers will always be in the binding. If the binding count is less than 2, there are no samplers.
-    if (ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].BindingCount > 1) {
-        // Iterate samplers.
-        UInt32 TotalSamplerCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[BindingIndexSampler].descriptorCount;
-        UInt32 UpdateSamplerCount = 0;
-        VkDescriptorImageInfo ImageInfos[VulkanShaderMaxGlobalTextures];
-        for (UInt32 i = 0; i < TotalSamplerCount; ++i) {
-            // TODO: only update in the list if actually needing an update.
-            Texture* Textures = ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextures[i];
-            VulkanTextureData* TextureData = (VulkanTextureData*)Textures->InternalData;
-            ImageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            ImageInfos[i].imageView = TextureData->Image.View;
-            ImageInfos[i].sampler = TextureData->Sampler;
+        // Samplers will always be in the binding. If the binding count is less than 2, there are no samplers.
+        if (ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].BindingCount > 1) {
+            // Iterate samplers.
+            UInt32 TotalSamplerCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[BindingIndexSampler].descriptorCount;
+            UInt32 UpdateSamplerCount = 0;
+            VkDescriptorImageInfo ImageInfos[VulkanShaderMaxGlobalTextures];
+            for (UInt32 i = 0; i < TotalSamplerCount; ++i) {
+                // TODO: only update in the list if actually needing an update.
+                Texture* Textures = ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextures[i];
+                VulkanTextureData* TextureData = (VulkanTextureData*)Textures->InternalData;
+                ImageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                ImageInfos[i].imageView = TextureData->Image.View;
+                ImageInfos[i].sampler = TextureData->Sampler;
 
-            // TODO: change up descriptor state to handle this properly.
-            // Sync frame generation if not using a default texture.
-            // if (t->generation != INVALID_ID) {
-            //     *descriptor_generation = t->generation;
-            //     *descriptor_id = t->id;
-            // }
+                // TODO: change up descriptor state to handle this properly.
+                // Sync frame generation if not using a default texture.
+                // if (t->generation != INVALID_ID) {
+                //     *descriptor_generation = t->generation;
+                //     *descriptor_id = t->id;
+                // }
 
-            UpdateSamplerCount++;
+                UpdateSamplerCount++;
+            }
+
+            VkWriteDescriptorSet SamplerDescriptor = {};
+            SamplerDescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            SamplerDescriptor.dstSet = ObjectDescriptorState;
+            SamplerDescriptor.dstBinding = DescriptorIndex;
+            SamplerDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            SamplerDescriptor.descriptorCount = UpdateSamplerCount;
+            SamplerDescriptor.pImageInfo = ImageInfos;
+
+            DescriptorWrites[DescriptorCount] = SamplerDescriptor;
+            DescriptorCount++;
         }
 
-        VkWriteDescriptorSet SamplerDescriptor = {};
-        SamplerDescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        SamplerDescriptor.dstSet = ObjectDescriptorState;
-        SamplerDescriptor.dstBinding = DescriptorIndex;
-        SamplerDescriptor.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        SamplerDescriptor.descriptorCount = UpdateSamplerCount;
-        SamplerDescriptor.pImageInfo = ImageInfos;
-
-        DescriptorWrites[DescriptorCount] = SamplerDescriptor;
-        DescriptorCount++;
-    }
-
-    if (DescriptorCount > 0) {
-        vkUpdateDescriptorSets(Context.Device.LogicalDevice, DescriptorCount, DescriptorWrites, 0, 0);
+        if (DescriptorCount > 0) {
+            vkUpdateDescriptorSets(Context.Device.LogicalDevice, DescriptorCount, DescriptorWrites, 0, 0);
+        }
     }
 
     // Bind the descriptor set to be updated, or in case the shader changed.

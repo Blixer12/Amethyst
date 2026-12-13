@@ -25,7 +25,7 @@ typedef enum ResourceType {
     /** @brief Material resource type. */
     RESOURCE_TYPE_MATERIAL,
     /** @brief Static Mesh resource type. */
-    RESOURCE_TYPE_STATIC_MESH,
+    RESOURCE_TYPE_MESH,
     /** @brief Shader resource type (or more accurately shader config). */
     RESOURCE_TYPE_SHADER,
      /** @brief Custom resource type. Used by loaders outside the core engine. (e.g plugin data) */

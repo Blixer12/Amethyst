@@ -47,6 +47,26 @@ FAPI Bool8 StringsEqual(const char* String0, const char* String1);
  */
 FAPI Bool8 StringsEqualI(const char* String0, const char* String1);
 
+/**
+ * @brief Case-sensitive string comparison for a number of characters.
+ *
+ * @param String0 The first string to be compared.
+ * @param String1 The second string to be compared.
+ * @param Length The maximum number of characters to be compared.
+ * @return True if the same, otherwise false.
+ */
+FAPI Bool8 StringsNequal(const char* String0, const char* String1, UInt64 Length);
+
+/**
+ * @brief Case-insensitive string comparison for a number of characters.
+ *
+ * @param String0 The first string to be compared.
+ * @param String1 The second string to be compared.
+ * @param Length The maximum number of characters to be compared.
+ * @return True if the same, otherwise false.
+ */
+FAPI Bool8 StringsNequalI(const char* String0, const char* String1, UInt64 Length);
+
 /** 
  * @brief Performs string formatting to dest given format string and parameters.
  * @param Dest The destination for the formatted string.
@@ -268,3 +288,72 @@ FAPI UInt32 StringSplit(const char* String, char Delimiter, char*** StringVector
  * @param StringVector The vector to be cleaned up.
  */
 FAPI void StringCleanupSplitArray(char** StringVector);
+
+/**
+ * Appends Append to Source and returns a new string.
+ * @param Dest The destination string.
+ * @param Source The string to be appended to.
+ * @param String The string to append to Source.
+ * @returns A new string containing the concatenation of the two strings.
+ */
+FAPI void StringAppendString(char* Dest, const char* Source, const char* String);
+
+/**
+ * @brief Appends the supplied integer to Source and outputs to Dest.
+ * 
+ * @param Dest The destination for the string.
+ * @param Source The string to be appended to.
+ * @param Integer The integer to be appended.
+ */
+FAPI void StringAppendInt(char* Dest, const char* Source, Int64 Integer);
+
+/**
+ * @brief Appends the supplied float to Source and outputs to Dest.
+ * 
+ * @param Dest The destination for the string.
+ * @param Source The string to be appended to.
+ * @param Float The float to be appended.
+ */
+FAPI void StringAppendFloat(char* Dest, const char* Source, Float32 Float);
+
+/**
+ * @brief Appends the supplied boolean (as either "true" or "false") to Source and outputs to Dest.
+ * 
+ * @param Dest The destination for the string.
+ * @param Source The string to be appended to.
+ * @param Boolean The boolean to be appended.
+ */
+FAPI void StringAppendBool(char* Dest, const char* Source, Bool8 Boolean);
+
+/**
+ * @brief Appends the supplied character to Source and outputs to Dest.
+ * 
+ * @param Dest The destination for the string.
+ * @param Source The string to be appended to.
+ * @param Charachter The character to be appended.
+ */
+FAPI void StringAppendChar(char* Dest, const char* Source, char Charachter);
+
+/**
+ * @brief Extracts the directory from a full file path.
+ * 
+ * @param Dest The destination for the path.
+ * @param Path The full path to extract from.
+ */
+FAPI void StringDirectoryFromPath(char* Dest, const char* Path);
+
+/**
+ * @brief Extracts the filename (including file extension) from a full file path.
+ * 
+ * @param Dest The destination for the filename.
+ * @param Path The full path to extract from.
+ */
+FAPI void StringFilenameFromPath(char* Dest, const char* Path);
+
+/**
+ * @brief Extracts the filename (excluding file extension) from a full file path.
+ * 
+ * @param Dest The destination for the filename.
+ * @param Path The full path to extract from.
+ */
+FAPI void StringFilenameNoExtensionFromPath(char* Dest, const char* Path);

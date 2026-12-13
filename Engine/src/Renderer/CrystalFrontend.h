@@ -171,9 +171,10 @@ Bool8 CrystalShaderApplyGlobals(struct Shader* Shader);
  * @brief Applies data for the currently bound instance.
  *
  * @param ShaderID A pointer to the shader to apply the instance data for.
+ * @param NeedsUpdate Indicates if shader internals need an update, or if they should just be bound.
  * @return True on success; otherwise false.
  */
-Bool8 CrystalShaderApplyInstance(struct Shader* Shader);
+Bool8 CrystalShaderApplyInstance(struct Shader* Shader, Bool8 NeedsUpdate);
 
 /**
  * @brief Acquires internal instance-level resources and provides an instance id.

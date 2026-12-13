@@ -292,9 +292,11 @@ FAPI Bool8 ShaderSystemApplyGlobal();
  * @brief Applies instance-scoped uniforms.
  * NOTE: Operates against the currently-used shader.
  * 
+ * @param NeedsUpdate Indicates if shader internals need to be updated, or just to be bound.
+ * 
  * @return True on success; otherwise false.
  */
-FAPI Bool8 ShaderSystemApplyInstance();
+FAPI Bool8 ShaderSystemApplyInstance(Bool8 NeedsUpdate);
 
 /**
  * @brief Binds the instance with the given id for use. Must be done before setting

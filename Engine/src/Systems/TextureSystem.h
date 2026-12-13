@@ -24,6 +24,8 @@ typedef struct TextureSystemConfig {
 
 /** @brief The default texture name. */
 constexpr char DefaultTextureName[] = "Default";
+/** @brief The default diffuse texture name. */
+constexpr char DefaultDiffuseTextureName[] = "Default_DIFF";
 /** @brief The default specular texture name. */
 constexpr char DefaultSpecularTextureName[] = "Default_SPEC";
 /** @brief The default normal texture name. */
@@ -74,6 +76,12 @@ void TextureSystemRelease(const char* Name);
  * done for default textures.
  */
 Texture* TextureSystemGetDefault();
+
+/**
+ * @brief Gets a pointer to the default diffuse texture. No reference counting is 
+ * done for default textures.
+ */
+Texture* TextureSystemGetDefaultDiffuse();
 
 /**
  * @brief Gets a pointer to the default specular texture. No reference counting is 

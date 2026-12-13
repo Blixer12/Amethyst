@@ -320,6 +320,45 @@ Bool8 AppCreate(Game* Instance)
     // Clean up the allocations for the geometry config.
     GeometrySystemConfigDispose(&GConfig);
 
+    // // A test mesh!
+    // Mesh* CarMesh = &State->Meshes[State->MeshCount];
+    // Resource CarMeshResource = {0};
+    // if (!ResourceSystemLoad("Falcon", RESOURCE_TYPE_MESH, &CarMeshResource)) {
+    //     FLERROR("Failed to load car test mesh!");
+    // }
+    // GeometryConfig* Configs = (GeometryConfig*)CarMeshResource.Data;
+    // CarMesh->GeometryCount = CarMeshResource.DataSize;
+    // CarMesh->Geometries = FMAllocate(sizeof(Geometry*) * CarMesh->GeometryCount, MEMORY_TAG_ARRAY);
+    // for (UInt32 i = 0; i < CarMesh->GeometryCount; ++i) {
+    //     GeometryConfig* Config = &Configs[i];
+    //     GeometryGenerateTangents(Config->VertexCount, Config->Vertices, Config->IndexCount, Config->Indices);
+    //     CarMesh->Geometries[i] = GeometrySystemAcquireFromConfig(*Config, true);
+    // }
+    // CarMesh->Transform = TransformFromPosition((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f});
+    // ResourceSystemUnload(&CarMeshResource);
+    // State->MeshCount++;
+
+//     // A bigger test mesh
+//     Mesh* SponzaMesh = &State->Meshes[State->MeshCount];
+//     Resource SponzaMeshResource = {0};
+//     if (!ResourceSystemLoad("Sponza", RESOURCE_TYPE_MESH, &SponzaMeshResource)) {
+//         FLERROR("Failed to load sponza mesh!");
+//     }
+//     GeometryConfig* SponzaConfigs = (GeometryConfig*)SponzaMeshResource.Data;
+//     SponzaMesh->GeometryCount = SponzaMeshResource.DataSize;
+//     SponzaMesh->Geometries = FMAllocate(sizeof(Geometry*) * SponzaMesh->GeometryCount, MEMORY_TAG_ARRAY);
+//     for (UInt32 i = 0; i < SponzaMesh->GeometryCount; ++i) {
+//         GeometryConfig* Config = &SponzaConfigs[i];
+//         GeometryGenerateTangents(Config->VertexCount, Config->Vertices, Config->IndexCount, Config->Indices);
+//         SponzaMesh->Geometries[i] = GeometrySystemAcquireFromConfig(*Config, true);
+//     }
+//     SponzaMesh->Transform = TransformFromPositionRotationScale(
+//         (Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f},
+//         QuaternionIdentity(),
+//         (Vec3){.x = 0.05f, .y = 0.05f, .z = 0.05f});
+//     ResourceSystemUnload(&SponzaMeshResource);
+//     State->MeshCount++;    
+
     GeometryConfig UIConfig;
     UIConfig.VertexSize = sizeof(Vertex2D);
     UIConfig.VertexCount = 4;
@@ -425,8 +464,8 @@ Bool8 AppRun()
                 Packet.DeltaTime = DeltaTime;
                 Packet.GeometryCount = 0;
 
-                // NOTE: Yes, I know this allocates/frees every framr. No, it doesn't matter because
-                // this is temporary.
+                // NOTE: Yes, I know this allocates/frees every frame. No, it doesn't matter because
+                // this is temporary. ts diabolocal
                 Packet.Geometries = VectorCreate(GeometryRenderData);
 
                 if (State->MeshCount > 0) {

@@ -416,7 +416,7 @@ GeometryConfig GeometrySystemGeneratePlaneConfig(Float32 Width, Float32 Height, 
     if (MaterialName && StringLength(MaterialName) > 0) {
         StringNcopy(Config.MaterialName, MaterialName, GeometryNameMaxLength);
     } else {
-        StringNcopy(Config.Name, DefaultMaterialName, MaterialNameMaxLength);
+        StringNcopy(Config.MaterialName, DefaultMaterialName, MaterialNameMaxLength);
     }
 
     return Config;

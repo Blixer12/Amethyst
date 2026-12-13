@@ -722,6 +722,37 @@ FINLINE Float32 Vec4DotFloat32(
     return a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3;
 }
 
+/**
+ * @brief Compares all elements of Vector0 and Vector1 and ensures the difference
+ * is less than Tolerance.
+ * 
+ * @param Vector0 The first vector.
+ * @param Vector1 The second vector.
+ * @param Tolerance The difference tolerance. Typically F_FLOAT_EPSILON or similar.
+ * @return True if within tolerance; otherwise false. 
+ */
+FINLINE Bool8 Vec4Compare(Vec4 Vector0, Vec4 Vector1, Float32 Tolerance) {
+    if (Fabs(Vector0.x - Vector1.x) > Tolerance) {
+        return false;
+    }
+
+    if (Fabs(Vector0.y - Vector1.y) > Tolerance) {
+        return false;
+    }
+
+    if (Fabs(Vector0.z - Vector1.z) > Tolerance) {
+        return false;
+    }
+
+    if (Fabs(Vector0.w - Vector1.w) > Tolerance) {
+        return false;
+    }
+
+    return true;
+}
+
+
+
 // ------------------------------------------
 // Matrix 4x4
 // ------------------------------------------

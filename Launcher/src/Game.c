@@ -111,22 +111,22 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime)
 
     if (InputIsKeyDown(QKey) || InputIsKeyDown(LeftKey))
     {
-        CameraYaw(State, 3.0f * DeltaTime);
+        CameraYaw(State, 1.5f * DeltaTime);
     }
 
     if (InputIsKeyDown(EKey) || InputIsKeyDown(RightKey))
     {
-        CameraYaw(State, -3.0f * DeltaTime);
+        CameraYaw(State, -1.5f * DeltaTime);
     }
 
     if (InputIsKeyDown(UpKey))
     {
-        CameraPitch(State, 3.0f * DeltaTime);
+        CameraPitch(State, 1.5f * DeltaTime);
     }
 
     if (InputIsKeyDown(DownKey))
     {
-        CameraPitch(State, -3.0f * DeltaTime);
+        CameraPitch(State, -1.5f * DeltaTime);
     }
 
     Vec3 Zero = Vec3Zero();

@@ -38,7 +38,7 @@ void main()
     OutDTO.FragmentPosition = vec3(PushConstant.Model * vec4(InPosition, 1.0));
     
     mat3 M3Model = mat3(PushConstant.Model);
-    OutDTO.Normal = M3Model * InNormal;
+    OutDTO.Normal = normalize(M3Model * InNormal);
     OutDTO.Tangent = vec4(normalize(M3Model * InTangent.xyz), InTangent.w);
     OutDTO.Ambient = GlobalUBO.AmbientColor;
     OutDTO.ViewPosition = GlobalUBO.ViewPosition;

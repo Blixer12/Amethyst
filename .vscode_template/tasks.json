@@ -99,7 +99,24 @@
                 "cwd": "${workspaceFolder}"
             },
             "group": "build"
+        },
+
+        {
+            "type": "shell",
+            "label": "Build Doxygen Documentation",
+            "command": "doxygen",
+            "args": ["Doxyfile"],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
         }
+
     ],
     "version": "2.0.0"
 }

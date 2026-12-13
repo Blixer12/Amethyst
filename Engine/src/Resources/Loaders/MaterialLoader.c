@@ -25,7 +25,7 @@ Bool8 MaterialLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource
     char* FormatString = "%s/%s/%s%s";
     char FullFilePath[4096];
 
-    StringFormat(FullFilePath, FormatString, ResourceSystemBasePath(), Self->TypePath, Name, ".mat");
+    StringFormat(FullFilePath, FormatString, ResourceSystemBasePath(), Self->TypePath, Name, ".fmt");
 
     FileHandle File;
     if (!FilesystemOpen(FullFilePath, FILE_MODE_READ, false, &File))

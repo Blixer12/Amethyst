@@ -107,7 +107,7 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     // World projection/view
     StatePtr->NearClip = 0.001f;
     StatePtr->FarClip = 1000.0f;
-    StatePtr->Projection = Mat4Perspective(DegreesToRadians(45.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip);
+    StatePtr->Projection = Mat4Perspective(DegreesToRadians(70.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip);
 
     // TODO: configurable camera starting position maybe, in general, a scene
     Vec3 Position = {.x = 0.0f, .y =0.0f, .z = 30.0f}; // 30.0f
@@ -140,7 +140,7 @@ void CrystalOnResize(UInt16 Width, UInt16 Height)
     }
 
     if (StatePtr) {
-        StatePtr->Projection = Mat4Perspective(DegreesToRadians(45.0f), Width/(Float32)Height, StatePtr->NearClip, StatePtr->FarClip);
+        StatePtr->Projection = Mat4Perspective(DegreesToRadians(70.0f), Width/(Float32)Height, StatePtr->NearClip, StatePtr->FarClip);
         StatePtr->UIProjection = Mat4Orthographic(0, (Float32)Width, (Float32)Height, 0, -100.0f, 100.0f); // Intentionally flipped on y axis.
         StatePtr->Backend.Resized(&StatePtr->Backend, Width, Height);
     } else {
@@ -179,16 +179,17 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
                 MaterialPtr = MaterialSystemGetDefault();
             }
 
-            // Apply the material if it hasn't already been this frame. This keeps the
-            // same material from being updated multiple times.
-            if (MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber) {
-                if (!MaterialSystemApplyInstance(MaterialPtr)) {
-                    FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
-                    continue;
-                } else {
-                    // Sync the frame number.
-                    MaterialPtr->RenderFrameNumber = StatePtr->Backend.FrameNumber;
-                }
+            // Update the material if it hasn't already been this frame. This keeps the
+            // same material from being updated multiple times. It still needs to be bound
+            // either way, so this check result gets passed to the backend which either
+            // updates the internal shader bindings and binds them, or only binds them.
+            Bool8 NeedsUpdate = MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber;
+            if (!MaterialSystemApplyInstance(MaterialPtr, NeedsUpdate)) {
+                FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
+                continue;
+            } else {
+                // Sync the frame number.
+                MaterialPtr->RenderFrameNumber = StatePtr->Backend.FrameNumber;
             }
 
             // Apply the locals
@@ -232,10 +233,17 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
                 MaterialPtr = MaterialSystemGetDefault();
             }
 
-            // Apply the material
-            if (!MaterialSystemApplyInstance(MaterialPtr)) {
+            // Update the material if it hasn't already been this frame. This keeps the
+            // same material from being updated multiple times. It still needs to be bound
+            // either way, so this check result gets passed to the backend which either
+            // updates the internal shader bindings and binds them, or only binds them.
+            Bool8 NeedsUpdate = MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber;
+            if (!MaterialSystemApplyInstance(MaterialPtr, NeedsUpdate)) {
                 FLWARN("Failed to apply UI material '%s'. Skipping draw.", MaterialPtr->Name);
                 continue;
+            } else {
+                // Sync the frame number.
+                MaterialPtr->RenderFrameNumber = StatePtr->Backend.FrameNumber;
             }
 
             // Apply the locals
@@ -337,9 +345,9 @@ Bool8 CrystalShaderApplyGlobals(Shader* Shader)
     return StatePtr->Backend.ShaderApplyGlobals(Shader);
 }
 
-Bool8 CrystalShaderApplyInstance(Shader* Shader)
+Bool8 CrystalShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate)
 {
-    return StatePtr->Backend.ShaderApplyInstance(Shader);
+    return StatePtr->Backend.ShaderApplyInstance(Shader, NeedsUpdate);
 }
 
 Bool8 CrystalShaderAcquireInstanceResources(Shader* Shader, UInt32* InstanceID)

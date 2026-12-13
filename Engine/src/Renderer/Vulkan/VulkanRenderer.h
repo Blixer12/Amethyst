@@ -137,7 +137,7 @@ Bool8 VulkanRendererShaderUse(struct Shader* Shader);
 Bool8 VulkanRendererShaderBindGlobals(struct Shader* Shader);
 Bool8 VulkanRendererShaderBindInstance(struct Shader* Shader, UInt32 InstanceID);
 Bool8 VulkanRendererShaderApplyGlobals(struct Shader* Shader);
-Bool8 VulkanRendererShaderApplyInstance(struct Shader* Shader);
+Bool8 VulkanRendererShaderApplyInstance(struct Shader* Shader, Bool8 NeedsUpdate);
 Bool8 VulkanRendererShaderAcquireInstanceResources(struct Shader* Shader, UInt32* InstanceID);
 Bool8 VulkanRendererShaderReleaseInstanceResources(struct Shader* Shader, UInt32 InstanceID);
 Bool8 VulkanRendererSetUniform(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);

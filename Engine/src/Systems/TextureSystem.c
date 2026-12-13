@@ -13,6 +13,7 @@ typedef struct TextureSystemState {
     TextureSystemConfig Config;
 
     Texture DefaultTexture;
+    Texture DefaultDiffuseTexture;
     Texture DefaultSpecularTexture;
     Texture DefaultNormalTexture;
 
@@ -218,6 +219,16 @@ Texture* TextureSystemGetDefault()
     return nullptr;
 }
 
+Texture* TextureSystemGetDefaultDiffuse() 
+{
+    if (StatePtr) {
+        return &StatePtr->DefaultDiffuseTexture;
+    }
+
+    FLERROR("TextureSystemGetDefault called before texture system initialization! Null pointer returned.");
+    return nullptr;
+}
+
 Texture* TextureSystemGetDefaultSpecular() 
 {
     if (StatePtr) {
@@ -286,6 +297,21 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
 
     StatePtr->DefaultTexture.Generation = InvalidID;
 
+    // Diffuse texture.
+    FLTRACE("Creating default diffuse texture...");
+    UInt8 DiffusePixels[16 * 16 * 4];
+    // Default diffuse map is all white.
+    FMSetMemory(DiffusePixels, 255, sizeof(UInt8) * 16 * 16 * 4);
+    StringNcopy(State->DefaultDiffuseTexture.Name, DefaultDiffuseTextureName, TextureNameMaxLength);
+    State->DefaultDiffuseTexture.Width = 16;
+    State->DefaultDiffuseTexture.Height = 16;
+    State->DefaultDiffuseTexture.ChannelCount = 4;
+    State->DefaultDiffuseTexture.Generation = InvalidID;
+    State->DefaultDiffuseTexture.HasTransparency = false;
+    CrystalCreateTexture(DiffusePixels, &State->DefaultDiffuseTexture);
+    // Manually set the texture generation to invalid since this is a default texture.
+    State->DefaultDiffuseTexture.Generation = InvalidID;
+
     // Specular texture.
     FLTRACE("Creating default specular texture...");
     UInt8 SpecularPixels[16 * 16 * 4];
@@ -333,6 +359,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
 void DestroyDefaultTextures(TextureSystemState* State) {
     if (State) {
         DestroyTexture(&State->DefaultTexture);
+        DestroyTexture(&State->DefaultDiffuseTexture);
         DestroyTexture(&State->DefaultSpecularTexture);
         DestroyTexture(&State->DefaultNormalTexture);
     }

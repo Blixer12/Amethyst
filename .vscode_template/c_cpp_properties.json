@@ -30,13 +30,14 @@
                 "_DEBUG",
                 "UNICODE",
                 "_UNICODE",
-                "FEXPORT"
+                "FEXPORT",
+                "constexpr = const"
             ],
             "compilerArgs": [
-                "-std=c23"
+                "/std:c23"
             ],
             "windowsSdkVersion": "10.0.18362.0",
-            "compilerPath": "C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/Llvm/x64/bin/clang-cl.exe",
+            "compilerPath": "C:/Program Files/LLVM/bin/clang-cl.exe",
             "cStandard": "c23",
             "cppStandard": "c++23",
             "intelliSenseMode": "windows-clang-x64"
