@@ -204,3 +204,32 @@ typedef struct Vertex2D {
     /** @brief The 2D texture coordinates (UVs) of the vertex. */
     Vec2 TextureCoordinates;
 } Vertex2D;
+
+/**
+ * @brief Represents the transform of an object in the world.
+ * Transforms can have a parent whose own transform is then
+ * taken into account. NOTE: The properties of this should not
+ * be edited directly, but done via the functions in Transform.h
+ * to ensure proper matrix generation.
+ */
+typedef struct Transform {
+    /** @brief The position in the world. */
+    Vec3 Position;
+    /** @brief The rotation in the world. */
+    Quaternion Rotation;
+    /** @brief The scale in the world. */
+    Vec3 Scale;
+    /**
+     * @brief Indicates if the position, rotation or scale have changed,
+     * indicating that the local matrix needs to be recalculated.
+     */
+    Bool8 Updated;
+    /**
+     * @brief The local transformation matrix, updated whenever
+     * the position, rotation or scale have changed.
+     */
+    Mat4 Local;
+
+    /** @brief A pointer to a parent transform if one is assigned. Can also be null. */
+    struct Transform* Parent;
+} Transform;

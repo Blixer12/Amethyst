@@ -207,7 +207,7 @@ typedef struct Geometry {
 typedef struct Mesh {
     UInt16 GeometryCount;
     Geometry** Geometries;
-    Mat4 Model;
+    Transform Transform;
 } Mesh;
 
 // --------

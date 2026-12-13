@@ -122,6 +122,18 @@ Geometry* GeometrySystemAcquireFromConfig(GeometryConfig Config, Bool8 AutoRelea
     return G;
 }
 
+void GeometrySystemConfigDispose(GeometryConfig* Config) {
+    if (Config) {
+        if (Config->Vertices) {
+            FMFree(Config->Vertices, Config->VertexSize * Config->VertexCount, MEMORY_TAG_ARRAY);
+        }
+        if (Config->Indices) {
+            FMFree(Config->Indices, Config->IndexSize * Config->IndexCount, MEMORY_TAG_ARRAY);
+        }
+        FMZeroMemory(Config, sizeof(GeometryConfig));
+    }
+}
+
 void GeometrySystemRelease(Geometry* Geometry)
 {
     if (Geometry && Geometry->ID != InvalidID)

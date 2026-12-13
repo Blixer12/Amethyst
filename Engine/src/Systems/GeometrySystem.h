@@ -87,6 +87,13 @@ Geometry* GeometrySystemAcquireByID(UInt32 ID);
 Geometry* GeometrySystemAcquireFromConfig(GeometryConfig Config, Bool8 AutoRelease);
 
 /**
+ * @brief Frees resources held by the provided configuration.
+ *
+ * @param Config A pointer to the configuration to be disposed.
+ */
+void GeometrySystemConfigDispose(GeometryConfig* Config);
+
+/**
  * @brief Releases a reference to the provided geometry.
  * 
  * @param Geometry The geometry to be released.

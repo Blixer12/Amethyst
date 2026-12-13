@@ -23,6 +23,7 @@
 #include "Systems/ShaderSystem.h"
 
 #include "Math/FMath.h"
+#include "Math/Transform.h"
 #include "Math/GeometryUtils.h"
 #include "Containers/Vector.h"
 
@@ -70,8 +71,8 @@ typedef struct AppState {
     UInt64 ShaderSystemMemoryRequirement;
     void* ShaderState;
 
-    // Vector
-    Mesh* Meshes;
+    Mesh Meshes[10];
+    UInt32 MeshCount;
 
     Geometry* TestUIGeometry;
 } AppState;
@@ -277,33 +278,47 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // TODO: temp
-    State->Meshes = VectorCreate(Mesh);
+    State->MeshCount = 0;
 
     // Load up a cube configuration, and load geometry from it.
-    Mesh CubeMesh;
-    CubeMesh.GeometryCount = 1;
-    CubeMesh.Geometries = FMAllocate(sizeof(Geometry*) * CubeMesh.GeometryCount, MEMORY_TAG_ARRAY);
+    Mesh* CubeMesh = &State->Meshes[State->MeshCount];
+    CubeMesh->GeometryCount = 1;
+    CubeMesh->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh->GeometryCount, MEMORY_TAG_ARRAY);
     GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "OrangeLines512");
     GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
-    CubeMesh.Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
-    CubeMesh.Model = Mat4Identity();
-    VectorAppend(State->Meshes, CubeMesh);
+    CubeMesh->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
+    CubeMesh->Transform = TransformCreate();
+    State->MeshCount++;
     // Clean up the allocations for the geometry config.
-    FMFree(GConfig.Vertices, sizeof(Vertex3D) * GConfig.VertexCount, MEMORY_TAG_ARRAY);
-    FMFree(GConfig.Indices, sizeof(UInt32) * GConfig.IndexCount, MEMORY_TAG_ARRAY);
+    GeometrySystemConfigDispose(&GConfig);
 
     // A second cube
-    Mesh CubeMesh2;
-    CubeMesh2.GeometryCount = 1;
-    CubeMesh2.Geometries = FMAllocate(sizeof(Geometry*) * CubeMesh2.GeometryCount, MEMORY_TAG_ARRAY);
-    GeometryConfig GConfig2 = GeometrySystemGenerateCubeConfig(5.0f, 5.0f, 5.0f, 1.0f, 1.0f, "Test Cube 2", "OrangeLines512");
-    GeometryGenerateTangents(GConfig2.VertexCount, GConfig2.Vertices, GConfig2.IndexCount, GConfig2.Indices);
-    CubeMesh2.Geometries[0] = GeometrySystemAcquireFromConfig(GConfig2, true);
-    CubeMesh2.Model = Mat4Translation((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f});
-    VectorAppend(State->Meshes, CubeMesh2);
+    Mesh* CubeMesh2 = &State->Meshes[State->MeshCount];
+    CubeMesh2->GeometryCount = 1;
+    CubeMesh2->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh2->GeometryCount, MEMORY_TAG_ARRAY);
+    GConfig = GeometrySystemGenerateCubeConfig(5.0f, 5.0f, 5.0f, 1.0f, 1.0f, "Test Cube 2", "OrangeLines512");
+    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
+    CubeMesh2->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
+    CubeMesh2->Transform = TransformFromPosition((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f});
+    // Set the first cube as the parent to the second.
+    TransformSetParent(&CubeMesh2->Transform, &CubeMesh->Transform);
+    State->MeshCount++;
     // Clean up the allocations for the geometry config.
-    FMFree(GConfig2.Vertices, sizeof(Vertex3D) * GConfig2.VertexCount, MEMORY_TAG_ARRAY);
-    FMFree(GConfig2.Indices, sizeof(UInt32) * GConfig2.IndexCount, MEMORY_TAG_ARRAY);
+    GeometrySystemConfigDispose(&GConfig);
+
+    // A third cube!
+    Mesh* CubeMesh3 = &State->Meshes[State->MeshCount];
+    CubeMesh3->GeometryCount = 1;
+    CubeMesh3->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh3->GeometryCount, MEMORY_TAG_ARRAY);
+    GConfig = GeometrySystemGenerateCubeConfig(2.0f, 2.0f, 2.0f, 1.0f, 1.0f, "Test Cube 3", "OrangeLines512");
+    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
+    CubeMesh3->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
+    CubeMesh3->Transform = TransformFromPosition((Vec3){.x = 5.0f, .y = 0.0f, .z = 1.0f});
+    // Set the first cube as the parent to the second.
+    TransformSetParent(&CubeMesh3->Transform, &CubeMesh2->Transform);
+    State->MeshCount++;
+    // Clean up the allocations for the geometry config.
+    GeometrySystemConfigDispose(&GConfig);
 
     GeometryConfig UIConfig;
     UIConfig.VertexSize = sizeof(Vertex2D);
@@ -405,40 +420,41 @@ Bool8 AppRun()
                     break;
                 }
 
-                // TODO: Refactor Packet Creation
-                RenderPacket Packet;
-                Packet.DeltaTime = (Float32)DeltaTime;
+                // TODO: refactor packet creation
+                RenderPacket Packet = {};
+                Packet.DeltaTime = DeltaTime;
+                Packet.GeometryCount = 0;
 
-                UInt32 MeshCount = VectorSize(State->Meshes);
-                if (MeshCount > 0) {
-                    // NOTE: Yes, this allocates/frees every frame. No, it doesn't matter for now since it's temporary.
-                    Packet.Geometries = VectorCreate(GeometryRenderData);
+                // NOTE: Yes, I know this allocates/frees every framr. No, it doesn't matter because
+                // this is temporary.
+                Packet.Geometries = VectorCreate(GeometryRenderData);
 
+                if (State->MeshCount > 0) {
                     // Perform a small rotation on the first mesh.
                     Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
-                    Mat4 RotationMatrix = QuaternionToMat4(Rotation);
-                    State->Meshes[0].Model = Mat4Mul(State->Meshes[0].Model, RotationMatrix);
+                    TransformRotate(&State->Meshes[0].Transform, Rotation);
 
-                    if (MeshCount > 1) {
-                        // "Parent" the second cube to the first.
-                        State->Meshes[1].Model = Mat4Mul(Mat4Translation((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f}), State->Meshes[0].Model);
+                    // Perform a similar rotation on the second mesh, if it exists.
+                    if (State->MeshCount > 1) {
+                        TransformRotate(&State->Meshes[1].Transform, Rotation);
                     }
 
-                    // Iterate all meshes and add them to the packet's geometries collection
-                    for (UInt32 i = 0; i < MeshCount; ++i) {
-                        for (UInt32 j = 0; j < State->Meshes[i].GeometryCount; ++j) {
+                    // Perform a similar rotation on the third mesh, if it exists.
+                    if (State->MeshCount > 2) {
+                        TransformRotate(&State->Meshes[2].Transform, Rotation);
+                    }
+
+                    // Iterate all meshes and add them to the Packet's geometries collection
+                    for (UInt32 i = 0; i < State->MeshCount; ++i) {
+                        Mesh* MeshPtr = &State->Meshes[i];
+                        for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
                             GeometryRenderData Data;
-                            Data.Geometry = State->Meshes[i].Geometries[j];
-                            Data.Model = State->Meshes[i].Model;
+                            Data.Geometry = MeshPtr->Geometries[j];
+                            Data.Model = TransformGetWorld(&MeshPtr->Transform);
                             VectorAppend(Packet.Geometries, Data);
+                            Packet.GeometryCount++;
                         }
                     }
-
-                    Packet.GeometryCount = VectorSize(Packet.Geometries);
-
-                } else {
-                    Packet.GeometryCount = 0;
-                    Packet.Geometries = 0;
                 }
 
 
@@ -452,11 +468,13 @@ Bool8 AppRun()
                 
                 CrystalDrawFrame(&Packet);
 
+                // TODO: temp
                 // Clean-up
                 if (Packet.Geometries) {
                     VectorDestroy(Packet.Geometries);
                     Packet.Geometries = 0;
                 }
+                // TODO: end temp
 
 
                 Float64 FrameEndTime = PlatformGetAbsoluteTime();
