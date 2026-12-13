@@ -1,0 +1,15 @@
+# Material File
+
+[Info]
+Version = 1.0
+Name = falc_wreck
+Shader = Shader.Builtin.Material
+
+[Properties]
+BaseColor = 0.800000 0.800000 0.800000 1.000000
+Shininess = 8.000000
+
+[Textures]
+BaseColorMapName = falc_wreck_low_DefaultMaterial_AlbedoTransparency
+SpecularMapName = falc_wreck_low_DefaultMaterial_MetallicSmoothness
+NormalMapName = falc_wreck_low_DefaultMaterial_Normal

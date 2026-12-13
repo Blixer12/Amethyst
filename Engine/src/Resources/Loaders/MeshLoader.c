@@ -212,7 +212,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
                     case ' ': {
                         // Vertex position
                         Vec3 Position;
-                        char Token[16];
+                        char Token[64];
                         sscanf(
                             LineBuffer,
                             "%s %f %f %f",
@@ -226,7 +226,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
                     case 'n': {
                         // Vertex normal
                         Vec3 Normal;
-                        char Token[16];
+                        char Token[64];
                         sscanf(
                             LineBuffer,
                             "%s %f %f %f",
@@ -240,7 +240,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
                     case 't': {
                         // Vertex texture coords.
                         Vec2 TextureCoordinate;
-                        char Token[16];
+                        char Token[64];
 
                         // NOTE: Ignoring Z if present.
                         sscanf(
@@ -261,7 +261,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
                 // Face
                 // f 1/1/1 2/2/2 3/3/3  = Position/tex/Normal Position/tex/Normal Position/tex/Normal
                 MeshFaceData Face;
-                char Token[16];
+                char Token[64];
 
                 UInt64 NormalCount = VectorSize(Normals);
                 UInt64 TextureCoordinatesCount = VectorSize(TextureCoordinates);
@@ -296,7 +296,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
             } break;
             case 'm': {
                 // Material library file.
-                char SubString[7];
+                char SubString[64];
 
                 sscanf(
                     LineBuffer,
@@ -344,7 +344,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
                 // hit_name = true;
 
                 // Read the name
-                char Token[16];
+                char Token[64];
                 sscanf(LineBuffer, "%s %s", Token, Name);
 
             } break;
@@ -357,7 +357,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
 
                 // usemtl
                 // Read the material name.
-                char Token[16];
+                char Token[64];
                 sscanf(LineBuffer, "%s %s", Token, MaterialNames[CurrentMaterialNameCount]);
                 CurrentMaterialNameCount++;
 
@@ -576,7 +576,7 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
                     case 'd': {
                         // Ambient/Diffuse colour are treated the same at this level.
                         // ambient colour is determined by the level.
-                        char Token[16];
+                        char Token[64];
                         sscanf(
                             Line,
                             "%15s %f %f %f",
@@ -592,7 +592,7 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
                     } break;
                     case 's': {
                         // Specular colour
-                        char Token[16];
+                        char Token[64];
 
                         // NOTE: Not using this for now.
                         Float32 SpecRubbish = 0.0f;
@@ -611,7 +611,7 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
                 switch (SecondChar) {
                     case 's': {
                         // Specular exponent
-                        char Token[16];
+                        char Token[64];
 
                         sscanf(Line, "%15s %f", Token, &CurrentConfig.Shininess);
                     } break;
@@ -619,7 +619,7 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
             } break;
             case 'm': {
                 // map
-                char SubString[16];
+                char SubString[64];
                 char TextureFileName[512];
 
                 sscanf(
@@ -641,7 +641,7 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
             } break;
             case 'b': {
                 // Some implementations use 'bump' instead of 'map_bump'.
-                char SubString[16];
+                char SubString[64];
                 char TextureFileName[512];
 
                 sscanf(
@@ -655,7 +655,7 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
                 }
             } break;
             case 'n': {
-                char SubString[16];
+                char SubString[64];
                 char MaterialName[512];
 
                 sscanf(

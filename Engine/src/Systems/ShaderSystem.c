@@ -128,7 +128,7 @@ Bool8 ShaderSystemCreate(const ShaderConfig* Config) {
     // 'uniforms' array stored in the shader for quick lookups by name.
     UInt64 ElementSize = sizeof(UInt16);  // Indexes are stored as UInt16s.
     UInt64 ElementCount = 1024;        // This is more uniforms than we will ever need, but a bigger table reduces collision chance.
-    ShaderPtr->HashtableBlock = FMAllocate(ElementSize * ElementCount, MEMORY_TAG_UNKNOWN);
+    ShaderPtr->HashtableBlock = FMAllocate(ElementSize * ElementCount, MEMORY_TAG_HASHTABLE);
     HashtableCreate(ElementSize, ElementCount, ShaderPtr->HashtableBlock, false, &ShaderPtr->UniformLookup);
 
     // Invalidate all spots in the hashtable.

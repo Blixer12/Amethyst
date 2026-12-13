@@ -179,10 +179,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
                 MaterialPtr = MaterialSystemGetDefault();
             }
 
-            // Update the material if it hasn't already been this frame. This keeps the
-            // same material from being updated multiple times. It still needs to be bound
-            // either way, so this check result gets passed to the backend which either
-            // updates the internal shader bindings and binds them, or only binds them.
+            // Apply the material
             Bool8 NeedsUpdate = MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber;
             if (!MaterialSystemApplyInstance(MaterialPtr, NeedsUpdate)) {
                 FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
@@ -233,10 +230,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
                 MaterialPtr = MaterialSystemGetDefault();
             }
 
-            // Update the material if it hasn't already been this frame. This keeps the
-            // same material from being updated multiple times. It still needs to be bound
-            // either way, so this check result gets passed to the backend which either
-            // updates the internal shader bindings and binds them, or only binds them.
+            // Apply the material
             Bool8 NeedsUpdate = MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber;
             if (!MaterialSystemApplyInstance(MaterialPtr, NeedsUpdate)) {
                 FLWARN("Failed to apply UI material '%s'. Skipping draw.", MaterialPtr->Name);

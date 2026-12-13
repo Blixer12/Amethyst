@@ -111,12 +111,12 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime)
 
     if (InputIsKeyDown(QKey) || InputIsKeyDown(LeftKey))
     {
-        CameraYaw(State, 1.5f * DeltaTime);
+        CameraYaw(State, 2.0f * DeltaTime);
     }
 
     if (InputIsKeyDown(EKey) || InputIsKeyDown(RightKey))
     {
-        CameraYaw(State, -1.5f * DeltaTime);
+        CameraYaw(State, -2.0f * DeltaTime);
     }
 
     if (InputIsKeyDown(UpKey))

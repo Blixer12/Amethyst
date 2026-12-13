@@ -377,6 +377,7 @@ Bool8 LoadTexture(const char* TextureName, Texture* T)
     if (!ResourceSystemLoad(TextureName, RESOURCE_TYPE_IMAGE, &ImageResource))
     {
         FLERROR("Failed to load image resources for texture '%s'", TextureName);
+        return false;
     }
 
     ImageResourceData* ResourceData = ImageResource.Data;
