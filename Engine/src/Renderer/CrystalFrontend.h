@@ -171,7 +171,7 @@ Bool8 CrystalShaderApplyGlobals(struct Shader* Shader);
  * @brief Applies data for the currently bound instance.
  *
  * @param ShaderID A pointer to the shader to apply the instance data for.
- * @param NeedsUpdate Indicates if shader internals need an update, or if they should just be bound.
+ * @param NeedsUpdate Indicates Indicates if the shader uniforms need to be updated or just bound.
  * @return True on success; otherwise false.
  */
 Bool8 CrystalShaderApplyInstance(struct Shader* Shader, Bool8 NeedsUpdate);
@@ -183,7 +183,7 @@ Bool8 CrystalShaderApplyInstance(struct Shader* Shader, Bool8 NeedsUpdate);
  * @param InstanceID A pointer to hold the new instance identifier.
  * @return True on success; otherwise false.
  */
-Bool8 CrystalShaderAcquireInstanceResources(struct Shader* Shader, UInt32* InstanceID);
+Bool8 CrystalShaderAcquireInstanceResources(struct Shader* Shader, TextureMap** Maps, UInt32* InstanceID);
 
 /**
  * @brief Releases internal instance-level resources for the given instance id.
@@ -203,3 +203,18 @@ Bool8 CrystalShaderReleaseInstanceResources(struct Shader* Shader, UInt32 Instan
  * @return Bool8 True on success; otherwise false.
  */
 Bool8 CrystalSetUniform(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);
+
+/**
+ * @brief Acquires internal resources for the given texture map.
+ *
+ * @param Map A pointer to the texture map to obtain resources for.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalTextureMapAcquireResources(struct TextureMap* Map);
+
+/**
+ * @brief Releases internal resources for the given texture map.
+ *
+ * @param Map A pointer to the texture map to release resources from.
+ */
+void CrystalTextureMapReleaseResources(struct TextureMap* Map);

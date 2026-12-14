@@ -6,6 +6,7 @@
 *.lib
 *.spv
 *.log
+.clangd
 
 # =========================
 #       File Paths

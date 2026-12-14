@@ -138,7 +138,10 @@ Bool8 VulkanRendererShaderBindGlobals(struct Shader* Shader);
 Bool8 VulkanRendererShaderBindInstance(struct Shader* Shader, UInt32 InstanceID);
 Bool8 VulkanRendererShaderApplyGlobals(struct Shader* Shader);
 Bool8 VulkanRendererShaderApplyInstance(struct Shader* Shader, Bool8 NeedsUpdate);
-Bool8 VulkanRendererShaderAcquireInstanceResources(struct Shader* Shader, UInt32* InstanceID);
+Bool8 VulkanRendererShaderAcquireInstanceResources(struct Shader* Shader, TextureMap** Maps, UInt32* InstanceID);
 Bool8 VulkanRendererShaderReleaseInstanceResources(struct Shader* Shader, UInt32 InstanceID);
 Bool8 VulkanRendererSetUniform(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);
 Bool8 VulkanRendererShaderSetSampler(struct Shader* Shader, UInt32 Location, Texture* Texture);
+
+Bool8 VulkanRendererTextureMapAcquireResources(TextureMap* Map);
+void VulkanRendererTextureMapReleaseResources(TextureMap* Map);

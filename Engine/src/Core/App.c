@@ -16,6 +16,7 @@
 #include "Renderer/CrystalFrontend.h"
 
 // Systems
+#include "Resources/ResourceDef.h"
 #include "Systems/TextureSystem.h"
 #include "Systems/MaterialSystem.h"
 #include "Systems/GeometrySystem.h"
@@ -285,7 +286,6 @@ Bool8 AppCreate(Game* Instance)
     CubeMesh->GeometryCount = 1;
     CubeMesh->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh->GeometryCount, MEMORY_TAG_ARRAY);
     GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "DefaultMaterial");
-    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
     CubeMesh->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
     CubeMesh->Transform = TransformCreate();
     State->MeshCount++;
@@ -297,7 +297,6 @@ Bool8 AppCreate(Game* Instance)
     CubeMesh2->GeometryCount = 1;
     CubeMesh2->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh2->GeometryCount, MEMORY_TAG_ARRAY);
     GConfig = GeometrySystemGenerateCubeConfig(5.0f, 5.0f, 5.0f, 1.0f, 1.0f, "Test Cube 2", "DefaultMaterial");
-    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
     CubeMesh2->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
     CubeMesh2->Transform = TransformFromPosition((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f});
     // Set the first cube as the parent to the second.
@@ -311,7 +310,6 @@ Bool8 AppCreate(Game* Instance)
     CubeMesh3->GeometryCount = 1;
     CubeMesh3->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh3->GeometryCount, MEMORY_TAG_ARRAY);
     GConfig = GeometrySystemGenerateCubeConfig(2.0f, 2.0f, 2.0f, 1.0f, 1.0f, "Test Cube 3", "DefaultMaterial");
-    GeometryGenerateTangents(GConfig.VertexCount, GConfig.Vertices, GConfig.IndexCount, GConfig.Indices);
     CubeMesh3->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
     CubeMesh3->Transform = TransformFromPosition((Vec3){.x = 5.0f, .y = 0.0f, .z = 1.0f});
     // Set the first cube as the parent to the second.
@@ -324,40 +322,38 @@ Bool8 AppCreate(Game* Instance)
     Mesh* CarMesh = &State->Meshes[State->MeshCount];
     Resource CarMeshResource = {0};
     if (!ResourceSystemLoad("Falcon", RESOURCE_TYPE_MESH, &CarMeshResource)) {
-        FLERROR("Failed to load car test mesh!");
+        FLERROR("Failed to load car mesh!");
+    } else {
+        GeometryConfig* CarConfigs = (GeometryConfig*)CarMeshResource.Data;
+        CarMesh->GeometryCount = CarMeshResource.DataSize;
+        CarMesh->Geometries = FMAllocate(sizeof(Mesh*) * CarMesh->GeometryCount, MEMORY_TAG_ARRAY);
+        for (UInt32 i = 0; i < CarMesh->GeometryCount; ++i) {
+            CarMesh->Geometries[i] = GeometrySystemAcquireFromConfig(CarConfigs[i], true);
+        }
+        CarMesh->Transform = TransformFromPosition((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f});
+        ResourceSystemUnload(&CarMeshResource);
+        State->MeshCount++;
     }
-    GeometryConfig* Configs = (GeometryConfig*)CarMeshResource.Data;
-    CarMesh->GeometryCount = CarMeshResource.DataSize;
-    CarMesh->Geometries = FMAllocate(sizeof(Geometry*) * CarMesh->GeometryCount, MEMORY_TAG_ARRAY);
-    for (UInt32 i = 0; i < CarMesh->GeometryCount; ++i) {
-        GeometryConfig* Config = &Configs[i];
-        GeometryGenerateTangents(Config->VertexCount, Config->Vertices, Config->IndexCount, Config->Indices);
-        CarMesh->Geometries[i] = GeometrySystemAcquireFromConfig(*Config, true);
-    }
-    CarMesh->Transform = TransformFromPosition((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f});
-    ResourceSystemUnload(&CarMeshResource);
-    State->MeshCount++;
 
     // A bigger test mesh
     Mesh* SponzaMesh = &State->Meshes[State->MeshCount];
     Resource SponzaMeshResource = {0};
     if (!ResourceSystemLoad("sponza", RESOURCE_TYPE_MESH, &SponzaMeshResource)) {
         FLERROR("Failed to load sponza mesh!");
-    }
-    GeometryConfig* SponzaConfigs = (GeometryConfig*)SponzaMeshResource.Data;
-    SponzaMesh->GeometryCount = SponzaMeshResource.DataSize;
-    SponzaMesh->Geometries = FMAllocate(sizeof(Geometry*) * SponzaMesh->GeometryCount, MEMORY_TAG_ARRAY);
-    for (UInt32 i = 0; i < SponzaMesh->GeometryCount; ++i) {
-        GeometryConfig* Config = &SponzaConfigs[i];
-        GeometryGenerateTangents(Config->VertexCount, Config->Vertices, Config->IndexCount, Config->Indices);
-        SponzaMesh->Geometries[i] = GeometrySystemAcquireFromConfig(*Config, true);
-    }
-    SponzaMesh->Transform = TransformFromPositionRotationScale(
-        Vec3Zero(),
-        QuaternionIdentity(),
-        (Vec3){.x = 0.05f, .y = 0.05f, .z = 0.05f});
-    ResourceSystemUnload(&SponzaMeshResource);
-    State->MeshCount++;    
+    } else {
+        GeometryConfig* SponzaConfigs = (GeometryConfig*)SponzaMeshResource.Data;
+        SponzaMesh->GeometryCount = SponzaMeshResource.DataSize;
+        SponzaMesh->Geometries = FMAllocate(sizeof(Geometry*) * SponzaMesh->GeometryCount, MEMORY_TAG_ARRAY);
+        for (UInt32 i = 0; i < SponzaMesh->GeometryCount; ++i) {
+            SponzaMesh->Geometries[i] = GeometrySystemAcquireFromConfig(SponzaConfigs[i], true);
+        }
+        SponzaMesh->Transform = TransformFromPositionRotationScale(
+            (Vec3){.x = 30.0f, .y = -5.0f, .z = 1.0f},
+            QuaternionIdentity(),
+            (Vec3){.x = 0.05f, .y = 0.05f, .z = 0.05f});
+        ResourceSystemUnload(&SponzaMeshResource);
+        State->MeshCount++;  
+    }  
 
     GeometryConfig UIConfig;
     UIConfig.VertexSize = sizeof(Vertex2D);

@@ -1,5 +1,6 @@
 #include "VulkanRenderer.h"
 
+#include "Renderer/CrystalDef.inl"
 #include "VulkanDef.inl"
 #include "VulkanDevice.h"
 #include "VulkanSwapchain.h"
@@ -803,7 +804,7 @@ void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture)
     VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount;
 
     // NOTE: assumes 8 bits p[er channel
-    VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_SRGB;
+    VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_UNORM;
 
     VkBufferUsageFlags Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     VkMemoryPropertyFlags MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -855,33 +856,6 @@ void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture)
 
     // Float32 SamplerAnisotropy = FCLAMP(16.0f, 1.0f, Context.Device.Properties.limits.maxSamplerAnisotropy);
 
-    VkSamplerCreateInfo SamplerInfo = {0};
-    SamplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    // TODO: Should be config driven
-    SamplerInfo.magFilter = VK_FILTER_LINEAR;
-    SamplerInfo.minFilter = VK_FILTER_LINEAR;
-    SamplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    SamplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    SamplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    SamplerInfo.anisotropyEnable = VK_TRUE;
-    SamplerInfo.maxAnisotropy = 16.0f;
-    SamplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
-    SamplerInfo.unnormalizedCoordinates = VK_FALSE;
-    SamplerInfo.compareEnable = VK_FALSE;
-    SamplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
-    SamplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    SamplerInfo.mipLodBias = 0.0f;
-    SamplerInfo.minLod = 0.0f;
-    SamplerInfo.maxLod = 0.0f;
-
-    VkResult Result = vkCreateSampler(Context.Device.LogicalDevice, &SamplerInfo, Context.Allocator, &Data->Sampler);
-
-    if (!VulkanResultIsSuccess(Result))
-    {
-        FLERROR("Error creating texture sampler: %s", VulkanResultString(Result, true));
-        return;
-    }
-
     Texture->Generation++;
 }
 
@@ -895,8 +869,6 @@ void VulkanRendererDestroyTexture(Texture* Texture)
     {
         VulkanImageDestroy(&Context, &Data->Image);
         FMZeroMemory(&Data->Image, sizeof(VulkanImage));
-        vkDestroySampler(Context.Device.LogicalDevice, Data->Sampler, Context.Allocator);
-        Data->Sampler = 0;
         
         FMFree(Texture->InternalData, sizeof(VulkanTextureData), MEMORY_TAG_TEXTURE);
     }
@@ -1285,7 +1257,7 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
     }
 
     // Create descriptor set layouts.
-    FMZeroMemory(ShaderData->DescriptorSetLayouts, ShaderData->Config.DescriptorSetCount);
+    FMZeroMemory(ShaderData->DescriptorSetLayouts, sizeof(VkDescriptorSetLayout) * ShaderData->Config.DescriptorSetCount);
     for (UInt32 i = 0; i < ShaderData->Config.DescriptorSetCount; ++i) {
         VkDescriptorSetLayoutCreateInfo LayoutInfo = {};
         LayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -1518,11 +1490,12 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
             VkDescriptorImageInfo ImageInfos[VulkanShaderMaxGlobalTextures];
             for (UInt32 i = 0; i < TotalSamplerCount; ++i) {
                 // TODO: only update in the list if actually needing an update.
-                Texture* Textures = ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextures[i];
+                TextureMap* Map = ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextureMaps[i];
+                Texture* Textures = Map->Texture;
                 VulkanTextureData* TextureData = (VulkanTextureData*)Textures->InternalData;
                 ImageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
                 ImageInfos[i].imageView = TextureData->Image.View;
-                ImageInfos[i].sampler = TextureData->Sampler;
+                ImageInfos[i].sampler = (VkSampler)Map->InternalData;
 
                 // TODO: change up descriptor state to handle this properly.
                 // Sync frame generation if not using a default texture.
@@ -1556,7 +1529,75 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
     return true;
 }
 
-Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, UInt32* InstanceID) {
+VkSamplerAddressMode ConvertRepeatType(const char* Axis, TextureRepeat Repeat) {
+    switch (Repeat) {
+        case TEXTURE_REPEAT_REPEAT:
+            return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        case TEXTURE_REPEAT_MIRRORED_REPEAT:
+            return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+        case TEXTURE_REPEAT_CLAMP_TO_EDGE:
+            return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        case TEXTURE_REPEAT_CLAMP_TO_BORDER:
+            return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+        default:
+            FLWARN("ConvertRepeatType(Axis='%s') Type '%x' not supported, defaulting to repeat.", Axis, Repeat);
+            return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    }
+}
+
+VkFilter ConvertFilterType(const char* Operator, TextureFilter Filter) {
+    switch (Filter) {
+        case TEXTURE_FILTER_MODE_NEAREST:
+            return VK_FILTER_NEAREST;
+        case TEXTURE_FILTER_MODE_LINEAR:
+            return VK_FILTER_LINEAR;
+        default:
+            FLWARN("convert_filter_type(op='%s'): Unsupported filter type '%x', defaulting to linear.", Operator, Filter);
+            return VK_FILTER_LINEAR;
+    }
+}
+
+Bool8 VulkanRendererTextureMapAcquireResources(TextureMap* Map) {
+    // Create a sampler for the texture
+    VkSamplerCreateInfo SamplerInfo = {};
+    SamplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+
+    SamplerInfo.minFilter = ConvertFilterType("Min", Map->FilterMinify);
+    SamplerInfo.magFilter = ConvertFilterType("Mag", Map->FilterMagnify);
+
+    SamplerInfo.addressModeU = ConvertRepeatType("U", Map->RepeatU);
+    SamplerInfo.addressModeV = ConvertRepeatType("V", Map->RepeatV);
+    SamplerInfo.addressModeW = ConvertRepeatType("W", Map->RepeatW);
+
+    // TODO: Configurable
+    SamplerInfo.anisotropyEnable = VK_TRUE;
+    SamplerInfo.maxAnisotropy = 16;
+    SamplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+    SamplerInfo.unnormalizedCoordinates = VK_FALSE;
+    SamplerInfo.compareEnable = VK_FALSE;
+    SamplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+    SamplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    SamplerInfo.mipLodBias = 0.0f;
+    SamplerInfo.minLod = 0.0f;
+    SamplerInfo.maxLod = 0.0f;
+
+    VkResult Result = vkCreateSampler(Context.Device.LogicalDevice, &SamplerInfo, Context.Allocator, (VkSampler*)&Map->InternalData);
+    if (!VulkanResultIsSuccess(Result)) {
+        FLERROR("Error creating texture sampler: %s", VulkanResultString(Result, true));
+        return false;
+    }
+
+    return true;
+}
+
+void VulkanRendererTextureMapReleaseResources(TextureMap* Map) {
+    if (Map && (VkSampler)Map->InternalData != VK_NULL_HANDLE) {
+        vkDestroySampler(Context.Device.LogicalDevice, (VkSampler)Map->InternalData, Context.Allocator);
+        Map->InternalData = 0;
+    }
+}
+
+Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, TextureMap** Maps, UInt32* InstanceID) {
     VulkanShader* ShaderData = Shader->InternalData;
     // TODO: dynamic
     *InstanceID = InvalidID;
@@ -1575,11 +1616,14 @@ Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, UInt32* Insta
     VulkanShaderInstanceState* InstanceStates = &ShaderData->InstanceStates[*InstanceID];
     UInt32 InstanceTextureCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[BindingIndexSampler].descriptorCount;
     // Wipe out the memory for the entire array, even if it isn't all used.
-    InstanceStates->InstanceTextures = FMAllocate(sizeof(Texture*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
+    InstanceStates->InstanceTextureMaps = FMAllocate(sizeof(TextureMap*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
     Texture* DefaultTexture = TextureSystemGetDefault();
     // Set all the texture pointers to default until assigned.
     for (UInt32 i = 0; i < InstanceTextureCount; ++i) {
-        InstanceStates->InstanceTextures[i] = DefaultTexture;
+        InstanceStates->InstanceTextureMaps[i] = Maps[i];
+        if (!Maps[i]->Texture) {
+            InstanceStates->InstanceTextureMaps[i]->Texture = DefaultTexture;
+        }
     }
 
     // Allocate some space in the UBO - by the stride, not the size.
@@ -1644,9 +1688,9 @@ Bool8 VulkanRendererShaderReleaseInstanceResources(Shader* Shader, UInt32 Instan
     // Destroy descriptor states.
     FMZeroMemory(InstanceState->DescriptorSetState.DescriptorStates, sizeof(VulkanDescriptorState) * VulkanShaderMaxBindings);
 
-    if (InstanceState->InstanceTextures) {
-        FMFree(InstanceState->InstanceTextures, sizeof(Texture*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
-        InstanceState->InstanceTextures = 0;
+    if (InstanceState->InstanceTextureMaps) {
+        FMFree(InstanceState->InstanceTextureMaps, sizeof(TextureMap*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
+        InstanceState->InstanceTextureMaps = 0;
     }
 
     VulkanBufferFree(&ShaderData->UniformBuffer, Shader->UBOStride, InstanceState->Offset);
@@ -1661,9 +1705,9 @@ Bool8 VulkanRendererSetUniform(Shader* Shader, ShaderUniform* Uniform, const voi
 
     if (Uniform->Type == SHADER_UNIFORM_TYPE_SAMPLER) {
         if (Uniform->Scope == SHADER_SCOPE_GLOBAL) {
-            Shader->GlobalTextures[Uniform->Location] = (Texture*)Value;
+            Shader->GlobalTextureMaps[Uniform->Location] = (TextureMap*)Value;
         } else {
-            ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextures[Uniform->Location] = (Texture*)Value;
+            ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextureMaps[Uniform->Location] = (TextureMap*)Value;
         }
     } else {
         if (Uniform->Scope == SHADER_SCOPE_LOCAL) {

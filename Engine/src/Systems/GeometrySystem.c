@@ -4,6 +4,8 @@
 #include "Core/FString.h"
 #include "Core/Memory.h"
 
+#include "Math/GeometryUtils.h"
+
 #include "Renderer/CrystalFrontend.h"
 
 #include "Systems/MaterialSystem.h"
@@ -576,6 +578,8 @@ GeometryConfig GeometrySystemGenerateCubeConfig(Float32 Width, Float32 Height, F
     } else {
         StringNcopy(Config.MaterialName, DefaultMaterialName, MaterialNameMaxLength);
     }
+
+    GeometryGenerateTangents(Config.VertexCount, Config.Vertices, Config.IndexCount, Config.Indices);
 
     return Config;
 }

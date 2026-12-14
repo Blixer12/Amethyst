@@ -10,7 +10,7 @@ constexpr char BuiltinShaderNameUI[] = "Shader.Builtin.UI";
 struct Shader;
 struct ShaderUniform;
 
-typedef enum CrystalBackckendType {
+typedef enum CrystalBackendType {
     // Modern APIs
     CRYSTAL_BACKEND_TYPE_VULKAN,
     CRYSTAL_BACKEND_TYPE_DIRECTX12,
@@ -222,7 +222,7 @@ typedef struct CrystalBackend {
      * @brief Applies data for the currently bound instance.
      *
      * @param Shader A pointer to the shader to apply the instance data for.
-     * @param NeedsUpdate Indicates if shader internals need an update, or if they should just be bound.
+     * @param NeedsUpdate Indicates Indicates if the shader uniforms need to be updated or just bound.
      * @return True on success; otherwise false.
      */
     Bool8 (*ShaderApplyInstance)(struct Shader* Shader, Bool8 NeedsUpdate);
@@ -232,9 +232,10 @@ typedef struct CrystalBackend {
      *
      * @param Shader A pointer to the shader to acquire resources from.
      * @param InstanceID A pointer to hold the new instance identifier.
+     * @param Maps An array of pointers to texture maps. Must be one map per instance texture.
      * @return True on success; otherwise false.
      */
-    Bool8 (*ShaderAcquireInstanceResources)(struct Shader* Shader, UInt32* InstanceID);
+    Bool8 (*ShaderAcquireInstanceResources)(struct Shader* Shader, TextureMap** Maps, UInt32* InstanceID);
 
     /**
      * @brief Releases internal instance-level resources for the given instance id.
@@ -255,6 +256,21 @@ typedef struct CrystalBackend {
      * @return b8 True on success; otherwise false.
      */
     Bool8 (*ShaderSetUniform)(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);
+
+    /**
+     * @brief Acquires internal resources for the given texture map.
+     * 
+     * @param Map A pointer to the texture map to obtain resources for.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*TextureMapAcquireResources)(struct TextureMap* Map);
+
+    /**
+     * @brief Releases internal resources for the given texture map.
+     * 
+     * @param Map A pointer to the texture map to release resources from.
+     */
+    void (*TextureMapReleaseResources)(struct TextureMap* Map);
 } CrystalBackend;
 
 typedef struct RenderPacket {

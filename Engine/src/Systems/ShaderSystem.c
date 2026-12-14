@@ -6,6 +6,7 @@
 #include "Containers/Vector.h"
 #include "Renderer/CrystalFrontend.h"
 
+#include "Resources/ResourceDef.h"
 #include "Systems/TextureSystem.h"
 
 typedef struct ShaderSystemState {
@@ -120,7 +121,7 @@ Bool8 ShaderSystemCreate(const ShaderConfig* Config) {
     ShaderPtr->AttributeStride = 0;
 
     // Setup arrays
-    ShaderPtr->GlobalTextures = VectorCreate(Texture*);
+    ShaderPtr->GlobalTextureMaps = VectorCreate(TextureMap*);
     ShaderPtr->Uniforms = VectorCreate(ShaderUniform);
     ShaderPtr->Attributes = VectorCreate(ShaderAttribute);
 
@@ -218,6 +219,12 @@ void ShaderDestroy(Shader* Shader) {
 
     // Set it to be unusable right away.
     Shader->State = SHADER_STATE_NOT_CREATED;
+
+    UInt32 SamplerCount = VectorSize(Shader->GlobalTextureMaps);
+    for (UInt32 i = 0; i < SamplerCount; ++i) {
+        FMFree(Shader->GlobalTextureMaps[i], sizeof(TextureMap), MEMORY_TAG_RENDERER);
+    }
+    VectorDestroy(Shader->GlobalTextureMaps);
 
     // Free the name.
     if (Shader->Name) {
@@ -394,13 +401,29 @@ Bool8 AddSampler(Shader* Shader, ShaderUniformConfig* Config) {
     // If global, push into the global list.
     UInt32 Location = 0;
     if (Config->Scope == SHADER_SCOPE_GLOBAL) {
-        UInt32 GlobalTextureCount = VectorSize(Shader->GlobalTextures);
+        UInt32 GlobalTextureCount = VectorSize(Shader->GlobalTextureMaps);
         if (GlobalTextureCount + 1 > StatePtr->Config.MaxGlobalTextures) {
             FLERROR("Shader global texture count %i exceeds max of %i", GlobalTextureCount, StatePtr->Config.MaxGlobalTextures);
             return false;
         }
         Location = GlobalTextureCount;
-        VectorAppend(Shader->GlobalTextures, TextureSystemGetDefault());
+        // NOTE: creating a default texture map to be used here. Can always be updated later.
+        TextureMap DefaultMap = {};
+        DefaultMap.FilterMagnify = TEXTURE_FILTER_MODE_LINEAR;
+        DefaultMap.FilterMinify = TEXTURE_FILTER_MODE_LINEAR;
+        DefaultMap.RepeatU = DefaultMap.RepeatV = DefaultMap.RepeatW = TEXTURE_REPEAT_REPEAT;
+        DefaultMap.Use = TEXTURE_USE_UNKNOWN;
+        if (!CrystalTextureMapAcquireResources(&DefaultMap)) {
+            FLERROR("Failed to acquire resources for global texture map during shader creation.");
+            return false;
+        }
+
+        // Allocate a pointer assign the texture, and push into global texture maps.
+        // NOTE: This allocation is only done for global texture maps.
+        TextureMap* Map = FMAllocate(sizeof(TextureMap), MEMORY_TAG_RENDERER);
+        *Map = DefaultMap;
+        Map->Texture = TextureSystemGetDefault();
+        VectorAppend(Shader->GlobalTextureMaps, Map);
     } else {
         // Otherwise, it's instance-level, so keep count of how many need to be added during the resource acquisition.
         if (Shader->InstanceTextureCount + 1 > StatePtr->Config.MaxInstanceTextures) {

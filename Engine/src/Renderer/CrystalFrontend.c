@@ -179,7 +179,8 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
                 MaterialPtr = MaterialSystemGetDefault();
             }
 
-            // Apply the material
+            // Apply the material if it hasn't already been this frame. This keeps the
+            // same material from being updated multiple times.
             Bool8 NeedsUpdate = MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber;
             if (!MaterialSystemApplyInstance(MaterialPtr, NeedsUpdate)) {
                 FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
@@ -344,9 +345,9 @@ Bool8 CrystalShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate)
     return StatePtr->Backend.ShaderApplyInstance(Shader, NeedsUpdate);
 }
 
-Bool8 CrystalShaderAcquireInstanceResources(Shader* Shader, UInt32* InstanceID)
+Bool8 CrystalShaderAcquireInstanceResources(Shader* Shader, TextureMap** Maps, UInt32* InstanceID)
 {
-    return StatePtr->Backend.ShaderAcquireInstanceResources(Shader, InstanceID);
+    return StatePtr->Backend.ShaderAcquireInstanceResources(Shader, Maps, InstanceID);
 }
 
 Bool8 CrystalShaderReleaseInstanceResources(Shader* Shader, UInt32 InstanceID)
@@ -357,4 +358,12 @@ Bool8 CrystalShaderReleaseInstanceResources(Shader* Shader, UInt32 InstanceID)
 Bool8 CrystalSetUniform(Shader* Shader, ShaderUniform* Uniform, const void* Value)
 {
     return StatePtr->Backend.ShaderSetUniform(Shader, Uniform, Value);
+}
+
+Bool8 CrystalTextureMapAcquireResources(struct TextureMap* Map) {
+    return StatePtr->Backend.TextureMapAcquireResources(Map);
+}
+
+void CrystalTextureMapReleaseResources(struct TextureMap* Map) {
+    StatePtr->Backend.TextureMapReleaseResources(Map);
 }

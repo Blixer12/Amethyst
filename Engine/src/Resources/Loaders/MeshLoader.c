@@ -47,7 +47,7 @@ static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TexCoords, Me
 Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePah);
 
 Bool8 LoadFsmFile(FileHandle* FsmFile, GeometryConfig** OutGeometriesVector);
-Bool8 WriteFsmFile(const char* Path, const char* Name, UInt32 GeometryCount, GeometryConfig** Geometries);
+Bool8 WriteFsmFile(const char* Path, const char* Name, UInt32 GeometryCount, GeometryConfig* Geometries);
 Bool8 WriteFmtFile(const char* MaterialFilePah, MaterialConfig* Config);
 
 Bool8 MeshLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* OutResource) {
@@ -140,18 +140,127 @@ void MeshLoaderUnload(struct ResourceLoader* Self, Resource* ResourcePtr) {
 }
 
 Bool8 LoadFsmFile(FileHandle* FsmFile, GeometryConfig** OutGeometriesVector) {
-    (void)FsmFile;
-    (void)OutGeometriesVector;
-    // TODO: Read fsm file...
+    // Version
+    UInt64 BytesRead = 0;
+    UInt16 Version = 0;
+    FilesystemRead(FsmFile, sizeof(UInt16), &Version, &BytesRead);
+
+    // Name length
+    UInt32 NameLength = 0;
+    FilesystemRead(FsmFile, sizeof(UInt32), &NameLength, &BytesRead);
+    // Name + terminator
+    char Name[256];
+    FilesystemRead(FsmFile, sizeof(char) * NameLength, Name, &BytesRead);
+
+    // Geometry count
+    UInt32 GeometryCount = 0;
+    FilesystemRead(FsmFile, sizeof(UInt32), &GeometryCount, &BytesRead);
+
+    // Each geometry
+    for (UInt32 i = 0; i < GeometryCount; ++i) {
+        GeometryConfig GConfig = {};
+
+        // Vertices (size/count/array)
+        FilesystemRead(FsmFile, sizeof(UInt32), &GConfig.VertexSize, &BytesRead);
+        FilesystemRead(FsmFile, sizeof(UInt32), &GConfig.VertexCount, &BytesRead);
+        GConfig.Vertices = FMAllocate(GConfig.VertexSize * GConfig.VertexCount, MEMORY_TAG_ARRAY);
+        FilesystemRead(FsmFile, GConfig.VertexSize * GConfig.VertexCount, GConfig.Vertices, &BytesRead);
+
+        // Indices (size/count/array)
+        FilesystemRead(FsmFile, sizeof(UInt32), &GConfig.IndexSize, &BytesRead);
+        FilesystemRead(FsmFile, sizeof(UInt32), &GConfig.IndexCount, &BytesRead);
+        GConfig.Indices = FMAllocate(GConfig.IndexSize * GConfig.IndexCount, MEMORY_TAG_ARRAY);
+        FilesystemRead(FsmFile, GConfig.IndexSize * GConfig.IndexCount, GConfig.Indices, &BytesRead);
+
+        // Name
+        UInt32 GeometryNameLength = 0;
+        FilesystemRead(FsmFile, sizeof(UInt32), &GeometryNameLength, &BytesRead);
+        FilesystemRead(FsmFile, sizeof(char) * GeometryNameLength, GConfig.Name, &BytesRead);
+
+        // Material Name
+        UInt32 MaterialNameLength = 0;
+        FilesystemRead(FsmFile, sizeof(UInt32), &MaterialNameLength, &BytesRead);
+        FilesystemRead(FsmFile, sizeof(char) * MaterialNameLength, GConfig.MaterialName, &BytesRead);
+
+        // Center
+        FilesystemRead(FsmFile, sizeof(Vertex3D), &GConfig.Center, &BytesRead);
+
+        // Extents (min/max)
+        FilesystemRead(FsmFile, sizeof(Vertex3D), &GConfig.MinExtents, &BytesRead);
+        FilesystemRead(FsmFile, sizeof(Vertex3D), &GConfig.MaxExtents, &BytesRead);
+
+        // Add to the output array.
+        VectorAppend(*OutGeometriesVector, GConfig);
+    }
+
+    FilesystemClose(FsmFile);
+
     return true;
 }
 
-Bool8 WriteFsmFile(const char* Path, const char* Name, UInt32 GeometryCount, GeometryConfig** Geometries) {
-    (void)Path;
-    (void)Name;
-    (void)GeometryCount;
-    (void)Geometries;
-    // TODO: Write out fsm binary file...
+Bool8 WriteFsmFile(const char* Path, const char* Name, UInt32 GeometryCount, GeometryConfig* Geometries) {
+    if (!Path || !Name || (GeometryCount > 0 && !Geometries)) {
+        return false;
+    }
+
+    if (FilesystemExists(Path)) {
+        FLINFO("File '%s' already exists and will be overwritten.", Path);
+    }
+
+    FileHandle File = {0};
+    if (!FilesystemOpen(Path, FILE_MODE_WRITE, true, &File)) {
+        FLERROR("Unable to open file '%s' for writing. FSM write failed.", Path);
+        return false;
+    }
+
+    // Version
+    UInt64 BytesWritten = 0;
+    UInt16 Version = 0x0001U;
+    FilesystemWrite(&File, sizeof(UInt16), &Version, &BytesWritten);
+
+    // Name length
+    UInt32 NameLength = (UInt32)StringLength(Name) + 1;
+    FilesystemWrite(&File, sizeof(UInt32), &NameLength, &BytesWritten);
+    // Name + terminator
+    FilesystemWrite(&File, sizeof(char) * NameLength, Name, &BytesWritten);
+
+    // Geometry count
+    FilesystemWrite(&File, sizeof(UInt32), &GeometryCount, &BytesWritten);
+
+    // Each geometry
+    for (UInt32 i = 0; i < GeometryCount; ++i) {
+        GeometryConfig* GConfig = &Geometries[i];
+
+        // Vertices (size/count/array)
+        FilesystemWrite(&File, sizeof(UInt32), &GConfig->VertexSize, &BytesWritten);
+        FilesystemWrite(&File, sizeof(UInt32), &GConfig->VertexCount, &BytesWritten);
+        FilesystemWrite(&File, (UInt64)GConfig->VertexSize * (UInt64)GConfig->VertexCount, GConfig->Vertices, &BytesWritten);
+
+        // Indices (size/count/array)
+        FilesystemWrite(&File, sizeof(UInt32), &GConfig->IndexSize, &BytesWritten);
+        FilesystemWrite(&File, sizeof(UInt32), &GConfig->IndexCount, &BytesWritten);
+        FilesystemWrite(&File, (UInt64)GConfig->IndexSize * (UInt64)GConfig->IndexCount, GConfig->Indices, &BytesWritten);
+
+        // Name
+        UInt32 GeometryNameLength = (UInt32)StringLength(GConfig->Name) + 1;
+        FilesystemWrite(&File, sizeof(UInt32), &GeometryNameLength, &BytesWritten);
+        FilesystemWrite(&File, sizeof(char) * GeometryNameLength, GConfig->Name, &BytesWritten);
+
+        // Material Name
+        UInt32 MaterialNameLength = (UInt32)StringLength(GConfig->MaterialName) + 1;
+        FilesystemWrite(&File, sizeof(UInt32), &MaterialNameLength, &BytesWritten);
+        FilesystemWrite(&File, sizeof(char) * MaterialNameLength, GConfig->MaterialName, &BytesWritten);
+
+        // Center
+        FilesystemWrite(&File, sizeof(Vertex3D), &GConfig->Center, &BytesWritten);
+
+        // Extents (min/max)
+        FilesystemWrite(&File, sizeof(Vertex3D), &GConfig->MinExtents, &BytesWritten);
+        FilesystemWrite(&File, sizeof(Vertex3D), &GConfig->MaxExtents, &BytesWritten);
+    }
+
+    FilesystemClose(&File);
+
     return true;
 }
 
@@ -309,10 +418,20 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
                     // TODO: verification
                 }
             } break;
+            case 'u': {
+                // Any time there is a usemtl, assume a new group.
+                // New named group or smoothing group, all faces coming after should be added to it.
+                MeshGroupData NewGroup;
+                NewGroup.Faces = VectorReserve(MeshFaceData, 16384);
+                VectorAppend(Groups, NewGroup);
+
+                // usemtl
+                // Read the material name.
+                char Token[64];
+                sscanf(LineBuffer, "%s %s", Token, MaterialNames[CurrentMaterialNameCount]);
+                CurrentMaterialNameCount++;
+            } break;
             case 'g': {
-                // case 'o': {
-                //  New object. process the previous object first if we previously read anything in. This will only be true after the first object..
-                // if (hit_name) {
                 UInt64 GroupCount = VectorSize(Groups);
 
                 // Process each group as a subobject.
@@ -346,20 +465,6 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
                 // Read the name
                 char Token[64];
                 sscanf(LineBuffer, "%s %s", Token, Name);
-
-            } break;
-            case 'u': {
-                // Any time there is a usemtl, assume a new group.
-                // New named group or smoothing group, all faces coming after should be added to it.
-                MeshGroupData NewGroup;
-                NewGroup.Faces = VectorReserve(MeshFaceData, 16384);
-                VectorAppend(Groups, NewGroup);
-
-                // usemtl
-                // Read the material name.
-                char Token[64];
-                sscanf(LineBuffer, "%s %s", Token, MaterialNames[CurrentMaterialNameCount]);
-                CurrentMaterialNameCount++;
 
             } break;
         }
@@ -432,10 +537,12 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
         VectorDestroy(GConfig->Indices);
         // Replace with the non-darray version.
         GConfig->Indices = Indices;
+        // Also generate tangents here, this way tangents are also stored in the output file.
+        GeometryGenerateTangents(GConfig->VertexCount, GConfig->Vertices, GConfig->IndexCount, GConfig->Indices);
     }
 
     // Output a ksm file, which will be loaded in the future.
-    return WriteFsmFile(OutFsmFilename, Name, Count, OutGeometriesVector);
+    return WriteFsmFile(OutFsmFilename, Name, Count, *OutGeometriesVector);
 }
 
 static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TextureCoordinates, MeshFaceData* Faces, GeometryConfig* OutData) {
@@ -497,7 +604,7 @@ static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TextureCoordi
             ExtentSet = true;
 
             if (SkipNormals) {
-                Vertex.Normal = Vec3Zero();
+                Vertex.Normal = Vec3Create(0, 0, 1);
             } else {
                 Vertex.Normal = Normals[IndexData.NormalIndex - 1];
             }
@@ -519,9 +626,6 @@ static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TextureCoordi
     for (UInt8 i = 0; i < 3; ++i) {
         OutData->Center.Elements[i] = (OutData->MinExtents.Elements[i] + OutData->MaxExtents.Elements[i]) / 2.0f;
     }
-
-    // Calculate tangents.
-    GeometryGenerateTangents(OutData->VertexCount, OutData->Vertices, OutData->IndexCount, OutData->Indices);
 }
 
 // TODO: Load the material library file, and create material definitions from it.
@@ -728,8 +832,8 @@ static Bool8 WriteFmtFile(const char* MaterialFilePath, MaterialConfig* Config) 
     FileHandle File;
     char Directory[320];
     StringDirectoryFromPath(Directory, MaterialFilePath);
-    char FullFilePath[512];
 
+    char FullFilePath[512];
     StringFormat(FullFilePath, FormatStr, Directory, Config->Name, ".fmt");
     if (!FilesystemOpen(FullFilePath, FILE_MODE_WRITE, false, &File)) {
         FLERROR("Error opening material file for writing: '%s'", FullFilePath);
@@ -742,7 +846,7 @@ static Bool8 WriteFmtFile(const char* MaterialFilePath, MaterialConfig* Config) 
     FilesystemWriteLine(&File, "");
 
     FilesystemWriteLine(&File, "[Info]");
-    FilesystemWriteLine(&File, "Version = 1.0");
+    FilesystemWriteLine(&File, "Version = 1.0"); // TODO: Hardcoded version
     StringFormat(LineBuffer, "Name = %s", Config->Name);
     FilesystemWriteLine(&File, LineBuffer);
     StringFormat(LineBuffer, "Shader = %s", Config->ShaderName);
@@ -752,7 +856,7 @@ static Bool8 WriteFmtFile(const char* MaterialFilePath, MaterialConfig* Config) 
     FilesystemWriteLine(&File, "[Properties]");
     StringFormat(LineBuffer, "BaseColor = %.6f %.6f %.6f %.6f", Config->BaseColor.r, Config->BaseColor.g, Config->BaseColor.b, Config->BaseColor.a);
     FilesystemWriteLine(&File, LineBuffer);
-    StringFormat(LineBuffer, "Shininess = %f", Config->Shininess);
+    StringFormat(LineBuffer, "Shininess = %.6f", Config->Shininess);
     FilesystemWriteLine(&File, LineBuffer);
     FilesystemWriteLine(&File, "");
 

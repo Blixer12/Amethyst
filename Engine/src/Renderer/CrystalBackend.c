@@ -43,6 +43,8 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         Backend->ShaderAcquireInstanceResources = VulkanRendererShaderAcquireInstanceResources;
         Backend->ShaderReleaseInstanceResources = VulkanRendererShaderReleaseInstanceResources;
 
+        Backend->TextureMapAcquireResources = VulkanRendererTextureMapAcquireResources;
+        Backend->TextureMapReleaseResources = VulkanRendererTextureMapReleaseResources;
 
         return true;
      }

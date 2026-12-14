@@ -40,7 +40,7 @@ Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* R
         }
 
         if (!Found) {
-            FLERROR("Image resource loader failed find file '%s'.", FullFilePath);
+            FLERROR("Image resource loader failed find file '%s' or with any supported extension", FullFilePath);
             return false;
         }
 

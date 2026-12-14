@@ -86,6 +86,8 @@ typedef struct Texture {
     UInt8 ChannelCount;
     /** @brief Indicates if the texture has transparency. */
     Bool8 HasTransparency;
+    /** @brief Indicates if the texture can be written (rendered) to. */
+    Bool8 IsWriteable;
     /** @brief The texture generation. Incremented every time the data is reloaded. */
     UInt32 Generation;
     /** @brief The texture name. */
@@ -106,6 +108,21 @@ typedef enum TextureUse {
     TEXTURE_USE_MAP_NORMAL = 0x03,
 } TextureUse;
 
+/** @brief Represents supported texture filtering modes. */
+typedef enum TextureFilter {
+    /** @brief Nearest-neighbor filtering. */
+    TEXTURE_FILTER_MODE_NEAREST = 0x0,
+    /** @brief Linear (i.e. bilinear) filtering.*/
+    TEXTURE_FILTER_MODE_LINEAR = 0x1
+} TextureFilter;
+
+typedef enum TextureRepeat {
+    TEXTURE_REPEAT_REPEAT = 0x1,
+    TEXTURE_REPEAT_MIRRORED_REPEAT = 0x2,
+    TEXTURE_REPEAT_CLAMP_TO_EDGE = 0x3,
+    TEXTURE_REPEAT_CLAMP_TO_BORDER = 0x4
+} TextureRepeat;
+
 /**
  * @brief A structure which maps a texture, use and
  * other properties.
@@ -115,6 +132,18 @@ typedef struct TextureMap {
     Texture* Texture;
     /** @brief The use of the texture */
     TextureUse Use;
+    /** @brief Texture filtering mode for minification. */
+    TextureFilter FilterMinify;
+    /** @brief Texture filtering mode for magnification. */
+    TextureFilter FilterMagnify;
+    /** @brief The repeat mode on the U axis (or X, or S) */
+    TextureRepeat RepeatU;
+    /** @brief The repeat mode on the V axis (or Y, or T) */
+    TextureRepeat RepeatV;
+    /** @brief The repeat mode on the W axis (or Z, or U) */
+    TextureRepeat RepeatW;
+    /** @brief A pointer to internal, render API-specific data. Typically the internal sampler. */
+    void* InternalData;
 } TextureMap;
 
 //-----------

@@ -97,7 +97,7 @@ STATIC_ASSERT(sizeof(Float32) == 4, "Expected Float32 to be 4 bytes.");
 STATIC_ASSERT(sizeof(Float64) == 8, "Expected Float64 to be 8 bytes.");
 
 // C23 standard version macro is 202311L (or > 201710L during draft phases)
-#if !defined(__STDC_VERSION__) || __STDC_VERSION__ <= 201710L
+#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
     #if defined(_MSC_VER) && !defined(__clang__)
         // For MSVC in older C modes, static const works best for internal linkage constants
         #define constexpr static const

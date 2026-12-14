@@ -462,10 +462,10 @@ typedef struct VulkanShaderInstanceState {
     VulkanShaderDescriptorSetState DescriptorSetState;
 
     /** 
-     * @brief Instance texture pointers, which are used during rendering. These
+     * @brief Instance texture map pointers, which are used during rendering. These
      * are set by calls to SetSampler.
      */
-    struct Texture** InstanceTextures;
+    struct TextureMap** InstanceTextureMaps;
 } VulkanShaderInstanceState;
 
 /**
@@ -596,8 +596,6 @@ typedef struct VulkanContext {
 typedef struct VulkanTextureData {
     /** @brief The internal Vulkan image. */
     VulkanImage Image;
-    /** @brief The internal image sampler. */
-    VkSampler Sampler;
 } VulkanTextureData;
 
 static inline Bool8 VulkanFormatHasStencil(VkFormat Format)

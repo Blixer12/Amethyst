@@ -104,9 +104,9 @@ void TextureSystemShutdown(void* State)
         }
 
         DestroyDefaultTextures(StatePtr);
-
-        StatePtr = 0;
     }
+
+    StatePtr = 0;
 }
 
 Texture* TextureSystemAcquire(const char* Name, Bool8 AutoRelease)
@@ -174,7 +174,7 @@ Texture* TextureSystemAcquire(const char* Name, Bool8 AutoRelease)
 void TextureSystemRelease(const char* Name)
 {
     // Ignore release requests for the default texture.
-    if (StringsEqualI(Name, DefaultTextureName) || StringsEqualI(Name, DefaultSpecularTextureName) || StringsEqualI(Name, DefaultNormalTextureName)) {
+    if (StringsEqualI(Name, DefaultTextureName) || StringsEqualI(Name, DefaultSpecularTextureName) || StringsEqualI(Name, DefaultNormalTextureName) || StringsEqualI(Name, DefaultDiffuseTextureName)) {
         return;
     }
     TextureReference Reference;
@@ -292,6 +292,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultTexture.ChannelCount = Channels;
     State->DefaultTexture.Generation = InvalidID;
     State->DefaultTexture.HasTransparency = false;
+    State->DefaultTexture.IsWriteable = false;
 
     CrystalCreateTexture(Pixels, &StatePtr->DefaultTexture);
 
@@ -308,6 +309,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultDiffuseTexture.ChannelCount = 4;
     State->DefaultDiffuseTexture.Generation = InvalidID;
     State->DefaultDiffuseTexture.HasTransparency = false;
+    State->DefaultDiffuseTexture.IsWriteable = false;
     CrystalCreateTexture(DiffusePixels, &State->DefaultDiffuseTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultDiffuseTexture.Generation = InvalidID;
@@ -323,6 +325,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultSpecularTexture.ChannelCount = 4;
     State->DefaultSpecularTexture.Generation = InvalidID;
     State->DefaultSpecularTexture.HasTransparency = false;
+    State->DefaultSpecularTexture.IsWriteable = false;
     CrystalCreateTexture(SpecularPixels, &State->DefaultSpecularTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultSpecularTexture.Generation = InvalidID;
@@ -338,8 +341,10 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
             UInt64 Index = (Row * 16) + Column;
             UInt64 IndexBPP = Index * Channels;
             // Set blue, z-axis by default and alpha.
-            NormalPixels[IndexBPP + 2] = 255;
-            NormalPixels[IndexBPP + 3] = 255;
+            NormalPixels[IndexBPP + 0] = 128; // X = 0.0
+            NormalPixels[IndexBPP + 1] = 128; // Y = 0.0
+            NormalPixels[IndexBPP + 2] = 255; // Z = +1.0
+            NormalPixels[IndexBPP + 3] = 255; // A
         }
     }
 
@@ -349,6 +354,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultNormalTexture.ChannelCount = 4;
     State->DefaultNormalTexture.Generation = InvalidID;
     State->DefaultNormalTexture.HasTransparency = false;
+    State->DefaultNormalTexture.IsWriteable = false;
     CrystalCreateTexture(NormalPixels, &State->DefaultNormalTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultNormalTexture.Generation = InvalidID;

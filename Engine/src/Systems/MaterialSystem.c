@@ -5,6 +5,7 @@
 
 #include "Containers/Hashtable.h"
 
+#include "Defines.h"
 #include "Math/FMath.h"
 
 #include "Renderer/CrystalFrontend.h"
@@ -146,11 +147,21 @@ Bool8 MaterialSystemInitialize(UInt64* MemoryRequirement, void* State, MaterialS
 void MaterialSystemShutdown(void* State)
 {
     MaterialSystemState* S = (MaterialSystemState*)State;
-    if (StatePtr) 
+    if (S) 
     {
+        // Invalidate all materials in the array.
+        UInt32 Count = S->Config.MaxMaterialCount;
+        for (UInt32 i = 0; i < Count; ++i) {
+            if (S->RegisteredMaterials[i].ID != InvalidID) {
+                DestroyMaterial(&S->RegisteredMaterials[i]);
+            }
+        }
+
+        // Destroy the default material.
         DestroyMaterial(&S->DefaultMaterial);
-        StatePtr = 0;
     }
+
+    StatePtr = 0;
 }
 
 Material* MaterialSystemAcquire(const char* Name)
@@ -181,7 +192,7 @@ Material* MaterialSystemAcquire(const char* Name)
 
 Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
 {
-    if (StringsEqualI(Config.Name, DefaultTextureName)) {
+    if (StringsEqualI(Config.Name, DefaultMaterialName)) {
         return &StatePtr->DefaultMaterial;
     }
 
@@ -330,19 +341,19 @@ Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const M
 
 Bool8 MaterialSystemApplyInstance(Material* MaterialPtr, Bool8 NeedsUpdate) {
     // Apply instance-level uniforms.
+    MaterialApplyOrFail(ShaderSystemBindInstance(MaterialPtr->InternalID));
     if (NeedsUpdate) {
-        MaterialApplyOrFail(ShaderSystemBindInstance(MaterialPtr->InternalID));
         if (MaterialPtr->ShaderID == StatePtr->MaterialShaderID) {
             // Material shader
             MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseColor, &MaterialPtr->BaseColor));
             MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Shininess, &MaterialPtr->Shininess));
-            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
-            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.SpecularTexture, MaterialPtr->SpecularMap.Texture));
-            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.NormalTexture, MaterialPtr->NormalMap.Texture));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.DiffuseTexture, &MaterialPtr->BaseColorMap));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.SpecularTexture, &MaterialPtr->SpecularMap));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.NormalTexture, &MaterialPtr->NormalMap));
         } else if (MaterialPtr->ShaderID == StatePtr->UIShaderID) {
             // UI shader
             MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseColor, &MaterialPtr->BaseColor));
-            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseTexture, MaterialPtr->BaseColorMap.Texture));
+            MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->UILocations.DiffuseTexture, &MaterialPtr->BaseColorMap));
         } else {
             FLERROR("MaterialSystemApplyInstance(): Unrecognized shader id '%d' on shader '%s'.", MaterialPtr->ShaderID, MaterialPtr->Name);
             return false;
@@ -393,6 +404,14 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
     M->Shininess = Config.Shininess;
 
     // Base Color Map
+    // TODO: Make this configurable.
+    // TODO: DRY
+    M->BaseColorMap.FilterMinify = M->BaseColorMap.FilterMagnify = TEXTURE_FILTER_MODE_LINEAR;
+    M->BaseColorMap.RepeatU = M->BaseColorMap.RepeatV = M->BaseColorMap.RepeatW = TEXTURE_REPEAT_REPEAT;
+    if (!CrystalTextureMapAcquireResources(&M->BaseColorMap)) {
+        FLERROR("Unable to acquire resources for diffuse texture map.");
+        return false;
+    }
     if (StringLength(Config.BaseColorMapName) > 0)
     {
         M->BaseColorMap.Use = TEXTURE_USE_MAP_DIFFUSE;
@@ -400,7 +419,7 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
         if (!M->BaseColorMap.Texture)
         {
             FLWARN("Unable to load texture '%s' for material '%s', using default", Config.BaseColorMapName, M->Name);
-            M->BaseColorMap.Texture = TextureSystemGetDefault();
+            M->BaseColorMap.Texture = TextureSystemGetDefaultDiffuse();
         }
     } else {
         // This is done when a texture is not configured, as opposed to when it is configured and not found (above).
@@ -409,6 +428,13 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
     }
 
     // Specular Map
+    // TODO: Make this configurable.
+    M->SpecularMap.FilterMinify = M->SpecularMap.FilterMagnify = TEXTURE_FILTER_MODE_LINEAR;
+    M->SpecularMap.RepeatU = M->SpecularMap.RepeatV = M->SpecularMap.RepeatW = TEXTURE_REPEAT_REPEAT;
+    if (!CrystalTextureMapAcquireResources(&M->SpecularMap)) {
+        FLERROR("Unable to acquire resources for specular texture map.");
+        return false;
+    }
     if (StringLength(Config.SpecularMapName) > 0)
     {
         M->SpecularMap.Use = TEXTURE_USE_MAP_SPECULAR;
@@ -425,6 +451,13 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
     }
 
     // Normal Map
+    // TODO: Make this configurable.
+    M->NormalMap.FilterMinify = M->NormalMap.FilterMagnify = TEXTURE_FILTER_MODE_LINEAR;
+    M->NormalMap.RepeatU = M->NormalMap.RepeatV = M->NormalMap.RepeatW = TEXTURE_REPEAT_REPEAT;
+    if (!CrystalTextureMapAcquireResources(&M->NormalMap)) {
+        FLERROR("Unable to acquire resources for normal texture map.");
+        return false;
+    }
     if (StringLength(Config.NormalMapName) > 0)
     {
         M->NormalMap.Use = TEXTURE_USE_MAP_NORMAL;
@@ -448,7 +481,10 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
         FLERROR("Unable to load material because its shader was not found: '%s'. This is likely a problem with the material asset.", Config.ShaderName);
         return false;
     }
-    if (!CrystalShaderAcquireInstanceResources(Shader, &M->InternalID))
+
+    // Gather a list of pointers to texture maps;
+    TextureMap* Maps[3] = {&M->BaseColorMap, &M->SpecularMap, &M->NormalMap};
+    if (!CrystalShaderAcquireInstanceResources(Shader, Maps, &M->InternalID))
     {
         FLERROR("Failed to acquire crystal's resources for material '%s'", M->Name);
         return false;
@@ -476,11 +512,16 @@ void DestroyMaterial(Material* M)
         TextureSystemRelease(M->NormalMap.Texture->Name);
     }
 
-
     if (M->ShaderID != InvalidID && M->InternalID != InvalidID) {
         CrystalShaderReleaseInstanceResources(ShaderSystemGetByID(M->ShaderID), M->InternalID);
         M->ShaderID = InvalidID;
+        M->InternalID = InvalidID;
     }
+
+    // Release texture map resources.
+    CrystalTextureMapReleaseResources(&M->BaseColorMap);
+    CrystalTextureMapReleaseResources(&M->SpecularMap);
+    CrystalTextureMapReleaseResources(&M->NormalMap);
 
     FMZeroMemory(M, sizeof(Material));
     M->ID = InvalidID;
@@ -497,7 +538,7 @@ Bool8 CreateDefaultMaterial(MaterialSystemState* State)
     StringNcopy(State->DefaultMaterial.Name, DefaultMaterialName, MaterialNameMaxLength);
     State->DefaultMaterial.BaseColor = Vec4One(); // White
     State->DefaultMaterial.BaseColorMap.Use = TEXTURE_USE_MAP_DIFFUSE;
-    State->DefaultMaterial.BaseColorMap.Texture = TextureSystemGetDefault();
+    State->DefaultMaterial.BaseColorMap.Texture = TextureSystemGetDefaultDiffuse();
 
     State->DefaultMaterial.Shininess = 0.0f;
     State->DefaultMaterial.SpecularMap.Use = TEXTURE_USE_MAP_SPECULAR;
@@ -506,8 +547,9 @@ Bool8 CreateDefaultMaterial(MaterialSystemState* State)
     State->DefaultMaterial.NormalMap.Use = TEXTURE_USE_MAP_NORMAL;
     State->DefaultMaterial.NormalMap.Texture = TextureSystemGetDefaultNormal();
 
+    TextureMap* Maps[3] = {&State->DefaultMaterial.BaseColorMap, &State->DefaultMaterial.SpecularMap, &State->DefaultMaterial.NormalMap};
     Shader* Shader = ShaderSystemGet(BuiltinShaderNameMaterial);
-    if (!CrystalShaderAcquireInstanceResources(Shader, &State->DefaultMaterial.InternalID))
+    if (!CrystalShaderAcquireInstanceResources(Shader, Maps, &State->DefaultMaterial.InternalID))
     {
         FLFATAL("Failed to acquire crystal's resources for default material. Application cannot continue");
         return false;

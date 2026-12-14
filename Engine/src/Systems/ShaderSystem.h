@@ -124,8 +124,8 @@ typedef struct Shader {
     /** @brief The push constant stride, aligned to 4 bytes as required by Vulkan. */
     UInt64 PushConstantStride;
 
-    /** @brief An array of global texture pointers. Darray */
-    Texture** GlobalTextures;
+    /** @brief An array of global texture map pointers. Darray */
+    TextureMap** GlobalTextureMaps;
 
     /** @brief The number of instance textures. */
     UInt8 InstanceTextureCount;

@@ -76,7 +76,7 @@ void main()
 {
     vec3 Normal = DTO.Normal;
     vec3 Tangent = DTO.Tangent.xyz;
-    Tangent = normalize(Tangent - dot(Tangent, Normal) * Normal);
+    Tangent = (Tangent - dot(Tangent, Normal) * Normal);
     vec3 Bitangent = cross(DTO.Normal, DTO.Tangent.xyz) * DTO.Tangent.w;
     TBN = mat3(Tangent, Bitangent, Normal);
 

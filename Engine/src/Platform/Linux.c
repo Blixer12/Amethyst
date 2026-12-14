@@ -210,7 +210,7 @@ Bool8 PlatformPollEvents()
     Bool8 QuitFlagged = false;
 
     // Poll for events until null is returned.
-    while (Event = xcb_poll_for_event(StatePtr->Connection)) {
+    while (Event == xcb_poll_for_event(StatePtr->Connection)) {
     
         // Input events
         switch (Event->response_type & ~0x80)
