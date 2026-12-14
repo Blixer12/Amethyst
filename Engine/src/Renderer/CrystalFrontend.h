@@ -67,14 +67,42 @@ FAPI void CrystalSetView(Mat4 View, Vec3 ViewPosition);
  * @param Pixels The raw image data to be uploaded to the GPU.
  * @param Texture A pointer to the texture to be loaded.
  */
-void CrystalCreateTexture(const UInt8* Pixels, struct Texture* Texture);
+void CrystalTextureCreate(const UInt8* Pixels, struct Texture* Texture);
 
 /**
  * @brief Destroys the given texture, releasing internal resources from the GPU.
  * 
  * @param Texture A pointer to the texture to be destroyed.
  */
-void CrystalDestroyTexture(struct Texture* Texture);
+void CrystalTextureDestroy(struct Texture* Texture);
+
+/**
+ * @brief Creates a new writeable texture with no data written to it.
+ *
+ * @param Texture A pointer to the texture to hold the resources.
+ */
+void CrystalTextureCreateWriteable(Texture* Texture);
+
+/**
+ * @brief Resizes a texture. There is no check at this level to see if the
+ * texture is writeable. Internal resources are destroyed and re-created at
+ * the new resolution. Data is lost and would need to be reloaded.
+ *
+ * @param Texture A pointer to the texture to be resized.
+ * @param Width The new width in pixels.
+ * @param Height The new height in pixels.
+ */
+void CrystalTextureResize(Texture* Texture, UInt32 Width, UInt32 Height);
+
+/**
+ * @brief Writes the given data to the provided texture.
+ *
+ * @param Texture A pointer to the texture to be written to. NOTE: Must be a writeable texture.
+ * @param Offset The offset in bytes from the beginning of the data to be written.
+ * @param Size The number of bytes to be written.
+ * @param Pixels The raw image data to be written.
+ */
+void CrystalTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels);
 
 /**
  * @brief Acquiores GPU resources and uploads geometry data.

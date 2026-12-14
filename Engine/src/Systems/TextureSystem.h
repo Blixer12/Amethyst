@@ -72,6 +72,74 @@ Texture* TextureSystemAcquire(const char* Name, Bool8 AutoRelease);
 void TextureSystemRelease(const char* Name);
 
 /**
+ * @brief Attempts to acquire a writeable texture with the given name. This does not point to
+ * nor attempt to load a texture file. Does also increment the reference counter.
+ * NOTE: Writeable textures are not auto-released.
+ *
+ * @param Name The name of the texture to acquire.
+ * @param Width The texture width in pixels.
+ * @param Height The texture height in pixels.
+ * @param ChannelCount The number of channels in the texture (typically 4 for RGBA)
+ * @param HasTransparency Indicates if the texture will have transparency.
+ * @return A pointer to the generated texture.
+ */
+Texture* TextureSystemAcquireWriteable(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency);
+
+/**
+ * @brief Wraps the provided internal data in a texture structure using the parameters
+ * provided. This is best used for when the renderer system creates internal resources
+ * and they should be passed off to the texture system. Can be looked up by name via
+ * the acquire methods.
+ * NOTE: Wrapped textures are not auto-released.
+ *
+ * @param Name The name of the texture.
+ * @param Width The texture width in pixels.
+ * @param Height The texture height in pixels.
+ * @param ChannelCount The number of channels in the texture (typically 4 for RGBA)
+ * @param HasTransparency Indicates if the texture will have transparency.
+ * @param IsWriteable Indicates if the texture is writeable.
+ * @param InternalData A pointer to the internal data to be set on the texture.
+ * @param RegisterTexture Indicates if the texture should be registered with the system.
+ * @return A pointer to the wrapped texture.
+ */
+Texture* TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency, Bool8 IsWriteable, Bool8 RegisterTexture, void* InternalData);
+
+/**
+ * @brief Sets the internal data of a texture. Useful for replacing internal data from within the
+ * renderer for wrapped textures, for example.
+ *
+ * @param Texture A pointer to the texture to be updated.
+ * @param InternalData A pointer to the internal data to be set.
+ * @return True on success; otherwise false.
+ */
+Bool8 TextureSystemSetInternal(Texture* Texture, void* InternalData);
+
+/**
+ * @brief Resizes the given texture. May only be done on writeable textures.
+ * Potentially regenerates internal data, if configured to do so.
+ *
+ * @param Texture A pointer to the texture to be resized.
+ * @param Width The new width in pixels.
+ * @param Height The new height in pixels.
+ * @param RegenerateInternalData Indicates if the internal data should be regenerated.
+ * @return True on success; otherwise false.
+ */
+Bool8 TextureSystemResize(Texture* Texture, UInt32 Width, UInt32 Height, Bool8 RegenerateInternalData);
+
+/**
+ * @brief Writes the given data to the provided texture. May only be used on
+ * writeable textures.
+ *
+ * @param Texture A pointer to the texture to be written to.
+ * @param Offset The offset in bytes from the beginning of the data to be written.
+ * @param Size The number of bytes to be written.
+ * @param Data A pointer to the data to be written.
+ * @return True on success; otherwise false.
+ */
+Bool8 TextureSystemWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, void* Data);
+
+
+/**
  * @brief Gets a pointer to the default texture. No reference counting is 
  * done for default textures.
  */

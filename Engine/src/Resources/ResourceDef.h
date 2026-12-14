@@ -58,6 +58,18 @@ typedef struct Resource {
  */
 constexpr UInt32 TextureNameMaxLength = 256;
 
+typedef enum TextureFlag {
+    /** @brief Indicates if the texture has transparency. */
+    TEXTURE_FLAG_HAS_TRANSPARENCY = 0x1,
+    /** @brief Indicates if the texture can be written (rendered) to. */
+    TEXTURE_FLAG_IS_WRITEABLE = 0x2,
+    /** @brief Indicates if the texture was created via wrapping vs traditional creation. */
+    TEXTURE_FLAG_IS_WRAPPED = 0x4,
+} TextureFlag;
+
+/** @brief Holds bit flags for textures.. */
+typedef UInt8 TextureFlagBits;
+
 /**
  * @brief A structure to hold image resource data. 
  */
@@ -84,10 +96,8 @@ typedef struct Texture {
     UInt32 Height;
     /** @brief The number of channels in the texture. */
     UInt8 ChannelCount;
-    /** @brief Indicates if the texture has transparency. */
-    Bool8 HasTransparency;
-    /** @brief Indicates if the texture can be written (rendered) to. */
-    Bool8 IsWriteable;
+    /** @brief Holds various flags for this texture. */
+    TextureFlagBits Flags;
     /** @brief The texture generation. Incremented every time the data is reloaded. */
     UInt32 Generation;
     /** @brief The texture name. */

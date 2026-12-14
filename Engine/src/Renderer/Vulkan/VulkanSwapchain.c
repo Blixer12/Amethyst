@@ -5,6 +5,8 @@
 #include "VulkanImage.h"
 #include "VulkanDevice.h"
 
+#include "Systems/TextureSystem.h"
+
 // Helper function to create a swapchain
 void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain* Swapchain);
 
@@ -35,6 +37,9 @@ void VulkanSwapchainDestroy(
     VulkanSwapchain* Swapchain)
     {
         Destroy(Context, Swapchain);
+        for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
+            FMFree(Swapchain->RenderTextures[i]->InternalData, sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
+        }
     }
 
 Bool8 VulkanSwapchainAcquireNextImageIndex(
@@ -135,7 +140,13 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
     }
 
     // Single-line priority evaluation (sRGB -> 10-bit -> UNORM fallback)
-    if (Support8BitRGBA_SRGB) {
+    if (Support8BitBGRA_UNORM) {
+        SwapchainFormat = Format8BitBGRA_UNORM;
+        FoundIdealFormat = true;
+    } else if (Support8BitRGBA_UNORM) {
+        SwapchainFormat = Format8BitRGBA_UNORM;
+        FoundIdealFormat = true;
+    } else if (Support8BitRGBA_SRGB) {
         SwapchainFormat = Format8BitRGBA_SRGB;
         FoundIdealFormat = true;
     } else if (Support8BitBGRA_SRGB) {
@@ -143,12 +154,6 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
         FoundIdealFormat = true;
     } else if (Support10Bit) {
         SwapchainFormat = Format10Bit;
-        FoundIdealFormat = true;
-    } else if (Support8BitBGRA_UNORM) {
-        SwapchainFormat = Format8BitBGRA_UNORM;
-        FoundIdealFormat = true;
-    } else if (Support8BitRGBA_UNORM) {
-        SwapchainFormat = Format8BitRGBA_UNORM;
         FoundIdealFormat = true;
     }
 
@@ -256,22 +261,52 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
     Swapchain->ImageCount = 0;
 
     VK_CHECK(vkGetSwapchainImagesKHR(Context->Device.LogicalDevice, Swapchain->Handle, &Swapchain->ImageCount, 0));
-    if (!Swapchain->Images)
-    {
-        Swapchain->Images = (VkImage*)FMAllocate(sizeof(VkImage) * Swapchain->ImageCount, MEMORY_TAG_RENDERER);
+    if (!Swapchain->RenderTextures) {
+        Swapchain->RenderTextures = (Texture**)FMAllocate(sizeof(Texture*) * Swapchain->ImageCount, MEMORY_TAG_RENDERER);
+        // If creating the array, then the internal texture objects aren't created yet either.
+        for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
+            void* InternalData = FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
+
+            char TextureName[35] = "__InternalVulkanSwapchainImage0__";
+            TextureName[30] = '0' + (char)i;
+
+            Swapchain->RenderTextures[i] = TextureSystemWrapInternal(
+                TextureName,
+                SwapchainExtent.width,
+                SwapchainExtent.height,
+                4,
+                false,
+                true,
+                false,
+                InternalData);
+            if (!Swapchain->RenderTextures[i]) {
+                FLFATAL("Failed to generate new swapchain image texture!");
+                return;
+            }
+        }
+    } else {
+        for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
+            // Just update the dimensions.
+            TextureSystemResize(Swapchain->RenderTextures[i], SwapchainExtent.width, SwapchainExtent.height, false);
+        }
     }
 
-    if (!Swapchain->Views)
-    {
-        Swapchain->Views = (VkImageView*)FMAllocate(sizeof(VkImageView) * Swapchain->ImageCount, MEMORY_TAG_RENDERER);
+    VkImage SwapchainImages[32];
+    VK_CHECK(vkGetSwapchainImagesKHR(Context->Device.LogicalDevice, Swapchain->Handle, &Swapchain->ImageCount, SwapchainImages));
+    for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
+        // Update the internal image for each.
+        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i]->InternalData;
+        Image->Handle = SwapchainImages[i];
+        Image->Width = SwapchainExtent.width;
+        Image->Height = SwapchainExtent.height;
     }
-    VK_CHECK(vkGetSwapchainImagesKHR(Context->Device.LogicalDevice, Swapchain->Handle, &Swapchain->ImageCount, Swapchain->Images));
 
     for (UInt32 i = 0; i < Swapchain->ImageCount; ++i)
     {
+        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i]->InternalData;
         VkImageViewCreateInfo ViewInfo = {0};
         ViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-        ViewInfo.image = Swapchain->Images[i];
+        ViewInfo.image = Image->Handle;
         ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
         ViewInfo.format = Swapchain->ImageFormat.format;
         ViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -280,7 +315,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
         ViewInfo.subresourceRange.baseArrayLayer = 0;
         ViewInfo.subresourceRange.layerCount = 1;
 
-        VK_CHECK(vkCreateImageView(Context->Device.LogicalDevice, &ViewInfo, Context->Allocator, &Swapchain->Views[i]));
+        VK_CHECK(vkCreateImageView(Context->Device.LogicalDevice, &ViewInfo, Context->Allocator, &Image->View));
     }
 
     if (!VulkanDeviceDetectDepthFormat(&Context->Device)) {
@@ -316,7 +351,8 @@ void Destroy(VulkanContext* Context, VulkanSwapchain* Swapchain)
     
     for (UInt32 i = 0; i < Swapchain->ImageCount; ++i)
     {
-        vkDestroyImageView(Context->Device.LogicalDevice, Swapchain->Views[i], Context->Allocator);
+        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i]->InternalData;
+        vkDestroyImageView(Context->Device.LogicalDevice, Image->View, Context->Allocator);
     }
 
     vkDestroySwapchainKHR(Context->Device.LogicalDevice, Swapchain->Handle, Context->Allocator);

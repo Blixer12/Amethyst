@@ -270,14 +270,26 @@ void CrystalSetView(Mat4 View, Vec3 ViewPosition)
     StatePtr->ViewPosition = ViewPosition;
 }
 
-void CrystalCreateTexture(const UInt8* Pixels, Texture* Texture)
+void CrystalTextureCreate(const UInt8* Pixels, Texture* Texture)
 {
-    StatePtr->Backend.CreateTexture(Pixels, Texture);
+    StatePtr->Backend.TextureCreate(Pixels, Texture);
 }
         
-void CrystalDestroyTexture(struct Texture* Texture)
+void CrystalTextureDestroy(struct Texture* Texture)
 {
-    StatePtr->Backend.DestroyTexture(Texture);
+    StatePtr->Backend.TextureDestroy(Texture);
+}
+
+void CrystalTextureCreateWriteable(Texture* Texture) {
+    StatePtr->Backend.TextureCreateWriteable(Texture);
+}
+
+void CrystalTextureCreateWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels) {
+    StatePtr->Backend.TextureWriteData(Texture, Offset, Size, Pixels);
+}
+
+void CrystalTextureResize(Texture* Texture, UInt32 Width, UInt32 Height) {
+    StatePtr->Backend.TextureResize(Texture, Width, Height);
 }
 
 Bool8 CrystalCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices) 

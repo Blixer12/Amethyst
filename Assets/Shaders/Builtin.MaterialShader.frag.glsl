@@ -28,13 +28,13 @@ struct PointLight {
 DirectionalLight MainLight = {
     vec3(-0.57735, -0.57735, 0.57735),
     // vec4(0.6, 0.6, 0.6, 1.0)
-    vec4(0.4, 0.4, 0.2, 1.0)
+    vec4(0.4, 0.4, 0.2, 1.2)
 };
 
 // TODO: feed in from cpu
 PointLight PointLight0 = {
     vec3(-5.5, 0.0, -5.5),
-    vec4(0.0, 1.0, 0.0, 1.0),
+    vec4(0.0, 1.0, 0.0, 10.0),
     1.0, // Constant
     0.35, // Linear
     0.44  // Quadratic
@@ -43,7 +43,7 @@ PointLight PointLight0 = {
 // TODO: feed in from cpu
 PointLight PointLight1 = {
     vec3(5.5, 0.0, -5.5),
-    vec4(1.0, 0.0, 0.0, 1.0),
+    vec4(1.0, 0.0, 0.0, 10.0),
     1.0, // Constant
     0.35, // Linear
     0.44  // Quadratic

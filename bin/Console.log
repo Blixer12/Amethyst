@@ -50,6 +50,9 @@
 [DEBUG]: Logical device created
 [DEBUG]: Queues Obtained
 [DEBUG]: Graphics command pool created
+[TRACE]: TextureSystemWrapInternal created texture '__InternalVulkanSwapchainImage0__', but not registering, resulting in an allocation. It is up to the caller to free this memory.
+[TRACE]: TextureSystemWrapInternal created texture '__InternalVulkanSwapchainImage1__', but not registering, resulting in an allocation. It is up to the caller to free this memory.
+[TRACE]: TextureSystemWrapInternal created texture '__InternalVulkanSwapchainImage2__', but not registering, resulting in an allocation. It is up to the caller to free this memory.
 [DEBUG]: Elected depth attachment format: 126
 [DEBUG]: Swapchain created successfuly.
 [DEBUG]: Creating Command Buffers...
@@ -64,37 +67,37 @@
 [TRACE]: Material 'DefaultMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 3.
-[TRACE]: Texture 'falc_wreck_low_DefaultMaterial_AlbedoTransparency' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'falc_wreck_low_DefaultMaterial_MetallicSmoothness' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'falc_wreck_low_DefaultMaterial_Normal' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'falc_wreck_low_DefaultMaterial_AlbedoTransparency' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'falc_wreck_low_DefaultMaterial_MetallicSmoothness' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'falc_wreck_low_DefaultMaterial_Normal' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'falc_wreck' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_b_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_b_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_b_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_column_b_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_column_b_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_column_b_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'column_b' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_curtain_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_curtain_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_curtain_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_curtain_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_curtain_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_curtain_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'fabric_c' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_curtain_blue_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_curtain_spec' already exists, ReferenceCount increased to 2.
-[TRACE]: Texture 'sponza_curtain_ddn' already exists, ReferenceCount increased to 2.
+[TRACE]: Texture 'sponza_curtain_blue_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_curtain_spec' already exists, ref_count increased to 2.
+[TRACE]: Texture 'sponza_curtain_ddn' already exists, ref_count increased to 2.
 [TRACE]: Material 'fabric_g' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 2.
-[TRACE]: Texture 'sponza_flagpole_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_flagpole_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_flagpole_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_flagpole_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_flagpole_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_flagpole_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'flagpole' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_c_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_c_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_c_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_column_c_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_column_c_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_column_c_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'column_c' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'fabric_g' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'fabric_c' already exists, ReferenceCount increased to 2.
-[TRACE]: Texture 'sponza_curtain_green_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_curtain_spec' already exists, ReferenceCount increased to 3.
-[TRACE]: Texture 'sponza_curtain_ddn' already exists, ReferenceCount increased to 3.
+[TRACE]: Texture 'sponza_curtain_green_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_curtain_spec' already exists, ref_count increased to 3.
+[TRACE]: Texture 'sponza_curtain_ddn' already exists, ref_count increased to 3.
 [TRACE]: Material 'fabric_f' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'fabric_c' already exists, ReferenceCount increased to 3.
 [TRACE]: Material 'fabric_f' already exists, ReferenceCount increased to 2.
@@ -107,13 +110,13 @@
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 4.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 5.
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 4.
-[TRACE]: Texture 'sponza_floor_a_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_floor_a_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_floor_a_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_floor_a_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_floor_a_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_floor_a_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'floor' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'spnza_bricks_a_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'spnza_bricks_a_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'spnza_bricks_a_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'spnza_bricks_a_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'spnza_bricks_a_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'spnza_bricks_a_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'bricks' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 3.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 4.
@@ -123,15 +126,15 @@
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 8.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 9.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 10.
-[TRACE]: Texture 'sponza_column_a_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_a_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_column_a_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_column_a_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_column_a_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_column_a_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'column_a' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'column_a' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'bricks' already exists, ReferenceCount increased to 2.
-[TRACE]: Texture 'sponza_details_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_details_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_details_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_details_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_details_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_details_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'details' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 6.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 7.
@@ -147,13 +150,13 @@
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 11.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 12.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 13.
-[TRACE]: Texture 'vase_hanging' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_hanging_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_hanging_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'vase_hanging' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_hanging_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_hanging_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'vase_hanging' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'chain_texture' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'chain_texture_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'chain_texture_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'chain_texture' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'chain_texture_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'chain_texture_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'chain' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'chain' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'vase_hanging' already exists, ReferenceCount increased to 2.
@@ -174,9 +177,9 @@
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 18.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 19.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 20.
-[TRACE]: Texture 'sponza_arch_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_arch_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_arch_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_arch_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_arch_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_arch_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'arch' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'arch' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'column_a' already exists, ReferenceCount increased to 3.
@@ -199,9 +202,9 @@
 [TRACE]: Material 'arch' already exists, ReferenceCount increased to 4.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 35.
 [TRACE]: Material 'arch' already exists, ReferenceCount increased to 5.
-[TRACE]: Texture 'sponza_ceiling_a_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_ceiling_a_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_ceiling_a_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_ceiling_a_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_ceiling_a_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_ceiling_a_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'ceiling' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'arch' already exists, ReferenceCount increased to 6.
 [TRACE]: Material 'ceiling' already exists, ReferenceCount increased to 2.
@@ -209,15 +212,15 @@
 [TRACE]: Material 'arch' already exists, ReferenceCount increased to 8.
 [TRACE]: Material 'arch' already exists, ReferenceCount increased to 9.
 [TRACE]: Material 'ceiling' already exists, ReferenceCount increased to 3.
-[TRACE]: Texture 'sponza_fabric_green_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_fabric_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_fabric_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_fabric_green_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_fabric_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_fabric_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'fabric_e' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 36.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 37.
-[TRACE]: Texture 'sponza_fabric_blue_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_fabric_spec' already exists, ReferenceCount increased to 2.
-[TRACE]: Texture 'sponza_fabric_ddn' already exists, ReferenceCount increased to 2.
+[TRACE]: Texture 'sponza_fabric_blue_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_fabric_spec' already exists, ref_count increased to 2.
+[TRACE]: Texture 'sponza_fabric_ddn' already exists, ref_count increased to 2.
 [TRACE]: Material 'fabric_d' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 38.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 39.
@@ -259,9 +262,9 @@
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 13.
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 14.
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 15.
-[TRACE]: Texture 'sponza_thorn_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_thorn_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_thorn_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_thorn_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_thorn_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_thorn_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'leaf' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 16.
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 17.
@@ -279,17 +282,17 @@
 [TRACE]: Material 'bricks' already exists, ReferenceCount increased to 6.
 [TRACE]: Material 'arch' already exists, ReferenceCount increased to 12.
 [TRACE]: Material 'leaf' already exists, ReferenceCount increased to 3.
-[TRACE]: Texture 'vase_round' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_round_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_round_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'vase_round' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_round_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_round_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'vase_round' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_plant' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_plant_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_plant_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'vase_plant' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_plant_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_plant_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'Material__57' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'background' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'background_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'background_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'background' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'background_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'background_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'Material__298' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'ceiling' already exists, ReferenceCount increased to 4.
 [TRACE]: Material 'column_a' already exists, ReferenceCount increased to 5.
@@ -411,9 +414,9 @@
 [TRACE]: Material 'fabric_e' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 116.
 [TRACE]: Material 'fabric_e' already exists, ReferenceCount increased to 3.
-[TRACE]: Texture 'sponza_fabric_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_fabric_spec' already exists, ReferenceCount increased to 3.
-[TRACE]: Texture 'sponza_fabric_ddn' already exists, ReferenceCount increased to 3.
+[TRACE]: Texture 'sponza_fabric_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_fabric_spec' already exists, ref_count increased to 3.
+[TRACE]: Texture 'sponza_fabric_ddn' already exists, ref_count increased to 3.
 [TRACE]: Material 'fabric_a' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'fabric_d' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 117.
@@ -423,14 +426,14 @@
 [TRACE]: Material 'column_b' already exists, ReferenceCount increased to 119.
 [TRACE]: Material 'fabric_d' already exists, ReferenceCount increased to 3.
 [TRACE]: Material 'fabric_a' already exists, ReferenceCount increased to 2.
-[TRACE]: Texture 'lion' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'lion_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'lion_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'lion' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'lion_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'lion_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'Material__25' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'Material__298' already exists, ReferenceCount increased to 2.
-[TRACE]: Texture 'vase_dif' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'vase_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'vase_dif' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'vase_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'vase' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'vase' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'vase' already exists, ReferenceCount increased to 3.
@@ -512,9 +515,9 @@
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 45.
 [TRACE]: Material 'flagpole' already exists, ReferenceCount increased to 46.
 [TRACE]: Material 'bricks' already exists, ReferenceCount increased to 14.
-[TRACE]: Texture 'sponza_roof_diff' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_roof_spec' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Texture 'sponza_roof_ddn' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'sponza_roof_diff' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_roof_spec' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'sponza_roof_ddn' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'roof' does not yet exist. Created, and ReferenceCount is now 1.
 [TRACE]: Material 'roof' already exists, ReferenceCount increased to 2.
 [TRACE]: Material 'chain' already exists, ReferenceCount increased to 15.
@@ -533,7 +536,7 @@
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 51.
 [TRACE]: Material 'column_c' already exists, ReferenceCount increased to 52.
 [TRACE]: Material 'vase_hanging' already exists, ReferenceCount increased to 20.
-[TRACE]: Texture 'Amethyst' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Texture 'Amethyst' does not yet exist. Created, and ref_count is now 1.
 [TRACE]: Material 'TestUIMaterial' does not yet exist. Created, and ReferenceCount is now 1.
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
@@ -547,7 +550,7 @@
   STRING          : 9.50 KB
   APPLICATION     : 1.66 KB
   JOB             : 0.00 Bytes
-  TEXTURE         : 2.25 KB
+  TEXTURE         : 3.19 KB
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
   RENDERER        : 3.37 MB
@@ -559,111 +562,278 @@
   RESOURCE        : 0.00 Bytes
   LINEAR_ALLOCATOR: 64.00 MB
 
+[DEBUG]: Elected depth attachment format: 126
+[DEBUG]: Swapchain created successfuly.
+[DEBUG]: Vulkan command buffers created successfully.
+[DEBUG]: Resized, booting...
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Cobblestone' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Cobblestone_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Cobblestone_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Cobblestone' does not yet exist. Created, and ReferenceCount is now 1.
+[WARN]:  Tried to release non-existent material: 'OrangeLines512'
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Paving' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Cobblestone'...
+[TRACE]: Released texture 'Cobblestone'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Cobblestone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Cobblestone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Cobblestone'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving2' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving2_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving2_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Paving2' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Paving'...
+[TRACE]: Released texture 'Paving'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Paving'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'WhiteStone_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'WhiteStone_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Paving2'...
+[TRACE]: Released texture 'Paving2'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving2_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving2_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Paving2'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 4.
+[TRACE]: Destroying material 'WhiteStone'...
+[TRACE]: Released texture 'WhiteStone'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'WhiteStone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'WhiteStone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'WhiteStone'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
+[WARN]:  Tried to release non-existent material: 'TestMaterial'
+[DEBUG]: Elected depth attachment format: 126
+[DEBUG]: Swapchain created successfuly.
+[DEBUG]: Vulkan command buffers created successfully.
+[DEBUG]: Resized, booting...
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Cobblestone' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Cobblestone_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Cobblestone_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Cobblestone' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'OrangeLines512'...
+[TRACE]: Released texture 'OrangeLines512'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'OrangeLines512_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'OrangeLines512_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'OrangeLines512'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Paving' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Cobblestone'...
+[TRACE]: Released texture 'Cobblestone'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Cobblestone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Cobblestone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Cobblestone'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving2' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving2_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving2_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Paving2' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Paving'...
+[TRACE]: Released texture 'Paving'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Paving'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'WhiteStone_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'WhiteStone_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Paving2'...
+[TRACE]: Released texture 'Paving2'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving2_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving2_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Paving2'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 5.
+[TRACE]: Destroying material 'WhiteStone'...
+[TRACE]: Released texture 'WhiteStone'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'WhiteStone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'WhiteStone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'WhiteStone'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
+[WARN]:  Tried to release non-existent material: 'TestMaterial'
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Cobblestone' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Cobblestone_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Cobblestone_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Cobblestone' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'OrangeLines512'...
+[TRACE]: Released texture 'OrangeLines512'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'OrangeLines512_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'OrangeLines512_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'OrangeLines512'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Paving' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Cobblestone'...
+[TRACE]: Released texture 'Cobblestone'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Cobblestone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Cobblestone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Cobblestone'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'Paving2' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving2_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'Paving2_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'Paving2' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Paving'...
+[TRACE]: Released texture 'Paving'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Paving'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'WhiteStone_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'WhiteStone_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
+[TRACE]: Destroying material 'Paving2'...
+[TRACE]: Released texture 'Paving2'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving2_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'Paving2_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'Paving2'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 6.
+[TRACE]: Destroying material 'WhiteStone'...
+[TRACE]: Released texture 'WhiteStone'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'WhiteStone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'WhiteStone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released material 'WhiteStone'., Material unloaded because reference count=0 and AutoRelease=true.
+[DEBUG]: Swapping texture!
+[TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ref_count is now 1.
+[TRACE]: Material 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
+[WARN]:  Tried to release non-existent material: 'TestMaterial'
 [DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
 [TRACE]: Destroying material 'DefaultMaterial'...
 [TRACE]: Destroying material 'falc_wreck'...
-[TRACE]: Released texture 'falc_wreck_low_DefaultMaterial_AlbedoTransparency'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'falc_wreck_low_DefaultMaterial_MetallicSmoothness'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'falc_wreck_low_DefaultMaterial_Normal'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'falc_wreck_low_DefaultMaterial_AlbedoTransparency'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'falc_wreck_low_DefaultMaterial_MetallicSmoothness'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'falc_wreck_low_DefaultMaterial_Normal'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'column_b'...
-[TRACE]: Released texture 'sponza_column_b_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_column_b_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_column_b_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_b_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_b_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_b_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'fabric_c'...
-[TRACE]: Released texture 'sponza_curtain_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_curtain_spec', now has a reference count of '2' (AutoRelease=true).
-[TRACE]: Released texture 'sponza_curtain_ddn', now has a reference count of '2' (AutoRelease=true).
+[TRACE]: Released texture 'sponza_curtain_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_curtain_spec', now has a reference count of '2' (AutoRelease = true).
+[TRACE]: Released texture 'sponza_curtain_ddn', now has a reference count of '2' (AutoRelease = true).
 [TRACE]: Destroying material 'fabric_g'...
-[TRACE]: Released texture 'sponza_curtain_blue_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_curtain_spec', now has a reference count of '1' (AutoRelease=true).
-[TRACE]: Released texture 'sponza_curtain_ddn', now has a reference count of '1' (AutoRelease=true).
+[TRACE]: Released texture 'sponza_curtain_blue_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_curtain_spec', now has a reference count of '1' (AutoRelease = true).
+[TRACE]: Released texture 'sponza_curtain_ddn', now has a reference count of '1' (AutoRelease = true).
 [TRACE]: Destroying material 'flagpole'...
-[TRACE]: Released texture 'sponza_flagpole_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_flagpole_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_flagpole_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_flagpole_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_flagpole_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_flagpole_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'column_c'...
-[TRACE]: Released texture 'sponza_column_c_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_column_c_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_column_c_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_c_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_c_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_c_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'fabric_f'...
-[TRACE]: Released texture 'sponza_curtain_green_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_curtain_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_curtain_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_curtain_green_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_curtain_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_curtain_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'floor'...
-[TRACE]: Released texture 'sponza_floor_a_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_floor_a_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_floor_a_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_floor_a_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_floor_a_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_floor_a_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'bricks'...
-[TRACE]: Released texture 'spnza_bricks_a_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'spnza_bricks_a_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'spnza_bricks_a_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'spnza_bricks_a_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'spnza_bricks_a_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'spnza_bricks_a_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'column_a'...
-[TRACE]: Released texture 'sponza_column_a_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_column_a_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_column_a_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_a_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_a_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_column_a_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'details'...
-[TRACE]: Released texture 'sponza_details_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_details_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_details_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_details_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_details_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_details_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'vase_hanging'...
-[TRACE]: Released texture 'vase_hanging'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_hanging_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_hanging_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_hanging'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_hanging_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_hanging_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'chain'...
-[TRACE]: Released texture 'chain_texture'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'chain_texture_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'chain_texture_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'chain_texture'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'chain_texture_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'chain_texture_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'arch'...
-[TRACE]: Released texture 'sponza_arch_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_arch_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_arch_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_arch_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_arch_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_arch_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'ceiling'...
-[TRACE]: Released texture 'sponza_ceiling_a_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_ceiling_a_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_ceiling_a_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_ceiling_a_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_ceiling_a_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_ceiling_a_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'fabric_e'...
-[TRACE]: Released texture 'sponza_fabric_green_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_fabric_spec', now has a reference count of '2' (AutoRelease=true).
-[TRACE]: Released texture 'sponza_fabric_ddn', now has a reference count of '2' (AutoRelease=true).
+[TRACE]: Released texture 'sponza_fabric_green_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_fabric_spec', now has a reference count of '2' (AutoRelease = true).
+[TRACE]: Released texture 'sponza_fabric_ddn', now has a reference count of '2' (AutoRelease = true).
 [TRACE]: Destroying material 'fabric_d'...
-[TRACE]: Released texture 'sponza_fabric_blue_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_fabric_spec', now has a reference count of '1' (AutoRelease=true).
-[TRACE]: Released texture 'sponza_fabric_ddn', now has a reference count of '1' (AutoRelease=true).
+[TRACE]: Released texture 'sponza_fabric_blue_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_fabric_spec', now has a reference count of '1' (AutoRelease = true).
+[TRACE]: Released texture 'sponza_fabric_ddn', now has a reference count of '1' (AutoRelease = true).
 [TRACE]: Destroying material 'leaf'...
-[TRACE]: Released texture 'sponza_thorn_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_thorn_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_thorn_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_thorn_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_thorn_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_thorn_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'vase_round'...
-[TRACE]: Released texture 'vase_round'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_round_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_round_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_round'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_round_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_round_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'Material__57'...
-[TRACE]: Released texture 'vase_plant'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_plant_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_plant_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_plant'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_plant_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_plant_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'Material__298'...
-[TRACE]: Released texture 'background'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'background_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'background_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'background'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'background_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'background_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'Material__47'...
 [TRACE]: Destroying material 'fabric_a'...
-[TRACE]: Released texture 'sponza_fabric_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_fabric_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_fabric_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_fabric_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_fabric_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_fabric_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'Material__25'...
-[TRACE]: Released texture 'lion'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'lion_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'lion_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'lion'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'lion_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'lion_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'vase'...
-[TRACE]: Released texture 'vase_dif'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'vase_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_dif'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'vase_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'roof'...
-[TRACE]: Released texture 'sponza_roof_diff'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_roof_spec'., Texture unloaded because reference count=0 and AutoRelease=true.
-[TRACE]: Released texture 'sponza_roof_ddn'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_roof_diff'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_roof_spec'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'sponza_roof_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'TestUIMaterial'...
-[TRACE]: Released texture 'Amethyst'., Texture unloaded because reference count=0 and AutoRelease=true.
+[TRACE]: Released texture 'Amethyst'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Destroying material 'OrangeLines512'...
+[TRACE]: Released texture 'OrangeLines512'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'OrangeLines512_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
+[TRACE]: Released texture 'OrangeLines512_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'Default'...
 [DEBUG]: Destroying Vulkan device
 [DEBUG]: Destroying command pools...

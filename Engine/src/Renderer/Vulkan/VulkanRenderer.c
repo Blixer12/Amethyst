@@ -735,7 +735,8 @@ void RegenerateFramebuffers()
     UInt32 ImageCount = Context.Swapchain.ImageCount;
     for (UInt32 i = 0; i < ImageCount; ++i)
     {
-        VkImageView WorldAttachments[2] = {Context.Swapchain.Views[i], Context.Swapchain.DepthAttachment.View};
+        VulkanImage* Image = (VulkanImage*)Context.Swapchain.RenderTextures[i]->InternalData;
+        VkImageView WorldAttachments[2] = {Image->View, Context.Swapchain.DepthAttachment.View};
         VkFramebufferCreateInfo FramebufferCreateInfo = {0};
         FramebufferCreateInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         FramebufferCreateInfo.renderPass = Context.MainRenderpass.Handle;
@@ -747,7 +748,7 @@ void RegenerateFramebuffers()
 
         VK_CHECK(vkCreateFramebuffer(Context.Device.LogicalDevice, &FramebufferCreateInfo, Context.Allocator, &Context.WorldFramebuffers[i]));
 
-        VkImageView UIAttachments[1] = {Context.Swapchain.Views[i]};
+        VkImageView UIAttachments[1] = {Image->View};
         VkFramebufferCreateInfo SwapchainFramebufferCreateInfo = {0};
         SwapchainFramebufferCreateInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         SwapchainFramebufferCreateInfo.renderPass = Context.UIRenderpass.Handle;
@@ -796,24 +797,18 @@ Bool8 CreateBuffers(VulkanContext* Context)
     return true;
 }
 
-void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture)
+void VulkanRendererTextureCreate(const UInt8* Pixels, Texture* Texture)
 {
     // TODO: Allocator for this bro
-    Texture->InternalData = (VulkanTextureData*)FMAllocate(sizeof(VulkanTextureData), MEMORY_TAG_TEXTURE);
-    VulkanTextureData* Data = (VulkanTextureData*)Texture->InternalData;
-    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount;
+    Texture->InternalData = (VulkanImage*)FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
+    VulkanImage* Image = (VulkanImage*)Texture->InternalData;
+    UInt32 Size = Texture->Width * Texture->Height * Texture->ChannelCount;
 
     // NOTE: assumes 8 bits p[er channel
     VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_UNORM;
 
-    VkBufferUsageFlags Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    VkMemoryPropertyFlags MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    VulkanBuffer Staging;
-    VulkanBufferCreate(&Context, ImageSize, Usage, MemoryPropertyFlags, true, false, &Staging);
-
-    VulkanBufferLoadData(&Context, &Staging, 0, ImageSize, 0, Pixels);
-
-    // NOTE: Lots of assumptions, will require config driven options for different texture types...
+    // NOTE: Lots of assumptions here, different texture types will require
+    // different options here
     VulkanImageCreate(
         &Context,
         VK_IMAGE_TYPE_2D,
@@ -825,55 +820,145 @@ void VulkanRendererCreateTexture(const UInt8* Pixels, Texture* Texture)
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
         true,
         VK_IMAGE_ASPECT_COLOR_BIT,
-        &Data->Image);
+        Image);
 
-    VulkanCommandBuffer TempBuffer;
-    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
-    VkQueue Queue = Context.Device.GraphicsQueue;
-    VulkanCommandBufferAllocateAndBeginSingleUse(&Context, Pool, &TempBuffer);
-
-    VulkanImageTransitionLayout(
-        &Context,
-        &TempBuffer,
-        &Data->Image,
-        ImageFormat,
-        VK_IMAGE_LAYOUT_UNDEFINED,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-
-    VulkanImageCopyFromBuffer(&Context, &Data->Image, Staging.Handle, &TempBuffer);
-
-    VulkanImageTransitionLayout(
-        &Context,
-        &TempBuffer,
-        &Data->Image,
-        ImageFormat,
-        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-
-    VulkanCommandBufferEndSingleUse(&Context, Pool, &TempBuffer, Queue);
-
-    VulkanBufferDestroy(&Context, &Staging);
-
-    // Float32 SamplerAnisotropy = FCLAMP(16.0f, 1.0f, Context.Device.Properties.limits.maxSamplerAnisotropy);
+    VulkanRendererTextureWriteData(Texture, 0, Size, Pixels);
 
     Texture->Generation++;
 }
 
-void VulkanRendererDestroyTexture(Texture* Texture)
+void VulkanRendererTextureDestroy(Texture* Texture)
 {
     vkDeviceWaitIdle(Context.Device.LogicalDevice);
 
-    VulkanTextureData* Data = (VulkanTextureData*)Texture->InternalData;
+    VulkanImage* Image = (VulkanImage*)Texture->InternalData;
 
-    if (Data)
+    if (Image)
     {
-        VulkanImageDestroy(&Context, &Data->Image);
-        FMZeroMemory(&Data->Image, sizeof(VulkanImage));
+        VulkanImageDestroy(&Context, Image);
+        FMZeroMemory(Image, sizeof(VulkanImage));
         
-        FMFree(Texture->InternalData, sizeof(VulkanTextureData), MEMORY_TAG_TEXTURE);
+        FMFree(Texture->InternalData, sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
     }
 
     FMZeroMemory(Texture, sizeof(struct Texture));
+}
+
+VkFormat ChannelCountToFormat(UInt8 ChannelCount, VkFormat DefaultFormat) {
+    switch (ChannelCount) {
+        case 1:
+            return VK_FORMAT_R8_UNORM;
+        case 2:
+            return VK_FORMAT_R8G8_UNORM;
+        case 3:
+            return VK_FORMAT_R8G8B8_UNORM;
+        case 4:
+            return VK_FORMAT_R8G8B8A8_UNORM;
+        default:
+            return DefaultFormat;
+    }
+}
+
+void VulkanRendererTextureCreateWriteable(Texture* Texture) {
+    // Internal data creation.
+    Texture->InternalData = (VulkanImage*)FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
+    VulkanImage* Image = (VulkanImage*)Texture->InternalData;
+
+    VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
+    // TODO: Lots of assumptions here, different texture types will require
+    // different options here.
+    VulkanImageCreate(
+        &Context,
+        VK_IMAGE_TYPE_2D,
+        Texture->Width,
+        Texture->Height,
+        ImageFormat,
+        VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+        true,
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        Image);
+
+    Texture->Generation++;
+}
+
+void VulkanRendererTextureResize(Texture* Texture, UInt32 Width, UInt32 Height) {
+    if (Texture && Texture->InternalData) {
+        // Resizing is really just destroying the old image and creating a new one.
+        // Data is not preserved because there's no reliable way to map the old data to the new
+        // since the amount of data differs.
+        VulkanImage* Image = (VulkanImage*)Texture->InternalData;
+        VulkanImageDestroy(&Context, Image);
+
+        VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
+
+        // TODO: Lots of assumptions here, different texture types will require
+        // different options here.
+        VulkanImageCreate(
+            &Context,
+            VK_IMAGE_TYPE_2D,
+            Width,
+            Height,
+            ImageFormat,
+            VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            true,
+            VK_IMAGE_ASPECT_COLOR_BIT,
+            Image);
+
+        Texture->Generation++;
+    }
+}
+
+void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels) {
+    (void)Offset;
+    (void)Size;
+    VulkanImage* Image = (VulkanImage*)Texture->InternalData;
+    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount;
+
+    VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
+
+    // Create a staging buffer and load data into it.
+    VkBufferUsageFlags Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    VkMemoryPropertyFlags MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    VulkanBuffer Staging;
+    VulkanBufferCreate(&Context, ImageSize, Usage, MemoryPropertyFlags, true, false, &Staging);
+
+    VulkanBufferLoadData(&Context, &Staging, 0, ImageSize, 0, Pixels);
+
+    VulkanCommandBuffer TemporaryBuffer;
+    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
+    VkQueue Queue = Context.Device.GraphicsQueue;
+    VulkanCommandBufferAllocateAndBeginSingleUse(&Context, Pool, &TemporaryBuffer);
+
+    // Transition the layout from whatever it is currently to optimal for recieving data.
+    VulkanImageTransitionLayout(
+        &Context,
+        &TemporaryBuffer,
+        Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    // Copy the data from the buffer.
+    VulkanImageCopyFromBuffer(&Context, Image, Staging.Handle, &TemporaryBuffer);
+
+    // Transition from optimal for data reciept to shader-read-only optimal layout.
+    VulkanImageTransitionLayout(
+        &Context,
+        &TemporaryBuffer,
+        Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    VulkanCommandBufferEndSingleUse(&Context, Pool, &TemporaryBuffer, Queue);
+
+    VulkanBufferDestroy(&Context, &Staging);
+
+    Texture->Generation++;
 }
 
 Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices)
@@ -1492,9 +1577,9 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
                 // TODO: only update in the list if actually needing an update.
                 TextureMap* Map = ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextureMaps[i];
                 Texture* Textures = Map->Texture;
-                VulkanTextureData* TextureData = (VulkanTextureData*)Textures->InternalData;
+                VulkanImage* Image = (VulkanImage*)Textures->InternalData;
                 ImageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-                ImageInfos[i].imageView = TextureData->Image.View;
+                ImageInfos[i].imageView = Image->View;
                 ImageInfos[i].sampler = (VkSampler)Map->InternalData;
 
                 // TODO: change up descriptor state to handle this properly.
@@ -1618,7 +1703,8 @@ Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, TextureMap** 
     // Wipe out the memory for the entire array, even if it isn't all used.
     InstanceStates->InstanceTextureMaps = FMAllocate(sizeof(TextureMap*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
     Texture* DefaultTexture = TextureSystemGetDefault();
-    // Set all the texture pointers to default until assigned.
+    FMCopyMemory(InstanceStates->InstanceTextureMaps, Maps, sizeof(TextureMap*) * Shader->InstanceTextureCount);
+    // Set unassigned texture pointers to default until assigned.
     for (UInt32 i = 0; i < InstanceTextureCount; ++i) {
         InstanceStates->InstanceTextureMaps[i] = Maps[i];
         if (!Maps[i]->Texture) {

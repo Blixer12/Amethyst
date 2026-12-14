@@ -126,14 +126,45 @@ typedef struct CrystalBackend {
      * @param Pixels The raw image data used for the texture.
      * @param Texture A pointer to the texture to hold the resources.
      */
-    void (*CreateTexture)(const UInt8* Pixels, Texture* Texture);
+    void (*TextureCreate)(const UInt8* Pixels, Texture* Texture);
 
     /**
      * @brief Destroys the given texture, releasing internal resources.
      * 
      * @param Texture A pointer to the texture to be destroyed.
      */
-    void (*DestroyTexture)(struct Texture* Texture);
+    void (*TextureDestroy)(struct Texture* Texture);
+
+    /**
+     * @brief Creates a new writeable texture with no data written to it.
+     *
+     * @param Texture A pointer to the texture to hold the resources.
+     */
+    void (*TextureCreateWriteable)(Texture* Texture);
+
+    /**
+     * @brief Resizes a texture. There is no check at this level to see if the
+     * texture is writeable. Internal resources are destroyed and re-created at
+     * the new resolution. Data is lost and would need to be reloaded.
+     *
+     * @param Texture A pointer to the texture to be resized.
+     * @param Width The new width in pixels.
+     * @param Height The new height in pixels.
+     */
+    void (*TextureResize)(Texture* Texture, UInt32 Width, UInt32 Height);
+
+    /**
+     * @brief Writes the given data to the provided texture.
+     * NOTE: At this level, this can either be a writeable or non-writeable texture because
+     * this also handles the initial texture load. The texture system itself should be
+     * responsible for blocking write requests to non-writeable textures.
+     *
+     * @param Texture A pointer to the texture to be written to.
+     * @param Offset The offset in bytes from the beginning of the data to be written.
+     * @param Size The number of bytes to be written.
+     * @param Pixels The raw image data to be written.
+     */
+    void (*TextureWriteData)(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels);
 
     /**
      * @brief Creates Vulkan-specific internal resources for the given geometry using
@@ -141,7 +172,7 @@ typedef struct CrystalBackend {
      * 
      * @param Geometry A pointer to the geometry to be created.
      * @param VertexSize The size of a single vertex.
-     * @param Vertex_Count The total number of vertices.
+     * @param VertexCount The total number of vertices.
      * @param Vertices An array of vertices.
      * @param IndexSize The size of an individual index.
      * @param IndexCount The total number of indices.

@@ -245,10 +245,8 @@ typedef struct VulkanSwapchain {
     VkSwapchainKHR Handle;
     /** @brief The number of swapchain images. */
     UInt32 ImageCount;
-    /** @brief An array of swapchain images. */
-    VkImage* Images;
-    /** @brief An array of swapchain image views for the swapchain images. */
-    VkImageView* Views;
+    /** @brief An array of pointers to render targets, which contain swapchain images. */
+    Texture** RenderTextures;
 
     /** @brief Framebuffers used for on-screen rendering, one per frame. */
     VkFramebuffer Framebuffers[3];
@@ -589,14 +587,6 @@ typedef struct VulkanContext {
     VkDebugUtilsMessengerEXT DebugMessenger;
 #endif
 } VulkanContext;
-
-/**
- * @brief Represents Vulkan-specific texture data.
- */
-typedef struct VulkanTextureData {
-    /** @brief The internal Vulkan image. */
-    VulkanImage Image;
-} VulkanTextureData;
 
 static inline Bool8 VulkanFormatHasStencil(VkFormat Format)
 {

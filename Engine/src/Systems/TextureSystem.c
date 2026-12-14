@@ -5,9 +5,12 @@
 #include "Core/Memory.h"
 #include "Containers/Hashtable.h"
 
+#include "Defines.h"
 #include "Renderer/CrystalFrontend.h"
 
+#include "Resources/ResourceDef.h"
 #include "Systems/ResourceSystem.h"
+#include <corecrt_search.h>
 
 typedef struct TextureSystemState {
     TextureSystemConfig Config;
@@ -36,6 +39,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State);
 void DestroyDefaultTextures(TextureSystemState* State);
 Bool8 LoadTexture(const char* TextureName, Texture* T);
 void DestroyTexture(Texture* T);
+Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 AutoRelease, Bool8 SkipLoad, UInt32* TextureID);
 
 Bool8 TextureSystemInitialize(UInt64* MemoryRequirement, void* State, TextureSystemConfig Config)
 {
@@ -99,7 +103,7 @@ void TextureSystemShutdown(void* State)
         for (UInt32 i = 0; i < StatePtr->Config.MaxTextureCount; ++i) {
             Texture* T = &StatePtr->RegisteredTextures[i];
             if (T->Generation != InvalidID) {
-                CrystalDestroyTexture(T);
+                CrystalTextureDestroy(T);
             }
         }
 
@@ -116,59 +120,36 @@ Texture* TextureSystemAcquire(const char* Name, Bool8 AutoRelease)
         return &StatePtr->DefaultTexture;
     }
 
-    TextureReference Reference;
-    if (StatePtr && HashtableGet(&StatePtr->RegisteredTextureTable, Name, &Reference)) {
-        // This can only be changed the first time a texture is loaded.
-        if (Reference.ReferenceCount == 0) {
-            Reference.AutoRelease = AutoRelease;
-        }
-        Reference.ReferenceCount++;
-        if (Reference.Handle == InvalidID) {
-            // This means no texture exists here. Find a free index first.
-            UInt32 Count = StatePtr->Config.MaxTextureCount;
-            Texture* T = 0;
-            for (UInt32 i = 0; i < Count; ++i) {
-                if (StatePtr->RegisteredTextures[i].ID == InvalidID) {
-                    // A free slot has been found. Use its index as the handle.
-                    Reference.Handle = i;
-                    T = &StatePtr->RegisteredTextures[i];
-                    break;
-                }
-            }
-
-            // Make sure an empty slot was actually found.
-            if (!T || Reference.Handle == InvalidID) {
-                FLFATAL("TextureSystemAcquire - Texture system cannot hold anymore textures. Adjust configuration to allow more.");
-                return nullptr;
-            }
-
-            // Create new texture.
-            if (!LoadTexture(Name, T)) {
-                FLERROR("Failed to load texture '%s'.", Name);
-                return nullptr;
-            }
-
-            if (T->Generation == InvalidID) {
-                T->Generation = 0;
-            } else {
-                T->Generation++;
-            }
-
-            // Also use the handle as the texture id.
-            T->ID = Reference.Handle;
-            FLTRACE("Texture '%s' does not yet exist. Created, and ReferenceCount is now %i.", Name, Reference.ReferenceCount);
-        } else {
-            FLTRACE("Texture '%s' already exists, ReferenceCount increased to %i.", Name, Reference.ReferenceCount);
-        }
-
-        // Update the entry.
-        HashtableSet(&StatePtr->RegisteredTextureTable, Name, &Reference);
-        return &StatePtr->RegisteredTextures[Reference.Handle];
+    UInt32 ID = InvalidID;
+    // NOTE: Increments reference count, or creates new entry.
+    if (!ProcessTextureReference(Name, 1, AutoRelease, false, &ID)) {
+        FLERROR("TextureSystemAcquire failed to obtain a new texture id.");
+        return nullptr;
     }
 
-    // NOTE: This would only happen in the event something went wrong with the state.
-    FLERROR("TextureSystemAcquire failed to acquire texture '%s'. Null pointer will be returned.", Name);
-    return nullptr;
+    return &StatePtr->RegisteredTextures[ID];
+}
+
+Texture* TextureSystemAcquireWriteable(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency) {
+    UInt32 ID = InvalidID;
+    // NOTE: Wrapped textures are never auto-released because it means that thier
+    // resources are created and managed somewhere within the renderer internals.
+    if (!ProcessTextureReference(Name, 1, false, true, &ID)) {
+        FLERROR("TextureSystemAcquireWriteable failed to obtain a new texture id.");
+        return nullptr;
+    }
+    Texture* Texture = &StatePtr->RegisteredTextures[ID];
+    Texture->ID = ID;
+    StringNcopy(Texture->Name, Name, TextureNameMaxLength);
+    Texture->Width = Width;
+    Texture->Height = Height;
+    Texture->ChannelCount = ChannelCount;
+    Texture->Generation = InvalidID;
+    Texture->Flags |= HasTransparency ? TEXTURE_FLAG_HAS_TRANSPARENCY : 0;
+    Texture->Flags |= TEXTURE_FLAG_IS_WRITEABLE;
+    Texture->InternalData = 0;
+    CrystalTextureCreateWriteable(Texture);
+    return Texture;
 }
 
 void TextureSystemRelease(const char* Name)
@@ -177,76 +158,101 @@ void TextureSystemRelease(const char* Name)
     if (StringsEqualI(Name, DefaultTextureName) || StringsEqualI(Name, DefaultSpecularTextureName) || StringsEqualI(Name, DefaultNormalTextureName) || StringsEqualI(Name, DefaultDiffuseTextureName)) {
         return;
     }
-    TextureReference Reference;
-    if (StatePtr && HashtableGet(&StatePtr->RegisteredTextureTable, Name, &Reference)) {
-        if (Reference.ReferenceCount == 0) {
-            FLWARN("Tried to release non-existent texture: '%s'", Name);
-            return;
-        }
 
-        char NameCopy[TextureNameMaxLength];
-        StringNcopy(NameCopy, Name, TextureNameMaxLength);
-
-        Reference.ReferenceCount--;
-        if (Reference.ReferenceCount == 0 && Reference.AutoRelease) {
-            Texture* T = &StatePtr->RegisteredTextures[Reference.Handle];
-
-            // Destroy/Reset texture
-            DestroyTexture(T);
-
-            // Reset the reference.
-            Reference.Handle = InvalidID;
-            Reference.AutoRelease = false;
-            FLTRACE("Released texture '%s'., Texture unloaded because reference count=0 and AutoRelease=true.", NameCopy);
-        } else {
-            FLTRACE("Released texture '%s', now has a reference count of '%i' (AutoRelease=%s).", NameCopy, Reference.ReferenceCount, Reference.AutoRelease ? "true" : "false");
-        }
-
-        // Update the entry.
-        HashtableSet(&StatePtr->RegisteredTextureTable, NameCopy, &Reference);
-    } else {
-        FLERROR("TextureSystemRelease failed to release texture '%s'.", Name);
+    UInt32 ID = InvalidID;
+    // NOTE: Decrement the reference count.
+    if (!ProcessTextureReference(Name, -1, false, false, &ID)) {
+        FLERROR("TextureSystemRelease failed to release texture '%s' properly.", Name);
     }
 }
 
-Texture* TextureSystemGetDefault() 
-{
-    if (StatePtr) {
-        return &StatePtr->DefaultTexture;
+Texture* TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency, Bool8 IsWriteable, Bool8 RegisterTexture, void* InternalData) {
+    UInt32 ID = InvalidID;
+    Texture* Texture = 0;
+    if (RegisterTexture) {
+        // NOTE: Wrapped textures are never auto-released because it means that thier
+        // resources are created and managed somewhere within the renderer internals.
+        if (!ProcessTextureReference(Name, 1, false, true, &ID)) {
+            FLERROR("TextureSystemWrapInternal failed to obtain a new texture id.");
+            return 0;
+        }
+        Texture = &StatePtr->RegisteredTextures[ID];
+    } else {
+        Texture = FMAllocate(sizeof(struct Texture), MEMORY_TAG_TEXTURE);
+        FLTRACE("TextureSystemWrapInternal created texture '%s', but not registering, resulting in an allocation. It is up to the caller to free this memory.", Name);
     }
 
-    FLERROR("TextureSystemGetDefault called before texture system initialization! Null pointer returned.");
+    Texture->ID = ID;
+    StringNcopy(Texture->Name, Name, TextureNameMaxLength);
+    Texture->Width = Width;
+    Texture->Height = Height;
+    Texture->ChannelCount = ChannelCount;
+    Texture->Generation = InvalidID;
+    Texture->Flags |= HasTransparency ? TEXTURE_FLAG_HAS_TRANSPARENCY : 0;
+    Texture->Flags |= IsWriteable ? TEXTURE_FLAG_IS_WRITEABLE : 0;
+    Texture->Flags |= TEXTURE_FLAG_IS_WRAPPED;
+    Texture->InternalData = InternalData;
+    return Texture;
+}
+
+Bool8 TextureSystemSetInternal(Texture* Texture, void* InternalData) {
+    if (Texture) {
+        Texture->InternalData = InternalData;
+        Texture->Generation++;
+        return true;
+    }
+    return false;
+}
+
+Bool8 TextureSystemResize(Texture* Texture, UInt32 Width, UInt32 Height, Bool8 RegenerateInternalData) {
+    if (Texture) {
+        if (!(Texture->Flags & TEXTURE_FLAG_IS_WRITEABLE)) {
+            FLWARN("TextureSystemResize should not be called on textures that are not writeable.");
+            return false;
+        }
+        Texture->Width = Width;
+        Texture->Height = Height;
+        // Only allow this for writeable textures that are not wrapped.
+        // Wrapped textures can call texture_system_set_internal then call
+        // this function to get the above parameter updates and a generation
+        // update.
+        if (!(Texture->Flags & TEXTURE_FLAG_IS_WRAPPED) && RegenerateInternalData) {
+            // Regenerate internals for the new size.
+            CrystalTextureResize(Texture, Width, Height);
+            return false;
+        }
+        Texture->Generation++;
+        return true;
+    }
+    return false;
+}
+
+
+#define ReturnTexturePtrOrNullptr(Texture, FunctionName)                                             \
+    if (StatePtr) {                                                                                  \
+        return &Texture;                                                                             \
+    }                                                                                                \
+    FLERROR("%s called before texture system initialization! Null pointer returned.", FunctionName); \
     return nullptr;
+
+Texture* TextureSystemGetDefault() 
+{
+    ReturnTexturePtrOrNullptr(StatePtr->DefaultTexture, "TextureSystemGetDefault");
 }
 
 Texture* TextureSystemGetDefaultDiffuse() 
 {
-    if (StatePtr) {
-        return &StatePtr->DefaultDiffuseTexture;
-    }
-
-    FLERROR("TextureSystemGetDefault called before texture system initialization! Null pointer returned.");
-    return nullptr;
+    ReturnTexturePtrOrNullptr(StatePtr->DefaultDiffuseTexture, "TextureSystemGetDefaultDiffuse");
 }
 
 Texture* TextureSystemGetDefaultSpecular() 
 {
-    if (StatePtr) {
-        return &StatePtr->DefaultSpecularTexture;
-    }
-
-    FLERROR("TextureSystemGetDefaultSpecular called before texture system initialization! Null pointer returned.");
-    return nullptr;
+    ReturnTexturePtrOrNullptr(StatePtr->DefaultSpecularTexture, "TextureSystemGetDefaultSpecular");
 }
 
 Texture* TextureSystemGetDefaultNormal() 
 {
-    if (StatePtr) {
-        return &StatePtr->DefaultNormalTexture;
-    }
-
-    FLERROR("TextureSystemGetDefaultNormal called before texture system initialization! Null pointer returned.");
-    return nullptr;
+    ReturnTexturePtrOrNullptr(StatePtr->DefaultNormalTexture, "TextureSystemGetDefaultNormal");
 }
 
 Bool8 CreateDefaultTextures(TextureSystemState* State)
@@ -291,10 +297,9 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultTexture.Height = TextureDimensions;
     State->DefaultTexture.ChannelCount = Channels;
     State->DefaultTexture.Generation = InvalidID;
-    State->DefaultTexture.HasTransparency = false;
-    State->DefaultTexture.IsWriteable = false;
+    State->DefaultTexture.Flags = 0;
 
-    CrystalCreateTexture(Pixels, &StatePtr->DefaultTexture);
+    CrystalTextureCreate(Pixels, &StatePtr->DefaultTexture);
 
     StatePtr->DefaultTexture.Generation = InvalidID;
 
@@ -308,9 +313,8 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultDiffuseTexture.Height = 16;
     State->DefaultDiffuseTexture.ChannelCount = 4;
     State->DefaultDiffuseTexture.Generation = InvalidID;
-    State->DefaultDiffuseTexture.HasTransparency = false;
-    State->DefaultDiffuseTexture.IsWriteable = false;
-    CrystalCreateTexture(DiffusePixels, &State->DefaultDiffuseTexture);
+    State->DefaultDiffuseTexture.Flags = 0;
+    CrystalTextureCreate(DiffusePixels, &State->DefaultDiffuseTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultDiffuseTexture.Generation = InvalidID;
 
@@ -324,9 +328,8 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultSpecularTexture.Height = 16;
     State->DefaultSpecularTexture.ChannelCount = 4;
     State->DefaultSpecularTexture.Generation = InvalidID;
-    State->DefaultSpecularTexture.HasTransparency = false;
-    State->DefaultSpecularTexture.IsWriteable = false;
-    CrystalCreateTexture(SpecularPixels, &State->DefaultSpecularTexture);
+    State->DefaultSpecularTexture.Flags = 0;
+    CrystalTextureCreate(SpecularPixels, &State->DefaultSpecularTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultSpecularTexture.Generation = InvalidID;
 
@@ -353,9 +356,8 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultNormalTexture.Height = 16;
     State->DefaultNormalTexture.ChannelCount = 4;
     State->DefaultNormalTexture.Generation = InvalidID;
-    State->DefaultNormalTexture.HasTransparency = false;
-    State->DefaultNormalTexture.IsWriteable = false;
-    CrystalCreateTexture(NormalPixels, &State->DefaultNormalTexture);
+    State->DefaultNormalTexture.Flags = 0;
+    CrystalTextureCreate(NormalPixels, &State->DefaultNormalTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultNormalTexture.Generation = InvalidID;
 
@@ -371,7 +373,7 @@ void DestroyDefaultTextures(TextureSystemState* State) {
     }
 }
 
-void CreateTexture(Texture* T)
+void TextureCreate(Texture* T)
 {
     FMZeroMemory(T, sizeof(Texture));
     T->Generation = InvalidID;
@@ -411,15 +413,15 @@ Bool8 LoadTexture(const char* TextureName, Texture* T)
 
     StringNcopy(TemporaryTexture.Name, TextureName, TextureNameMaxLength);
     TemporaryTexture.Generation = InvalidID;
-    TemporaryTexture.HasTransparency = HasTransparency;
+    TemporaryTexture.Flags = HasTransparency ? TEXTURE_FLAG_HAS_TRANSPARENCY : 0;
 
-    CrystalCreateTexture(ResourceData->Pixels, &TemporaryTexture);
+    CrystalTextureCreate(ResourceData->Pixels, &TemporaryTexture);
 
     Texture Old = *T;
 
     *T = TemporaryTexture;
 
-    CrystalDestroyTexture(&Old);
+    CrystalTextureDestroy(&Old);
 
     if (CurrentGeneration == InvalidID) {
         T->Generation = 0;
@@ -433,10 +435,114 @@ Bool8 LoadTexture(const char* TextureName, Texture* T)
 
 void DestroyTexture(Texture* T)
 {
-    CrystalDestroyTexture(T);
+    CrystalTextureDestroy(T);
 
     FMZeroMemory(T->Name, sizeof(char) * TextureNameMaxLength);
     FMZeroMemory(T, sizeof(Texture));
     T->ID = InvalidID;
     T->Generation = InvalidID;
+}
+
+Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 AutoRelease, Bool8 SkipLoad, UInt32* TextureID)
+{
+    *TextureID = InvalidID;
+    if (StatePtr) {
+        TextureReference Reference;
+        if (HashtableGet(&StatePtr->RegisteredTextureTable, Name, &Reference)) {
+            // If the reference count starts off at zero, one of two things can be
+            // true. If incrementing references, this means the entry is new. If
+            // decrementing, then the texture doesn't exist _if_ not auto-releasing.
+            if (Reference.ReferenceCount == 0 && ReferenceDifference > 0) {
+                if (ReferenceDifference > 0) {
+                    // This can only be changed the first time a texture is loaded.
+                    Reference.AutoRelease = AutoRelease;
+                } else {
+                    if (Reference.AutoRelease) {
+                        FLWARN("Tried to release non-existent texture: '%s'", Name);
+                        return false;
+                    } else {
+                        FLWARN("Tried to release a texture where autorelease=false, but references was already 0.");
+                        // Still count this as a success, but warn about it.
+                        return true;
+                    }
+                }
+            }
+
+            Reference.ReferenceCount += ReferenceDifference;
+
+            // Take a copy of the name since it would be wiped out if destroyed,
+            // (as passed in name is generally a pointer to the actual texture's name).
+            char NameCopy[TextureNameMaxLength];
+            StringNcopy(NameCopy, Name, TextureNameMaxLength);
+
+            // If decrementing, this means a release.
+            if (ReferenceDifference < 0) {
+                // Check if the reference count has reached 0. If it has, and the reference
+                // is set to auto-release, destroy the texture.
+                if (Reference.ReferenceCount == 0 && Reference.AutoRelease) {
+                    Texture* Texture = &StatePtr->RegisteredTextures[Reference.Handle];
+
+                    // Destroy/reset texture.
+                    DestroyTexture(Texture);
+
+                    // Reset the reference.
+                    Reference.Handle = InvalidID;
+                    Reference.AutoRelease = false;
+                    FLTRACE("Released texture '%s'., Texture unloaded because reference count = 0 and AutoRelease=true.", NameCopy);
+                } else {
+                    FLTRACE("Released texture '%s', now has a reference count of '%i' (AutoRelease = %s).", NameCopy, Reference.ReferenceCount, Reference.AutoRelease ? "true" : "false");
+                }
+
+            } else {
+                // Incrementing. Check if the handle is new or not.
+                if (Reference.Handle == InvalidID) {
+                    // This means no texture exists here. Find a free index first.
+                    UInt32 Count = StatePtr->Config.MaxTextureCount;
+
+                    for (UInt32 i = 0; i < Count; ++i) {
+                        if (StatePtr->RegisteredTextures[i].ID == InvalidID) {
+                            // A free slot has been found. Use its index as the handle.
+                            Reference.Handle = i;
+                            *TextureID = i;
+                            break;
+                        }
+                    }
+
+                    // An empty slot was not found, bleat about it and boot out.
+                    if (*TextureID == InvalidID) {
+                        FLFATAL("ProcessTextureReference - Texture system cannot hold anymore textures. Adjust configuration to allow more.");
+                        return false;
+                    } else {
+                        Texture* Texture = &StatePtr->RegisteredTextures[Reference.Handle];
+                        // Create new texture.
+                        if (SkipLoad) {
+                            FLTRACE("Load skipped for texture '%s'. This is expected behaviour.");
+                        } else {
+                            if (!LoadTexture(Name, Texture)) {
+                                *TextureID = InvalidID;
+                                FLERROR("Failed to load texture '%s'.", Name);
+                                return false;
+                            }
+                            Texture->ID = Reference.Handle;
+                        }
+                        FLTRACE("Texture '%s' does not yet exist. Created, and ref_count is now %i.", Name, Reference.ReferenceCount);
+                    }
+                } else {
+                    *TextureID = Reference.Handle;
+                    FLTRACE("Texture '%s' already exists, ref_count increased to %i.", Name, Reference.ReferenceCount);
+                }
+            }
+
+            // Either way, update the entry.
+            HashtableSet(&StatePtr->RegisteredTextureTable, NameCopy, &Reference);
+            return true;
+        }
+
+        // NOTE: This would only happen in the event something went wrong with the state.
+        FLERROR("ProcessTextureReference failed to acquire id for name '%s'. INVALID_ID returned.", Name);
+        return false;
+    }
+
+    FLERROR("ProcessTextureReference called before texture system is initialized.");
+    return false;
 }
