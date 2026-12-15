@@ -153,7 +153,7 @@ Bool8 VulkanBufferResize(
         vkGetBufferMemoryRequirements(Context->Device.LogicalDevice, NewBuffer, &Requirements);
 
         // Allocate memory info
-        VkMemoryAllocateInfo AllocateInfo = {};
+        VkMemoryAllocateInfo AllocateInfo = {0};
         AllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         AllocateInfo.allocationSize = Requirements.size;
         AllocateInfo.memoryTypeIndex = (UInt32)Buffer->MemoryIndex;

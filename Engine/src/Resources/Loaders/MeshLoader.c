@@ -158,7 +158,7 @@ Bool8 LoadFsmFile(FileHandle* FsmFile, GeometryConfig** OutGeometriesVector) {
 
     // Each geometry
     for (UInt32 i = 0; i < GeometryCount; ++i) {
-        GeometryConfig GConfig = {};
+        GeometryConfig GConfig = {0};
 
         // Vertices (size/count/array)
         FilesystemRead(FsmFile, sizeof(UInt32), &GConfig.VertexSize, &BytesRead);
@@ -436,7 +436,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
 
                 // Process each group as a subobject.
                 for (UInt64 i = 0; i < GroupCount; ++i) {
-                    GeometryConfig NewData = {};
+                    GeometryConfig NewData = {0};
                     StringNcopy(NewData.Name, Name, 255);
                     if (i > 0) {
                         StringAppendInt(NewData.Name, NewData.Name, i);
@@ -477,7 +477,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
     // Process each group as a subobject.
     UInt64 GroupCount = VectorSize(Groups);
     for (UInt64 i = 0; i < GroupCount; ++i) {
-        GeometryConfig NewData = {};
+        GeometryConfig NewData = {0};
         StringNcopy(NewData.Name, Name, 255);
         if (i > 0) {
             StringAppendInt(NewData.Name, NewData.Name, i);
@@ -678,8 +678,8 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
                 switch (SecondChar) {
                     case 'a':
                     case 'd': {
-                        // Ambient/Diffuse colour are treated the same at this level.
-                        // ambient colour is determined by the level.
+                        // Ambient/Diffuse color are treated the same at this level.
+                        // ambient color is determined by the level.
                         char Token[64];
                         sscanf(
                             Line,
@@ -689,13 +689,13 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
                             &CurrentConfig.BaseColor.g,
                             &CurrentConfig.BaseColor.b);
 
-                        // NOTE: This is only used by the colour shader, and will set to max_norm by default.
+                        // NOTE: This is only used by the color shader, and will set to max_norm by default.
                         // Transparency could be added as a material property all its own at a later time.
                         CurrentConfig.BaseColor.a = 1.0f;
 
                     } break;
                     case 's': {
-                        // Specular colour
+                        // Specular color
                         char Token[64];
 
                         // NOTE: Not using this for now.

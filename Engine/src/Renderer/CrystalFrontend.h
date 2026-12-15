@@ -126,25 +126,24 @@ Bool8 CrystalCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32
 void CrystalDestroyGeometry(struct Geometry* Geometry);
 
 /**
- * @brief 
+ * @brief Obtains a pointer to the renderpass with the given name.
  * 
  * @param Name The name of the renderpass whose identifier to obtain.
- * @param RenderpassID A pointer to hold the renderpass id.
- * @return True if found, otherwise false 
+ * @return A pointer to a renderpass if found; otherwise nullptr.
  */
-Bool8 CrystalRenderpassID(const char* Name, UInt8* RenderpassID);
+Renderpass* CrystalRenderpassGet(const char* Name);
 
 /**
  * @brief Creates internal shader resources using the provided parameters.
  * 
  * @param Shader A pointer to the shader.
- * @param RenderpassID The identifier of the renderpass to be associated with the shader.
+ * @param Renderpass A pointer to the renderpass to be associated with the shader.
  * @param StageCount The total number of stages.
  * @param StageFilenames An array of shader stage filenames to be loaded. Should align with stages array.
  * @param Stages A array of ShaderStages indicating what render stages (vertex, fragment, etc.) used in this shader.
  * @returns Bool8 True on success; otherwise false.
  */
-Bool8 CrystalShaderCreate(struct Shader* Shader, UInt8 RenderpassID, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
+Bool8 CrystalShaderCreate(struct Shader* Shader, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
 
 /**
  * @brief Destroys the given shader and releases any resources held by it.
@@ -246,3 +245,42 @@ Bool8 CrystalTextureMapAcquireResources(struct TextureMap* Map);
  * @param Map A pointer to the texture map to release resources from.
  */
 void CrystalTextureMapReleaseResources(struct TextureMap* Map);
+
+/**
+ * @brief Creates a new render target using the provided data.
+ *
+ * @param AttachmentCount The number of attachments (texture pointers).
+ * @param Attachments An array of attachments (texture pointers).
+ * @param Renderpass A pointer to the renderpass the render target is associated with.
+ * @param Width The width of the render target in pixels.
+ * @param Height The height of the render target in pixels.
+ * @param Target A pointer to hold the newly created render target.
+ */
+void CrystalRenderTargetCreate(UInt8 AttachmentCount, Texture** Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target);
+
+/**
+ * @brief Destroys the provided render target.
+ *
+ * @param Target A pointer to the render target to be destroyed.
+ * @param FreeInternalMemory Indicates if internal memory should be freed.
+ */
+void CrystalRenderTargetDestroy(RenderTarget* Target, Bool8 FreeInternalMemory);
+
+/**
+ * @brief Creates a new renderpass.
+ *
+ * @param Renderpass A pointer to the generic renderpass.
+ * @param Depth The depth clear amount.
+ * @param Stencil The stencil clear value.
+ * @param ClearFlags The combined clear flags indicating what kind of clear should take place.
+ * @param HasPreviousPass Indicates if there is a previous renderpass.
+ * @param HasNextPass Indicates if there is a next renderpass.
+ */
+void CrystalRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stencil, Bool8 HasPreviousPass, Bool8 HasNextPass);
+
+/**
+ * @brief Destroys the given renderpass.
+ *
+ * @param Renderpass A pointer to the renderpass to be destroyed.
+ */
+void CrystalRenderpassDestroy(Renderpass* Renderpass);

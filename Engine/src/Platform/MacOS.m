@@ -302,13 +302,13 @@ void* PlatformSetMemory(void* Dest, Int32 Value, UInt64 Size) {
 }
 
 void PlatformConsoleWrite(const char* Message, UInt8 Color) {
-    const char* ColourStrings[] = {"0;41", "1;31", "1;33", "1;32", "1;34", "1;30"};
-    printf("\033[%sm%s\033[0m", ColourStrings[Color], Message);
+    const char* ColorStrings[] = {"0;41", "1;31", "1;33", "1;32", "1;34", "1;30"};
+    printf("\033[%sm%s\033[0m", ColorStrings[Color], Message);
 }
 
 void PlatformConsoleWriteError(const char* Message, UInt8 Color) {
-    const char* ColourStrings[] = {"0;41", "1;31", "1;33", "1;32", "1;34", "1;30"};
-    printf("\033[%sm%s\033[0m", ColourStrings[Color], Message);
+    const char* ColorStrings[] = {"0;41", "1;31", "1;33", "1;32", "1;34", "1;30"};
+    printf("\033[%sm%s\033[0m", ColorStrings[Color], Message);
 }
 
 Float64 PlatformGetAbsoluteTime() {

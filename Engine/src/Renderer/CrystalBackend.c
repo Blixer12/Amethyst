@@ -50,6 +50,16 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         Backend->TextureMapAcquireResources = VulkanRendererTextureMapAcquireResources;
         Backend->TextureMapReleaseResources = VulkanRendererTextureMapReleaseResources;
 
+        Backend->RenderTargetCreate = VulkanRendererRenderTargetCreate;
+        Backend->RenderTargetDestroy = VulkanRendererRenderTargetDestroy;
+
+        Backend->RenderpassCreate = VulkanRenderpassCreate;
+        Backend->RenderpassDestroy = VulkanRenderpassDestroy;
+        Backend->RenderpassGet = VulkanRendererRenderpassGet;
+        Backend->WindowAttachmentGet = VulkanRendererWindowAttachmentGet;
+        Backend->DepthAttachmentGet = VulkanRendererDepthAttachmentGet;
+        Backend->WindowAttachmentIndexGet = VulkanRendererWindowAttachmentIndexGet;
+
         return true;
      }
 

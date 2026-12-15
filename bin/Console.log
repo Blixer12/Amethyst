@@ -54,6 +54,7 @@
 [TRACE]: TextureSystemWrapInternal created texture '__InternalVulkanSwapchainImage1__', but not registering, resulting in an allocation. It is up to the caller to free this memory.
 [TRACE]: TextureSystemWrapInternal created texture '__InternalVulkanSwapchainImage2__', but not registering, resulting in an allocation. It is up to the caller to free this memory.
 [DEBUG]: Elected depth attachment format: 126
+[TRACE]: TextureSystemWrapInternal created texture '__AmethystDefaultDepthTexture__', but not registering, resulting in an allocation. It is up to the caller to free this memory.
 [DEBUG]: Swapchain created successfuly.
 [DEBUG]: Creating Command Buffers...
 [DEBUG]: Vulkan command buffers created successfully.
@@ -541,7 +542,7 @@
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 0.00 Bytes
-  ARRAY           : 3.77 KB
+  ARRAY           : 3.98 KB
   VECTOR          : 1.41 KB
   HASHTABLE       : 4.00 KB
   DICT            : 0.00 Bytes
@@ -550,7 +551,7 @@
   STRING          : 9.50 KB
   APPLICATION     : 1.66 KB
   JOB             : 0.00 Bytes
-  TEXTURE         : 3.19 KB
+  TEXTURE         : 3.50 KB
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
   RENDERER        : 3.37 MB
@@ -563,168 +564,10 @@
   LINEAR_ALLOCATOR: 64.00 MB
 
 [DEBUG]: Elected depth attachment format: 126
+[TRACE]: TextureSystemWrapInternal created texture '__AmethystDefaultDepthTexture__', but not registering, resulting in an allocation. It is up to the caller to free this memory.
 [DEBUG]: Swapchain created successfuly.
 [DEBUG]: Vulkan command buffers created successfully.
 [DEBUG]: Resized, booting...
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Cobblestone' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Cobblestone_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Cobblestone_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Cobblestone' does not yet exist. Created, and ReferenceCount is now 1.
-[WARN]:  Tried to release non-existent material: 'OrangeLines512'
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Paving' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Paving' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Cobblestone'...
-[TRACE]: Released texture 'Cobblestone'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Cobblestone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Cobblestone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Cobblestone'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Paving2' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving2_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving2_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Paving2' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Paving'...
-[TRACE]: Released texture 'Paving'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Paving'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'WhiteStone_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'WhiteStone_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Paving2'...
-[TRACE]: Released texture 'Paving2'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving2_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving2_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Paving2'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 4.
-[TRACE]: Destroying material 'WhiteStone'...
-[TRACE]: Released texture 'WhiteStone'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'WhiteStone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'WhiteStone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'WhiteStone'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
-[WARN]:  Tried to release non-existent material: 'TestMaterial'
-[DEBUG]: Elected depth attachment format: 126
-[DEBUG]: Swapchain created successfuly.
-[DEBUG]: Vulkan command buffers created successfully.
-[DEBUG]: Resized, booting...
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Cobblestone' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Cobblestone_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Cobblestone_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Cobblestone' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'OrangeLines512'...
-[TRACE]: Released texture 'OrangeLines512'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'OrangeLines512_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'OrangeLines512_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'OrangeLines512'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Paving' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Paving' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Cobblestone'...
-[TRACE]: Released texture 'Cobblestone'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Cobblestone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Cobblestone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Cobblestone'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Paving2' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving2_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving2_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Paving2' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Paving'...
-[TRACE]: Released texture 'Paving'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Paving'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'WhiteStone_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'WhiteStone_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Paving2'...
-[TRACE]: Released texture 'Paving2'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving2_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving2_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Paving2'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 5.
-[TRACE]: Destroying material 'WhiteStone'...
-[TRACE]: Released texture 'WhiteStone'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'WhiteStone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'WhiteStone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'WhiteStone'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
-[WARN]:  Tried to release non-existent material: 'TestMaterial'
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Cobblestone' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Cobblestone_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Cobblestone_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Cobblestone' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'OrangeLines512'...
-[TRACE]: Released texture 'OrangeLines512'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'OrangeLines512_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'OrangeLines512_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'OrangeLines512'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Paving' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Paving' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Cobblestone'...
-[TRACE]: Released texture 'Cobblestone'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Cobblestone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Cobblestone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Cobblestone'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'Paving2' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving2_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'Paving2_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'Paving2' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Paving'...
-[TRACE]: Released texture 'Paving'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Paving'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'WhiteStone' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'WhiteStone_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'WhiteStone_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'WhiteStone' does not yet exist. Created, and ReferenceCount is now 1.
-[TRACE]: Destroying material 'Paving2'...
-[TRACE]: Released texture 'Paving2'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving2_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'Paving2_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'Paving2'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Material 'DefaultMaterial' already exists, ReferenceCount increased to 6.
-[TRACE]: Destroying material 'WhiteStone'...
-[TRACE]: Released texture 'WhiteStone'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'WhiteStone_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'WhiteStone_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released material 'WhiteStone'., Material unloaded because reference count=0 and AutoRelease=true.
-[DEBUG]: Swapping texture!
-[TRACE]: Texture 'OrangeLines512' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'OrangeLines512_SPEC' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Texture 'OrangeLines512_NRM' does not yet exist. Created, and ref_count is now 1.
-[TRACE]: Material 'OrangeLines512' does not yet exist. Created, and ReferenceCount is now 1.
-[WARN]:  Tried to release non-existent material: 'TestMaterial'
 [DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
 [TRACE]: Destroying material 'DefaultMaterial'...
 [TRACE]: Destroying material 'falc_wreck'...
@@ -830,10 +673,6 @@
 [TRACE]: Released texture 'sponza_roof_ddn'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'TestUIMaterial'...
 [TRACE]: Released texture 'Amethyst'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Destroying material 'OrangeLines512'...
-[TRACE]: Released texture 'OrangeLines512'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'OrangeLines512_SPEC'., Texture unloaded because reference count = 0 and AutoRelease=true.
-[TRACE]: Released texture 'OrangeLines512_NRM'., Texture unloaded because reference count = 0 and AutoRelease=true.
 [TRACE]: Destroying material 'Default'...
 [DEBUG]: Destroying Vulkan device
 [DEBUG]: Destroying command pools...

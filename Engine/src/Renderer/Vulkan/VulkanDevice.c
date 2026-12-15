@@ -317,15 +317,25 @@ Bool8 VulkanDeviceDetectDepthFormat(VulkanDevice* Device)
         VK_FORMAT_D24_UNORM_S8_UINT
     };
 
+    UInt8 Sizes[3] = {
+        4,
+        4,
+        3};
+
     UInt32 Flags = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;
 
     for (UInt8 i = 0; i < CandidateCount; ++i) {
         VkFormatProperties Properties;
         vkGetPhysicalDeviceFormatProperties(Device->PhysicalDevice, Candidates[i], &Properties);
 
-        // Attachment formats MUST support optimal tiling
+        // Attachment formats SHOULD support optimal tiling
         if ((Properties.optimalTilingFeatures & Flags) == Flags) {
             Device->DepthFormat = Candidates[i];
+            Device->DepthChannelCount = Sizes[i];
+            return true;
+        } else if ((Properties.linearTilingFeatures & Flags) == Flags) {
+            Device->DepthFormat = Candidates[i];
+            Device->DepthChannelCount = Sizes[i];
             return true;
         }
     }

@@ -188,7 +188,7 @@ typedef struct MaterialConfig {
 
 /**
  * @brief A material, which represents various properties
- * of a surface in the world such as texture, colour,
+ * of a surface in the world such as texture, color,
  * bumpiness, shininess and more.
  */
 typedef struct Material {

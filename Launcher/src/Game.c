@@ -50,7 +50,7 @@ Bool8 GameInitialize(Game* Instance)
 
     GameState* State = (GameState*)Instance->State;
 
-    State->CameraPosition = (Vec3){.x = 0.0f, .y = 0.0f, .z = 30.0f};
+    State->CameraPosition = (Vec3){.x = 10.5f, .y = 5.0f, .z = 9.5f};
     State->CameraEuler = Vec3Zero();
 
     State->View = Mat4Translation(State->CameraPosition);
@@ -156,19 +156,19 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime)
 
     // RENDERER DEBUG FUNCTIONS
     if (InputIsKeyUp('1') && InputWasKeyDown('1')) {
-        EventContext Data = {};
+        EventContext Data = {0};
         Data.Data.Int32[0] = RENDERER_VIEW_MODE_LIGHTING;
         EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
     }
 
     if (InputIsKeyUp('2') && InputWasKeyDown('2')) {
-        EventContext Data = {};
+        EventContext Data = {0};
         Data.Data.Int32[0] = RENDERER_VIEW_MODE_NORMALS;
         EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
     }
 
     if (InputIsKeyUp('0') && InputWasKeyDown('0')) {
-        EventContext Data = {};
+        EventContext Data = {0};
         Data.Data.Int32[0] = RENDERER_VIEW_MODE_DEFAULT;
         EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
     }

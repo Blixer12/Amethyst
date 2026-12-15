@@ -1,10 +1,10 @@
 #include "VulkanRenderer.h"
 
+#include "Defines.h"
 #include "Renderer/CrystalDef.inl"
 #include "VulkanDef.inl"
 #include "VulkanDevice.h"
 #include "VulkanSwapchain.h"
-#include "VulkanRenderpass.h"
 #include "VulkanImage.h"
 #include "VulkanCommandBuffer.h"
 #include "VulkanBuffer.h"
@@ -28,9 +28,6 @@
 #include "Systems/ResourceSystem.h"
 
 static VulkanContext Context;
-static UInt32 CachedFramebufferWidth = 0;
-static UInt32 CachedFramebufferHeight = 0;
-static UInt8 CurrentRenderpass = 0;
 
 VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT MessageSeverity,
@@ -44,7 +41,6 @@ Bool8 CreateBuffers(VulkanContext* Context);
 void CreateCommandBuffers(CrystalBackend* Backend);
 Bool8 RecreateSwapchain(CrystalBackend* Backend);
 Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanShaderStage* ShaderStage);
-void RegenerateFramebuffers();
 
 Bool8 UploadDataRange(VulkanContext* Context, VkCommandPool Pool, VkFence Fence, VkQueue Queue, VulkanBuffer* Buffer, UInt64* Offset, UInt64 Size, const void* Data)
 {
@@ -73,7 +69,7 @@ void FreeDataRange(VulkanBuffer* Buffer, UInt64 Offset, UInt64 Size)
     }
 }
 
-Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const char* AppName) 
+Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendConfig* Config, UInt8* WindowRenderTargetCount) 
 {
     // Function Pointers
     Context.FindMemoryIndex = FindMemoryIndex;
@@ -81,18 +77,18 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const char* AppName)
     // TODO: custom allocator.
     Context.Allocator = 0;
 
-    AppGetWindowSize(&CachedFramebufferWidth, &CachedFramebufferHeight);
+    Context.OnRenderTargetRefreshRequired = Config->OnRenderTargetRefreshRequired;
 
-    Context.FramebufferWidth = (CachedFramebufferWidth != 0) ? CachedFramebufferWidth : 1280;
-    Context.FramebufferHeight = (CachedFramebufferHeight != 0) ? CachedFramebufferHeight : 720;
+    Context.FramebufferWidth = 1280;
+    Context.FramebufferHeight = 720;
 
     // Setup Vulkan instance.
     VkApplicationInfo AppInfo = {0};
     AppInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     AppInfo.apiVersion = VK_API_VERSION_1_3;
-    AppInfo.pApplicationName = AppName;
+    AppInfo.pApplicationName = Config->ApplicationName;
     AppInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-    AppInfo.pEngineName = "Fractal Engine";
+    AppInfo.pEngineName = "Amethyst Engine";
     AppInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
 
     const char** RequiredExtensions = VectorCreate(const char**);
@@ -217,31 +213,56 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const char* AppName)
 
     VulkanSwapchainCreate(&Context, Context.FramebufferWidth, Context.FramebufferHeight, &Context.Swapchain);
 
-    // World Render pass
-    VulkanRenderpassCreate(
-        &Context,
-        &Context.MainRenderpass, 
-        (Vec4){.x = 0, .y = 0, .z = Context.FramebufferWidth, .w = Context.FramebufferHeight,},
-        (Vec4){.r = 0.01f, .g = 0.01f, .b = 0.01f, .a = 1.0f},
-        1.0f,
-        0,
-        RENDERPASS_CLEAR_COLOR_BUFFER_FLAG | RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG | RENDERPASS_CLEAR_STENCIL_BUFFER_FLAG,
-        false,
-        true);
+    // Save off the number of Render Targets
+    *WindowRenderTargetCount = Context.Swapchain.ImageCount;
 
-    // UI render pass
-    VulkanRenderpassCreate(
-        &Context,
-        &Context.UIRenderpass, 
-        (Vec4){.x = 0, .y = 0, .z = Context.FramebufferWidth, .w = Context.FramebufferHeight,},
-        (Vec4){.r = 0.0f, .g = 0.0f, .b = 0.0f, .a = 0.0f},
-        1.0f,
-        0,
-        RENDERPASS_CLEAR_NONE_FLAG,
-        true,
-        false);
+    // Hold registered renderpasses
+    for (UInt32 i = 0; i < VulkanMaxRegisteredRenderpasses; ++i) {
+        Context.RegisteredRenderpasses[i].ID = InvalidIDUInt16;
+    }
 
-    RegenerateFramebuffers();
+    // The renderpass table will be a lookup of array indices. Start off every index with an invalid id.
+    Context.RenderpassTableBlock = FMAllocate(sizeof(UInt32) * VulkanMaxRegisteredRenderpasses, MEMORY_TAG_RENDERER);
+    HashtableCreate(sizeof(UInt32), VulkanMaxRegisteredRenderpasses, Context.RenderpassTableBlock, false, &Context.RenderpassTable);
+    UInt32 Value = InvalidID;
+    HashtableFill(&Context.RenderpassTable, &Value);
+
+    // Renderpasses
+    for (UInt32 i = 0; i < Config->RenderpassCount; ++i) {
+        // TODO: move to a function for reusability.
+        // Make sure there are no collisions with the name first.
+        UInt32 ID = InvalidID;
+        HashtableGet(&Context.RenderpassTable, Config->RenderpassConfigs[i].Name, &ID);
+        if (ID != InvalidID) {
+            FLERROR("Collision with renderpass named '%s'. Initialization failed.", Config->RenderpassConfigs[i].Name);
+            return false;
+        }
+        // Snip up a new id.
+        for (UInt32 j = 0; j < VulkanMaxRegisteredRenderpasses; ++j) {
+            if (Context.RegisteredRenderpasses[j].ID == InvalidIDUInt16) {
+                // Found one.
+                Context.RegisteredRenderpasses[j].ID = j;
+                ID = j;
+                break;
+            }
+        }
+
+        // Verify we got an id
+        if (ID == InvalidID) {
+            FLERROR("No space was found for a new renderpass. Increase VulkanMaxRegisteredRenderpasses. Initialization failed.");
+            return false;
+        }
+
+        // Setup the renderpass.
+        Context.RegisteredRenderpasses[ID].ClearFlags = Config->RenderpassConfigs[i].ClearFlags;
+        Context.RegisteredRenderpasses[ID].ClearColor = Config->RenderpassConfigs[i].ClearColor;
+        Context.RegisteredRenderpasses[ID].RenderArea = Config->RenderpassConfigs[i].RenderArea;
+
+        VulkanRenderpassCreate(&Context.RegisteredRenderpasses[ID], 1.0f, 0, Config->RenderpassConfigs[i].PreviousName != 0, Config->RenderpassConfigs[i].NextName != 0);
+
+        // Update the table with the new id.
+        HashtableSet(&Context.RenderpassTable, Config->RenderpassConfigs[i].Name, &ID);
+    }
 
     FLDEBUG("Creating Command Buffers...");
     CreateCommandBuffers(Backend);
@@ -328,14 +349,18 @@ void VulkanRendererShutdown(CrystalBackend* Backend)
     VectorDestroy(Context.GraphicsCommandBuffers);
     Context.GraphicsCommandBuffers = 0;
 
+    // Destroy Render Targets
     for (UInt32 i = 0; i < Context.Swapchain.ImageCount; ++i)
     {
-        vkDestroyFramebuffer(Context.Device.LogicalDevice, Context.WorldFramebuffers[i], Context.Allocator);
-        vkDestroyFramebuffer(Context.Device.LogicalDevice, Context.Swapchain.Framebuffers[i], Context.Allocator);
+        VulkanRendererRenderTargetDestroy(&Context.WorldRenderTargets[i], true);
+        VulkanRendererRenderTargetDestroy(&Context.Swapchain.RenderTargets[i], true);
     }
 
-    VulkanRenderpassDestroy(&Context, &Context.UIRenderpass);
-    VulkanRenderpassDestroy(&Context, &Context.MainRenderpass);
+    for (UInt32 i = 0; i < VulkanMaxRegisteredRenderpasses; ++i) {
+        if (Context.RegisteredRenderpasses[i].ID != InvalidIDUInt16) {
+            VulkanRenderpassDestroy(&Context.RegisteredRenderpasses[i]);
+        }
+    }
 
     VulkanSwapchainDestroy(&Context, &Context.Swapchain);
 
@@ -366,8 +391,8 @@ void VulkanRendererOnResized(CrystalBackend* Backend, UInt16 Width, UInt16 Heigh
 {
     (void)Backend;
 
-    CachedFramebufferWidth = Width;
-    CachedFramebufferHeight = Height;
+    Context.FramebufferWidth = Width;
+    Context.FramebufferHeight = Height;
     
     Context.FramebufferCurrentGeneration++;
 
@@ -446,12 +471,6 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
     vkCmdSetViewport(CommandBuffer->Handle, 0, 1, &Viewport);
     vkCmdSetScissor(CommandBuffer->Handle, 0, 1, &Scissor);
 
-    Context.MainRenderpass.RenderArea.z = (Float32)Context.FramebufferWidth;
-    Context.MainRenderpass.RenderArea.w = (Float32)Context.FramebufferHeight;
-
-    Context.UIRenderpass.RenderArea.z = (Float32)Context.FramebufferWidth;
-    Context.UIRenderpass.RenderArea.w = (Float32)Context.FramebufferHeight;
-
     return true;
 }
 
@@ -517,60 +536,77 @@ Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime)
 }
 
 
-Bool8 VulkanRendererBeginRenderpass(struct CrystalBackend* Backend, UInt8 RenderpassID)
+Bool8 VulkanRendererBeginRenderpass(struct CrystalBackend* Backend, Renderpass* Renderpass, RenderTarget* Target)
 {
     (void)Backend;
-    CurrentRenderpass = RenderpassID;
-    
-    VulkanRenderpass* Renderpass = 0;
-    VkFramebuffer Framebuffer = 0;
+    (void)Target;
     VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
+    VulkanRenderpass* InternalData = Renderpass->InternalData;
 
-    switch (RenderpassID)
+    VkRenderPassBeginInfo BeginInfo = {0};
+    BeginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    BeginInfo.renderPass = InternalData->Handle;
+    BeginInfo.framebuffer = Target->InternalFramebuffer;
+    BeginInfo.renderArea.offset.x = Renderpass->RenderArea.x;
+    BeginInfo.renderArea.offset.y = Renderpass->RenderArea.y;
+    BeginInfo.renderArea.extent.width = Renderpass->RenderArea.z;
+    BeginInfo.renderArea.extent.height = Renderpass->RenderArea.w;
+
+    BeginInfo.clearValueCount = 0;
+    BeginInfo.pClearValues = 0;
+
+    VkClearValue ClearValues[2];
+    FMZeroMemory(ClearValues, sizeof(VkClearValue) * 2);
+    Bool8 DoClearColor = (Renderpass->ClearFlags & RENDERPASS_CLEAR_COLOR_BUFFER_FLAG) != 0;
+    if (DoClearColor)
     {
-        case BUILTIN_RENDERPASS_WORLD:
-            Renderpass = &Context.MainRenderpass;
-            Framebuffer = Context.WorldFramebuffers[Context.ImageIndex];
-            break;
-
-        case BUILTIN_RENDERPASS_UI:
-            Renderpass = &Context.UIRenderpass;
-            Framebuffer = Context.Swapchain.Framebuffers[Context.ImageIndex];
-            break;
-
-        default:
-            FLERROR("VulkanRendererBeginRenderpass called on unreconized Renderpass ID: %#02x", RenderpassID);
-            return false;
+        FMCopyMemory(ClearValues[BeginInfo.clearValueCount].color.float32, Renderpass->ClearColor.Elements, sizeof(Float32) * 4);
+        BeginInfo.clearValueCount++;
     }
 
-    VulkanRenderpassBegin(CommandBuffer, Renderpass, Framebuffer);    
+    Bool8 DoClearDepth = (Renderpass->ClearFlags & RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG) != 0;
+    if (DoClearDepth)
+    {
+        ClearValues[BeginInfo.clearValueCount].depthStencil.depth = InternalData->Depth;
+
+        Bool8 DoClearStencil = (Renderpass->ClearFlags & RENDERPASS_CLEAR_STENCIL_BUFFER_FLAG) != 0;
+        ClearValues[BeginInfo.clearValueCount].depthStencil.stencil = DoClearStencil ? InternalData->Stencil : 0;
+        BeginInfo.clearValueCount++;
+    }
+
+    BeginInfo.pClearValues = BeginInfo.clearValueCount > 0 ? ClearValues : 0;
+
+    vkCmdBeginRenderPass(CommandBuffer->Handle, &BeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+    CommandBuffer->State = VULKAN_COMMAND_BUFFER_STATE_IN_RENDER_PASS; 
 
     return true;
 }
 
-Bool8 VulkanRendererEndRenderpass(struct CrystalBackend* Backend, UInt8 RenderpassID)
+Bool8 VulkanRendererEndRenderpass(struct CrystalBackend* Backend, Renderpass* Renderpass)
 {
     (void)Backend;
-    VulkanRenderpass* Renderpass = 0;
+    (void)Renderpass;
     VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
 
-    switch (RenderpassID)
-    {
-        case BUILTIN_RENDERPASS_WORLD:
-            Renderpass = &Context.MainRenderpass;
-            break;
+    vkCmdEndRenderPass(CommandBuffer->Handle);
+    CommandBuffer->State = VULKAN_COMMAND_BUFFER_STATE_RECORDING;
+    return true;
+}
 
-        case BUILTIN_RENDERPASS_UI:
-            Renderpass = &Context.UIRenderpass;
-            break;
-
-        default:
-            FLERROR("VulkanRendererEndRenderpass called on unreconized Renderpass ID: %#02x", RenderpassID);
-            return false;
+Renderpass* VulkanRendererRenderpassGet(const char* Name) {
+    if (!Name || Name[0] == 0) {
+        FLERROR("VulkanRendererRenderpassGet requires a name. Nothing will be returned.");
+        return nullptr;
     }
 
-    VulkanRenderpassEnd(CommandBuffer, Renderpass);
-    return true;
+    UInt32 ID = InvalidID;
+    HashtableGet(&Context.RenderpassTable, Name, &ID);
+    if (ID == InvalidID) {
+        FLWARN("There is no registered renderpass named '%s'.", Name);
+        return nullptr;
+    }
+
+    return &Context.RegisteredRenderpasses[ID];
 }
 
 VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
@@ -653,7 +689,7 @@ Bool8 RecreateSwapchain(CrystalBackend* Backend)
         return false;
     }
 
-    if (CachedFramebufferWidth == 0 || CachedFramebufferHeight == 0) {
+    if (Context.FramebufferWidth == 0 || Context.FramebufferHeight == 0) {
         FLDEBUG("RecreateSwapchain called with zero dimensions. Booting.");
         return false;
     }
@@ -680,47 +716,24 @@ Bool8 RecreateSwapchain(CrystalBackend* Backend)
 
     VulkanDeviceDetectDepthFormat(&Context.Device);
 
-    UInt32 OldImageCount = Context.Swapchain.ImageCount;
-
-    // Free command buffers using the explicit configuration
-    for (UInt32 i = 0; i < OldImageCount; ++i) {
-        VulkanCommandBufferFree(&Context, Context.Device.GraphicsCommandPool, &Context.GraphicsCommandBuffers[i]);
-    }
-
-    // Destroy framebuffers using the explicit configuration
-    for (UInt32 i = 0; i < OldImageCount; ++i) {
-        vkDestroyFramebuffer(Context.Device.LogicalDevice, Context.WorldFramebuffers[i], Context.Allocator);
-        vkDestroyFramebuffer(Context.Device.LogicalDevice, Context.Swapchain.Framebuffers[i], Context.Allocator);
-    }
-
     // Recreate the swapchain layout properties
     VulkanSwapchainRecreate(
         &Context,
-        CachedFramebufferWidth,
-        CachedFramebufferHeight,
+        Context.FramebufferWidth,
+        Context.FramebufferHeight,
         &Context.Swapchain);
 
-    // Sync the framebuffer size with the cached sizes.
-    Context.FramebufferWidth = CachedFramebufferWidth;
-    Context.FramebufferHeight = CachedFramebufferHeight;
 
-    // Update Main Renderpass Render Area
-    Context.MainRenderpass.RenderArea.x = 0;
-    Context.MainRenderpass.RenderArea.y = 0;
-    Context.MainRenderpass.RenderArea.z = (Float32)Context.FramebufferWidth;
-    Context.MainRenderpass.RenderArea.w = (Float32)Context.FramebufferHeight;
+    // Free command buffers using the explicit configuration
+    for (UInt32 i = 0; i < Context.Swapchain.ImageCount; ++i) {
+        VulkanCommandBufferFree(&Context, Context.Device.GraphicsCommandPool, &Context.GraphicsCommandBuffers[i]);
+    }
 
-    // Update UI Renderpass Render Area
-    Context.UIRenderpass.RenderArea.x = 0;
-    Context.UIRenderpass.RenderArea.y = 0;
-    Context.UIRenderpass.RenderArea.z = (Float32)Context.FramebufferWidth;
-    Context.UIRenderpass.RenderArea.w = (Float32)Context.FramebufferHeight;
+    // Tell the renderer that a refresh is required.
+    if (Context.OnRenderTargetRefreshRequired) {
+        Context.OnRenderTargetRefreshRequired();
+    }
 
-    CachedFramebufferWidth = 0;
-    CachedFramebufferHeight = 0;
-
-    // Regenerates swapchain and world buffers
-    RegenerateFramebuffers();
     CreateCommandBuffers(Backend);
 
     // Clear the tracking states
@@ -728,38 +741,6 @@ Bool8 RecreateSwapchain(CrystalBackend* Backend)
     Context.RecreateSwapchain = false;
 
     return true;
-}
-
-void RegenerateFramebuffers()
-{
-    UInt32 ImageCount = Context.Swapchain.ImageCount;
-    for (UInt32 i = 0; i < ImageCount; ++i)
-    {
-        VulkanImage* Image = (VulkanImage*)Context.Swapchain.RenderTextures[i]->InternalData;
-        VkImageView WorldAttachments[2] = {Image->View, Context.Swapchain.DepthAttachment.View};
-        VkFramebufferCreateInfo FramebufferCreateInfo = {0};
-        FramebufferCreateInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        FramebufferCreateInfo.renderPass = Context.MainRenderpass.Handle;
-        FramebufferCreateInfo.attachmentCount = 2;
-        FramebufferCreateInfo.pAttachments = WorldAttachments;
-        FramebufferCreateInfo.width = Context.FramebufferWidth;
-        FramebufferCreateInfo.height = Context.FramebufferHeight;
-        FramebufferCreateInfo.layers = 1;
-
-        VK_CHECK(vkCreateFramebuffer(Context.Device.LogicalDevice, &FramebufferCreateInfo, Context.Allocator, &Context.WorldFramebuffers[i]));
-
-        VkImageView UIAttachments[1] = {Image->View};
-        VkFramebufferCreateInfo SwapchainFramebufferCreateInfo = {0};
-        SwapchainFramebufferCreateInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        SwapchainFramebufferCreateInfo.renderPass = Context.UIRenderpass.Handle;
-        SwapchainFramebufferCreateInfo.attachmentCount = 1;
-        SwapchainFramebufferCreateInfo.pAttachments = UIAttachments;
-        SwapchainFramebufferCreateInfo.width = Context.FramebufferWidth;
-        SwapchainFramebufferCreateInfo.height = Context.FramebufferHeight;
-        SwapchainFramebufferCreateInfo.layers = 1;
-
-        VK_CHECK(vkCreateFramebuffer(Context.Device.LogicalDevice, &SwapchainFramebufferCreateInfo, Context.Allocator, &Context.Swapchain.Framebuffers[i]));
-    }
 }
 
 Bool8 CreateBuffers(VulkanContext* Context)
@@ -1095,12 +1076,9 @@ const UInt32 BindingIndexUBO = 0;
 // The index of the image sampler binding.
 const UInt32 BindingIndexSampler = 1;
 
-Bool8 VulkanRendererShaderCreate(Shader* Shader, UInt8 RenderpassID, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
+Bool8 VulkanRendererShaderCreate(Shader* Shader, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
 {
     Shader->InternalData = FMAllocate(sizeof(VulkanShader), MEMORY_TAG_RENDERER);
-
-    // TODO: dynamic renderpasses
-    VulkanRenderpass* Renderpass = RenderpassID == 1 ? &Context.MainRenderpass : &Context.UIRenderpass;
 
     // Translate stages
     VkShaderStageFlags VkStages[VulkanShaderMaxStages];
@@ -1130,7 +1108,7 @@ Bool8 VulkanRendererShaderCreate(Shader* Shader, UInt8 RenderpassID, UInt8 Stage
     UInt32 MaxDescriptorAllocateCount = 1024;
 
     VulkanShader* ShaderData = (VulkanShader*)Shader->InternalData;
-    ShaderData->Renderpass = Renderpass;
+    ShaderData->Renderpass = Renderpass->InternalData;
     ShaderData->Config.MaxDescriptorSetCount = MaxDescriptorAllocateCount;
 
     // Shader stages. Parse out the flags.
@@ -1176,7 +1154,7 @@ Bool8 VulkanRendererShaderCreate(Shader* Shader, UInt8 RenderpassID, UInt8 Stage
     ShaderData->Config.PoolSizes[1] = (VkDescriptorPoolSize){VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4096};  // HACK: max number of image sampler descriptor sets.
 
     // Global descriptor set config.
-    VulkanDescriptorSetConfig GlobalDescriptorSetConfig = {};
+    VulkanDescriptorSetConfig GlobalDescriptorSetConfig = {0};
     GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].binding = BindingIndexUBO;
     GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorCount = 1;
     GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1188,7 +1166,7 @@ Bool8 VulkanRendererShaderCreate(Shader* Shader, UInt8 RenderpassID, UInt8 Stage
 
     if (Shader->UseInstances) {
         // If using instances, add a second descriptor set.
-        VulkanDescriptorSetConfig InstanceDescriptorSetConfig = {};
+        VulkanDescriptorSetConfig InstanceDescriptorSetConfig = {0};
         InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].binding = BindingIndexUBO;
         InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorCount = 1;
         InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1327,7 +1305,7 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
     }
 
     // Descriptor pool.
-    VkDescriptorPoolCreateInfo PoolInfo = {};
+    VkDescriptorPoolCreateInfo PoolInfo = {0};
     PoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     PoolInfo.poolSizeCount = 2;
     PoolInfo.pPoolSizes = ShaderData->Config.PoolSizes;
@@ -1344,7 +1322,7 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
     // Create descriptor set layouts.
     FMZeroMemory(ShaderData->DescriptorSetLayouts, sizeof(VkDescriptorSetLayout) * ShaderData->Config.DescriptorSetCount);
     for (UInt32 i = 0; i < ShaderData->Config.DescriptorSetCount; ++i) {
-        VkDescriptorSetLayoutCreateInfo LayoutInfo = {};
+        VkDescriptorSetLayoutCreateInfo LayoutInfo = {0};
         LayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
         LayoutInfo.bindingCount = ShaderData->Config.DescriptorSets[i].BindingCount;
         LayoutInfo.pBindings = ShaderData->Config.DescriptorSets[i].Bindings;
@@ -1439,7 +1417,7 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
         ShaderData->DescriptorSetLayouts[DescriptorSetIndexGlobal],
         ShaderData->DescriptorSetLayouts[DescriptorSetIndexGlobal]};
 
-    VkDescriptorSetAllocateInfo AllocateInfo = {};
+    VkDescriptorSetAllocateInfo AllocateInfo = {0};
     AllocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     AllocateInfo.descriptorPool = ShaderData->DescriptorPool;
     AllocateInfo.descriptorSetCount = 3;
@@ -1551,7 +1529,7 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
             BufferInfo.offset = ObjectState->Offset;
             BufferInfo.range = Shader->UBOStride;
 
-            VkWriteDescriptorSet UBODescriptor = {};
+            VkWriteDescriptorSet UBODescriptor = {0};
             UBODescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             UBODescriptor.dstSet = ObjectDescriptorState;
             UBODescriptor.dstBinding = DescriptorIndex;
@@ -1592,7 +1570,7 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
                 UpdateSamplerCount++;
             }
 
-            VkWriteDescriptorSet SamplerDescriptor = {};
+            VkWriteDescriptorSet SamplerDescriptor = {0};
             SamplerDescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             SamplerDescriptor.dstSet = ObjectDescriptorState;
             SamplerDescriptor.dstBinding = DescriptorIndex;
@@ -1644,7 +1622,7 @@ VkFilter ConvertFilterType(const char* Operator, TextureFilter Filter) {
 
 Bool8 VulkanRendererTextureMapAcquireResources(TextureMap* Map) {
     // Create a sampler for the texture
-    VkSamplerCreateInfo SamplerInfo = {};
+    VkSamplerCreateInfo SamplerInfo = {0};
     SamplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
 
     SamplerInfo.minFilter = ConvertFilterType("Min", Map->FilterMinify);
@@ -1737,7 +1715,7 @@ Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, TextureMap** 
         ShaderData->DescriptorSetLayouts[DescriptorSetIndexInstance],
         ShaderData->DescriptorSetLayouts[DescriptorSetIndexInstance]};
 
-    VkDescriptorSetAllocateInfo AllocateInfo = {};
+    VkDescriptorSetAllocateInfo AllocateInfo = {0};
     AllocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     AllocateInfo.descriptorPool = ShaderData->DescriptorPool;
     AllocateInfo.descriptorSetCount = 3;
@@ -1846,4 +1824,181 @@ Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanS
     ShaderStage->ShaderStageCreateInfo.pName = "main";
 
     return true;
+}
+
+void VulkanRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stencil, Bool8 HasPreviousPass, Bool8 HasNextPass) {
+    
+    Renderpass->InternalData = FMAllocate(sizeof(VulkanRenderpass), MEMORY_TAG_RENDERER);
+    VulkanRenderpass* InternalData = (VulkanRenderpass*)Renderpass->InternalData;
+    InternalData->HasPreviousPass = HasPreviousPass;
+    InternalData->HasNextPass = HasNextPass;
+
+    InternalData->Depth = Depth;
+    InternalData->Stencil = Stencil;
+
+    // Main subpass
+    VkSubpassDescription Subpass = {0};
+    Subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+
+    // Attachments TODO: make this configurable.
+    UInt32 AttachmentDescriptionCount = 0;
+    VkAttachmentDescription AttachmentDescriptions[2];
+
+    // Color attachment
+    Bool8 DoClearColor = (Renderpass->ClearFlags & RENDERPASS_CLEAR_COLOR_BUFFER_FLAG) != 0;
+    VkAttachmentDescription ColorAttachment = {0};
+    ColorAttachment.format = Context.Swapchain.ImageFormat.format; // TODO: configurable
+    ColorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    ColorAttachment.loadOp = DoClearColor ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+    ColorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    ColorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    ColorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    ColorAttachment.initialLayout = HasPreviousPass ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    ColorAttachment.finalLayout = HasNextPass ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;  // Transitioned to after the render pass
+    ColorAttachment.flags = 0;
+
+    AttachmentDescriptions[0] = ColorAttachment;
+    AttachmentDescriptionCount++;
+
+    VkAttachmentReference ColorAttachmentReference;
+    ColorAttachmentReference.attachment = 0;  // Attachment description array index
+    ColorAttachmentReference.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    Subpass.colorAttachmentCount = 1;
+    Subpass.pColorAttachments = &ColorAttachmentReference;
+
+    // Depth attachment, if there is one
+    // Might want to make configurable? however it is a 3D engine, maybe for 2D, but againg probably still needed
+    Bool8 DoClearDepth = (Renderpass->ClearFlags & RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG) != 0;
+
+    if (DoClearDepth)
+    {
+
+    
+    VkAttachmentDescription DepthAttachment = {0};
+    DepthAttachment.format = Context.Device.DepthFormat;
+    DepthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    DepthAttachment.loadOp = DoClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+    DepthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    DepthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    DepthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    DepthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    DepthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
+    AttachmentDescriptions[AttachmentDescriptionCount] = DepthAttachment;
+    AttachmentDescriptionCount++;
+
+    // Depth attachment reference
+    VkAttachmentReference DepthAttachmentReference;
+    DepthAttachmentReference.attachment = 1;
+    DepthAttachmentReference.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
+    // TODO: other attachment types (input, resolve, preserve)
+
+    // Depth stencil data.
+    Subpass.pDepthStencilAttachment = &DepthAttachmentReference;
+    } else {
+        FMZeroMemory(&AttachmentDescriptions[AttachmentDescriptionCount], sizeof(VkAttachmentDescription));
+        Subpass.pDepthStencilAttachment = 0;
+    }
+
+    // Input from a shader
+    Subpass.inputAttachmentCount = 0;
+    Subpass.pInputAttachments = 0;
+
+    // Attachments used for multisampling color attachments
+    Subpass.pResolveAttachments = 0;
+
+    // Attachments not used in this subpass, but must be preserved for the next.
+    Subpass.preserveAttachmentCount = 0;
+    Subpass.pPreserveAttachments = 0;
+
+    // Render pass dependencies. TODO: make this configurable.
+    VkSubpassDependency Dependency = {0};
+    Dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
+    Dependency.dstSubpass = 0;
+    Dependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    Dependency.srcAccessMask = 0;
+    Dependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    Dependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    Dependency.dependencyFlags = 0;
+
+    // Render pass create.
+    VkRenderPassCreateInfo RenderpassCreateInfo = {0};
+    RenderpassCreateInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    RenderpassCreateInfo.attachmentCount = AttachmentDescriptionCount;
+    RenderpassCreateInfo.pAttachments = AttachmentDescriptions;
+    RenderpassCreateInfo.subpassCount = 1;
+    RenderpassCreateInfo.pSubpasses = &Subpass;
+    RenderpassCreateInfo.dependencyCount = 1;
+    RenderpassCreateInfo.pDependencies = &Dependency;
+    RenderpassCreateInfo.pNext = 0;
+    RenderpassCreateInfo.flags = 0;
+
+    VK_CHECK(vkCreateRenderPass(
+        Context.Device.LogicalDevice,
+        &RenderpassCreateInfo,
+        Context.Allocator,
+        &InternalData->Handle));
+}
+
+void VulkanRenderpassDestroy(Renderpass* Renderpass) {
+    if (Renderpass && Renderpass->InternalData) {
+        VulkanRenderpass* InternalData = Renderpass->InternalData;
+        vkDestroyRenderPass(Context.Device.LogicalDevice, InternalData->Handle, Context.Allocator);
+        InternalData->Handle = 0;
+        FMFree(InternalData, sizeof(VulkanRenderpass), MEMORY_TAG_RENDERER);
+        Renderpass->InternalData = 0;
+    }
+}
+
+void VulkanRendererRenderTargetCreate(UInt8 AttachmentCount, Texture** Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target) {
+    VkImageView AttachmentViews[32];
+    for (UInt32 i = 0; i < AttachmentCount; ++i) {
+        AttachmentViews[i] = ((VulkanImage*)Attachments[i]->InternalData)->View;
+    }
+
+    // Take a copy of the attachments and count.
+    Target->AttachmentCount = AttachmentCount;
+    if (!Target->Attachments) {
+        Target->Attachments = FMAllocate(sizeof(Texture*) * AttachmentCount, MEMORY_TAG_ARRAY);
+    }
+    FMCopyMemory(Target->Attachments, Attachments, sizeof(Texture*) * AttachmentCount);
+
+    VkFramebufferCreateInfo FramebufferCreateInfo = {0};
+    FramebufferCreateInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+    FramebufferCreateInfo.renderPass = ((VulkanRenderpass*)Renderpass->InternalData)->Handle;
+    FramebufferCreateInfo.attachmentCount = AttachmentCount;
+    FramebufferCreateInfo.pAttachments = AttachmentViews;
+    FramebufferCreateInfo.width = Width;
+    FramebufferCreateInfo.height = Height;
+    FramebufferCreateInfo.layers = 1;
+
+    VK_CHECK(vkCreateFramebuffer(Context.Device.LogicalDevice, &FramebufferCreateInfo, Context.Allocator, (VkFramebuffer*)&Target->InternalFramebuffer));
+}
+void VulkanRendererRenderTargetDestroy(RenderTarget* Target, Bool8 FreeInternalMemory) {
+    if (Target && Target->InternalFramebuffer) {
+        vkDestroyFramebuffer(Context.Device.LogicalDevice, (VkFramebuffer)Target->InternalFramebuffer, Context.Allocator);
+        Target->InternalFramebuffer = 0;
+        if (FreeInternalMemory) {
+            FMFree(Target->Attachments, sizeof(Texture*) * Target->AttachmentCount, MEMORY_TAG_ARRAY);
+            Target->Attachments = 0;
+            Target->AttachmentCount = 0;
+        }
+    }
+}
+
+Texture* VulkanRendererWindowAttachmentGet(UInt8 Index) {
+    if (Index >= Context.Swapchain.ImageCount) {
+        FLFATAL("Attempting to get attachment index out of range: %d. Attachment count: %d", Index, Context.Swapchain.ImageCount);
+        return nullptr;
+    }
+
+    return Context.Swapchain.RenderTextures[Index];
+}
+Texture* VulkanRendererDepthAttachmentGet() {
+    return Context.Swapchain.DepthTexture;
+}
+UInt8 VulkanRendererWindowAttachmentIndexGet() {
+    return (UInt8)Context.ImageIndex;
 }

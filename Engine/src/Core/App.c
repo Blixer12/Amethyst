@@ -140,7 +140,7 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    MemorySystemConfig Config = {};
+    MemorySystemConfig Config = {0};
     Config.TotalAllocationSize = GIBIBYTES((UInt64)2);
     if (!MemorySystemInitialize(Config))
     {
@@ -456,7 +456,7 @@ Bool8 AppRun()
                 }
 
                 // TODO: refactor packet creation
-                RenderPacket Packet = {};
+                RenderPacket Packet = {0};
                 Packet.DeltaTime = DeltaTime;
                 Packet.GeometryCount = 0;
 

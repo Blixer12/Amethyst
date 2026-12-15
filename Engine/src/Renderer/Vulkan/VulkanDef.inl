@@ -163,6 +163,8 @@ typedef struct VulkanDevice {
 
     /** @brief The chosen supported depth format. */
     VkFormat DepthFormat;
+    /** @brief The chosen depth format's number of channels.*/
+    UInt8 DepthChannelCount;
 } VulkanDevice;
 
 /**
@@ -199,7 +201,7 @@ typedef enum VulkanRenderPassState {
     VULKAN_RENDER_PASS_STATE_NOT_ALLOCATED
 } VulkanRenderPassState;
 
-// Unused since this engine is Vulkan 1.3+, however i don't feel like going off course
+// Should be unused since this engine is Vulkan 1.3+, however i don't feel like going off course
 // from the kohi game engine series, i am trying to get this to work
 /**
  * @brief A representation of the Vulkan renderpass.
@@ -207,13 +209,7 @@ typedef enum VulkanRenderPassState {
 typedef struct VulkanRenderpass {
     /** @brief The internal renderpass handle. */
     VkRenderPass Handle;
-    /** @brief The current render area of the renderpass. */
-    Vec4 RenderArea;
-    /** @brief The clear colour used for this renderpass. */
-    Vec4 ClearColor;
 
-    /** @brief The clear flags for this renderpass. */
-    UInt8 ClearFlags;
     /** @brief Indicates if there is a previous renderpass. */
     Bool8 HasPreviousPass;
     /** @brief Indicates if there is a next renderpass. */
@@ -248,11 +244,14 @@ typedef struct VulkanSwapchain {
     /** @brief An array of pointers to render targets, which contain swapchain images. */
     Texture** RenderTextures;
 
-    /** @brief Framebuffers used for on-screen rendering, one per frame. */
-    VkFramebuffer Framebuffers[3];
+    /** 
+     * @brief Render targets used for on-screen rendering, one per frame. 
+     * The images contained in these are created and owned by the swapchain.
+     * */
+    RenderTarget RenderTargets[3];
 
-    /** @brief The depth image attachment. */
-    VulkanImage DepthAttachment;
+    /** @brief The depth texture. */
+    Texture* DepthTexture;
 } VulkanSwapchain;
 
 /**
@@ -506,6 +505,8 @@ typedef struct VulkanShader {
     VulkanShaderInstanceState InstanceStates[VulkanMaxMaterialCount];
 } VulkanShader;
 
+constexpr UInt8 VulkanMaxRegisteredRenderpasses = 31;
+
 /**
  * @brief The overall Vulkan context for the backend. Holds and maintains
  * global renderer backend state, Vulkan instance, etc.
@@ -526,10 +527,11 @@ typedef struct VulkanContext {
 
     /** @brief The swapchain. */
     VulkanSwapchain Swapchain;
-    /** @brief The main world renderpass. */
-    VulkanRenderpass MainRenderpass;
-    /** @brief The UI renderpass. */
-    VulkanRenderpass UIRenderpass;
+
+    void* RenderpassTableBlock;
+    Hashtable RenderpassTable;
+    /** @brief Registered renderpasses. */
+    Renderpass RegisteredRenderpasses[VulkanMaxRegisteredRenderpasses];
 
     /** @brief The object vertex buffer. */
     VulkanBuffer ObjectVertexBuffer;
@@ -571,8 +573,8 @@ typedef struct VulkanContext {
     /** @brief A collection of loaded geometries. */
     VulkanGeometryData Geometries[VulkanMaxGeometryCount];
 
-    /** @brief Framebuffers used for world rendering, one per frame. */
-    VkFramebuffer WorldFramebuffers[3];
+    /** @brief Render targets used for world rendering. @note One per frame. */
+    RenderTarget WorldRenderTargets[3];
 
     /** 
      * @brief A function pointer to find a memory index of the given type and with the given properties.
@@ -582,15 +584,21 @@ typedef struct VulkanContext {
      */
     Int32 (*FindMemoryIndex)(UInt32 TypeFilter, UInt32 PropertyFlags);
     
+    /**
+     * @brief A pointer to a function to be called when the backend requires
+     * rendertargets to be refreshed/regenerated.
+     */
+    void (*OnRenderTargetRefreshRequired)();
+
 #if defined(_DEBUG)
     /** @brief The debug messenger, if active. */
     VkDebugUtilsMessengerEXT DebugMessenger;
 #endif
 } VulkanContext;
 
-static inline Bool8 VulkanFormatHasStencil(VkFormat Format)
-{
-    return Format == VK_FORMAT_D32_SFLOAT_S8_UINT ||
-           Format == VK_FORMAT_D24_UNORM_S8_UINT   ||
-           Format == VK_FORMAT_D16_UNORM_S8_UINT;
-}
+// static inline Bool8 VulkanFormatHasStencil(VkFormat Format)
+// {
+//     return Format == VK_FORMAT_D32_SFLOAT_S8_UINT ||
+//            Format == VK_FORMAT_D24_UNORM_S8_UINT   ||
+//            Format == VK_FORMAT_D16_UNORM_S8_UINT;
+// }

@@ -149,13 +149,13 @@ Bool8 ShaderSystemCreate(const ShaderConfig* Config) {
     ShaderPtr->PushConstantStride = 128;
     ShaderPtr->PushConstantSize = 0;
 
-    UInt8 RenderpassID = InvalidIDUInt8;
-    if (!CrystalRenderpassID(Config->RenderpassName, &RenderpassID)) {
+    Renderpass* Renderpass = CrystalRenderpassGet(Config->RenderpassName);
+    if (!Renderpass) {
         FLERROR("Unable to find renderpass '%s'", Config->RenderpassName);
         return false;
     }
 
-    if (!CrystalShaderCreate(ShaderPtr, RenderpassID, Config->StageCount, (const char**)Config->StageFilenames, Config->Stages)) {
+    if (!CrystalShaderCreate(ShaderPtr, Renderpass, Config->StageCount, (const char**)Config->StageFilenames, Config->Stages)) {
         FLERROR("Error creating shader.");
         return false;
     }
@@ -372,7 +372,7 @@ Bool8 AddAttribute(Shader* Shader, const ShaderAttributeConfig* Config) {
     Shader->AttributeStride += Size;
 
     // Create/push the attribute.
-    ShaderAttribute Attribute = {};
+    ShaderAttribute Attribute = {0};
     Attribute.Name = StringDuplicate(Config->Name);
     Attribute.Size = Size;
     Attribute.Type = Config->Type;
@@ -408,7 +408,7 @@ Bool8 AddSampler(Shader* Shader, ShaderUniformConfig* Config) {
         }
         Location = GlobalTextureCount;
         // NOTE: creating a default texture map to be used here. Can always be updated later.
-        TextureMap DefaultMap = {};
+        TextureMap DefaultMap = {0};
         DefaultMap.FilterMagnify = TEXTURE_FILTER_MODE_LINEAR;
         DefaultMap.FilterMinify = TEXTURE_FILTER_MODE_LINEAR;
         DefaultMap.RepeatU = DefaultMap.RepeatV = DefaultMap.RepeatW = TEXTURE_REPEAT_REPEAT;

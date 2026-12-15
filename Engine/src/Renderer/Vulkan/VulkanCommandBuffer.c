@@ -8,7 +8,7 @@ void VulkanCommandBufferAllocate(
     Bool8 IsPrimary,
     VulkanCommandBuffer* CommandBuffer) {
 
-    FMZeroMemory(CommandBuffer, sizeof(CommandBuffer));
+    FMZeroMemory(CommandBuffer, sizeof(VulkanCommandBuffer));
 
     VkCommandBufferAllocateInfo AllocateInfo = {0};
     AllocateInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;

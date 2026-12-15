@@ -2,6 +2,7 @@
 
 #include "Core/Logger.h"
 #include "Core/Memory.h"
+#include "Resources/ResourceDef.h"
 #include "VulkanImage.h"
 #include "VulkanDevice.h"
 
@@ -326,6 +327,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
 
     FLDEBUG("Elected depth attachment format: %d", Context->Device.DepthFormat);
 
+    VulkanImage* Image = FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
     VulkanImageCreate(
         Context,
         VK_IMAGE_TYPE_2D,
@@ -337,7 +339,17 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
         true,
         VK_IMAGE_ASPECT_DEPTH_BIT,
-        &Swapchain->DepthAttachment);
+        Image);
+
+    Context->Swapchain.DepthTexture = TextureSystemWrapInternal(
+        "__AmethystDefaultDepthTexture__",
+        SwapchainExtent.width, 
+        SwapchainExtent.height,
+        Context->Device.DepthChannelCount,
+        false,
+        true,
+        false,
+        Image);
 
     FLDEBUG("Swapchain created successfuly.");
 
@@ -347,7 +359,9 @@ void Destroy(VulkanContext* Context, VulkanSwapchain* Swapchain)
 {
     vkDeviceWaitIdle(Context->Device.LogicalDevice);
 
-    VulkanImageDestroy(Context, &Swapchain->DepthAttachment);
+    VulkanImageDestroy(Context, (VulkanImage*)Swapchain->DepthTexture->InternalData);
+    FMFree(Swapchain->DepthTexture->InternalData, sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
+    Swapchain->DepthTexture->InternalData = 0;
     
     for (UInt32 i = 0; i < Swapchain->ImageCount; ++i)
     {

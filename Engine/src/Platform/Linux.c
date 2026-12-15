@@ -93,7 +93,7 @@ Bool8 PlatformSystemStartup(UInt64* MemoryRequirement, void* State, const char* 
     StatePtr->Window = xcb_generate_id(StatePtr->Connection);
 
     // Register event types.
-    // XCB_CW_BACK_PIXEL = filling then window bg with a single colour
+    // XCB_CW_BACK_PIXEL = filling then window bg with a single color
     // XCB_CW_EVENT_MASK is required.
     UInt32 EventMask = XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK;
 
@@ -103,7 +103,7 @@ Bool8 PlatformSystemStartup(UInt64* MemoryRequirement, void* State, const char* 
                        XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_POINTER_MOTION |
                        XCB_EVENT_MASK_STRUCTURE_NOTIFY;
 
-    // Values to be sent over XCB (bg colour, events)
+    // Values to be sent over XCB (bg color, events)
     UInt32 ValueList[] = {StatePtr->Screen->black_pixel, EventValues};
 
     // Create the window
