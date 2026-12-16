@@ -15,6 +15,7 @@
 #pragma once
 
 #include "CrystalDef.inl"
+#include "Renderer/CrystalDef.inl"
 
 struct Shader;
 struct ShaderUniform;
@@ -117,6 +118,30 @@ Bool8 CrystalCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32
 void CrystalDestroyGeometry(struct Geometry* Geometry);
 
 /**
+ * @brief Draws the given geometry. Should only be called inside a renderpass, within a frame.
+ *
+ * @param Data The render data of the geometry to be drawn.
+ */
+void CrystalDrawGeometry(GeometryRenderData* Data);
+
+/**
+ * @brief Begins the given renderpass.
+ *
+ * @param Renderpass A pointer to the renderpass to begin.
+ * @param Target A pointer to the render target to be used.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target);
+
+/**
+ * @brief Ends the given renderpass.
+ *
+ * @param Renderpass A pointer to the renderpass to end.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalRenderpassEnd(Renderpass* Renderpass);
+
+/**
  * @brief Obtains a pointer to the renderpass with the given name.
  * 
  * @param Name The name of the renderpass whose identifier to obtain.
@@ -215,7 +240,7 @@ Bool8 CrystalShaderReleaseInstanceResources(struct Shader* Shader, UInt32 Instan
 /**
  * @brief Sets the uniform of the given shader to the provided value.
  * 
- * @param Shader A ponter to the shader.
+ * @param Shader A pointer to the shader.
  * @param Uniform A constant pointer to the uniform.
  * @param Value A pointer to the value to be set.
  * @return Bool8 True on success; otherwise false.

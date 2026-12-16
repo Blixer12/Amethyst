@@ -17,22 +17,15 @@
 #include "Systems/MaterialSystem.h"
 #include "Systems/ShaderSystem.h"
 #include "Systems/CameraSystem.h"
+#include "Systems/RenderViewSystem.h"
 
 #include "Core/FString.h"
 #include "Core/Event.h"
 
 typedef struct CrystalState {
     CrystalBackend Backend;
-    Camera* ActiveWorldCamera;
-    Mat4 Projection;
-    Vec4 AmbientColor;
-    Mat4 UIProjection;
-    Mat4 UIView;
-    Float32 NearClip;
-    Float32 FarClip;
     UInt32 MaterialShaderID;
     UInt32 UIShaderID;
-    UInt32 RenderMode;
     // The number of render targets. Typically lines up with the amount of swapchain images.
     UInt8 WindowRenderTargetCount;
     // The current window framebuffer width.
@@ -54,34 +47,6 @@ typedef struct CrystalState {
 static CrystalState* StatePtr;
 
 void RegenerateRenderTargets();
-
-Bool8 CrystalOnEvent(UInt16 Code, void* Sender, void* ReceiverInst, EventContext Context) {
-    (void)Sender;
-    switch (Code) {
-        case EVENT_SET_RENDER_MODE: {
-            CrystalState* State = (CrystalState*)ReceiverInst;
-            Int32 Mode = Context.Data.Int32[0];
-            switch (Mode) {
-                default:
-                case RENDERER_VIEW_MODE_DEFAULT:
-                    FLDEBUG("Renderer mode set to default.");
-                    State->RenderMode = RENDERER_VIEW_MODE_DEFAULT;
-                    break;
-                case RENDERER_VIEW_MODE_LIGHTING:
-                    FLDEBUG("Renderer mode set to lighting.");
-                    State->RenderMode = RENDERER_VIEW_MODE_LIGHTING;
-                    break;
-                case RENDERER_VIEW_MODE_NORMALS:
-                    FLDEBUG("Renderer mode set to normals.");
-                    State->RenderMode = RENDERER_VIEW_MODE_NORMALS;
-                    break;
-            }
-            return true;
-        }
-    }
-
-    return false;
-}
 
 #define CriticalInitialization(Operation, Message) \
     if (!Operation) {                              \
@@ -106,9 +71,6 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     //TODO: Make this Configurable
     CrystalBackendCreate(CRYSTAL_BACKEND_TYPE_VULKAN, &StatePtr->Backend);
     StatePtr->Backend.FrameNumber = 0;
-    StatePtr->RenderMode = RENDERER_VIEW_MODE_DEFAULT;
-
-    EventRegister(EVENT_SET_RENDER_MODE, State, CrystalOnEvent);
 
     RendererBackendConfig RendererConfig = {};
     RendererConfig.ApplicationName = AppName;
@@ -178,19 +140,6 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     ResourceSystemUnload(&ConfigResource);
     StatePtr->UIShaderID = ShaderSystemGetID(BuiltinShaderNameUI);
 
-
-    // World projection/view
-    StatePtr->NearClip = 0.001f;
-    StatePtr->FarClip = 1000.0f;
-    StatePtr->Projection = Mat4Perspective(DegreesToRadians(70.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip);
-    
-    // TODO: Get from Scene
-    StatePtr->AmbientColor = (Vec4){.r = 0.2f, .g = 0.2f, .b = 0.2f, .a = 1.0f};
-
-    // UI Projection
-    StatePtr->UIProjection = Mat4Orthographic(0, 1280.0f, 720.0f, 0, -100.0f, 100.0f);
-    StatePtr->UIView = Mat4Inverse(Mat4Identity());
-
     return true;
 }
 void CrystalShutdown()
@@ -240,8 +189,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
         if (StatePtr->FramesSinceResize >= 30) {
             Float32 Width = StatePtr->FramebufferWidth;
             Float32 Height = StatePtr->FramebufferHeight;
-            StatePtr->Projection = Mat4Perspective(DegreesToRadians(70.0f), Width/(Float32)Height, StatePtr->NearClip, StatePtr->FarClip);
-            StatePtr->UIProjection = Mat4Orthographic(0, (Float32)Width, (Float32)Height, 0, -100.f, 100.0f);  // Intentionally flipped on y axis.
+            RenderViewSystemOnWindowResize(Width, Height);
             StatePtr->Backend.Resized(&StatePtr->Backend, Width, Height);
 
             StatePtr->FramesSinceResize = 0;
@@ -252,131 +200,23 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
         }
     }
 
-    // TODO: views
-    // Update the main/world renderpass dimensions.
-    StatePtr->WorldRenderpass->RenderArea.z = StatePtr->FramebufferWidth;
-    StatePtr->WorldRenderpass->RenderArea.w = StatePtr->FramebufferHeight;
-
-    // Also update the UI renderpass dimensions.
-    StatePtr->UIRenderpass->RenderArea.z = StatePtr->FramebufferWidth;
-    StatePtr->UIRenderpass->RenderArea.w = StatePtr->FramebufferHeight;
-
-    if (!StatePtr->ActiveWorldCamera) {
-        // Just grab the default camera.
-        StatePtr->ActiveWorldCamera = CameraSystemGetDefault();
-    }
-
-    Mat4 View = CameraViewGet(StatePtr->ActiveWorldCamera);
-
     // If the begin frame returned successfully, mid-frame operations may continue.
-    if (StatePtr->Backend.BeginFrame(&StatePtr->Backend, Packet->DeltaTime))
-    {
+    if (StatePtr->Backend.BeginFrame(&StatePtr->Backend, Packet->DeltaTime)) {
         UInt8 AttachmentIndex = StatePtr->Backend.WindowAttachmentIndexGet();
-        if (!StatePtr->Backend.BeginRenderpass(&StatePtr->Backend, StatePtr->WorldRenderpass, &StatePtr->WorldRenderpass->Targets[AttachmentIndex]))
-        {
-            FLERROR("Backend.BeginRenderpass -> BUILTIN_RENDERPASS_WORLD failed. app shutting down");
-            return false;
-        }
-
-        if (!ShaderSystemUseByID(StatePtr->MaterialShaderID)) {
-            FLERROR("Failed to use material shader. Render frame failed.");
-            return false;
-        }
-
-        if (!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &View, &StatePtr->AmbientColor, &StatePtr->ActiveWorldCamera->Position, StatePtr->RenderMode)) {
-            FLERROR("Failed to use apply globals for material shader. Render frame failed.");
-            return false;
-        }
-
-        UInt32 Count = Packet->GeometryCount;
-        for (UInt32 i = 0; i < Count; ++i)
-        {
-            Material* MaterialPtr = 0;
-            if (Packet->Geometries[i].Geometry->Material) {
-                MaterialPtr = Packet->Geometries[i].Geometry->Material;
-            } else {
-                MaterialPtr = MaterialSystemGetDefault();
+        // Render each view.
+        for (UInt32 i = 0; i < Packet->ViewCount; ++i) {
+            if (!RenderViewSystemOnRender(Packet->Views[i].View, &Packet->Views[i], StatePtr->Backend.FrameNumber, AttachmentIndex)) {
+                FLERROR("Error rendering view index %i.", i);
+                return false;
             }
-
-            // Apply the material if it hasn't already been this frame. This keeps the
-            // same material from being updated multiple times.
-            Bool8 NeedsUpdate = MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber;
-            if (!MaterialSystemApplyInstance(MaterialPtr, NeedsUpdate)) {
-                FLWARN("Failed to apply material '%s'. Skipping draw.", MaterialPtr->Name);
-                continue;
-            } else {
-                // Sync the frame number.
-                MaterialPtr->RenderFrameNumber = StatePtr->Backend.FrameNumber;
-            }
-
-            // Apply the locals
-            MaterialSystemApplyLocal(MaterialPtr, &Packet->Geometries[i].Model);
-
-            StatePtr->Backend.DrawGeometry(Packet->Geometries[i]);
         }
 
-        if (!StatePtr->Backend.EndRenderpass(&StatePtr->Backend, StatePtr->WorldRenderpass))
-        {
-            FLERROR("Backend.BeginRenderpass -> BUILTIN_RENDERPASS_WORLD failed. app shutting down");
-            return false;
-        }
-
-
-        
-        if (!StatePtr->Backend.BeginRenderpass(&StatePtr->Backend, StatePtr->UIRenderpass, &StatePtr->UIRenderpass->Targets[AttachmentIndex]))
-        {
-            FLERROR("Backend.BeginRenderpass -> BUILTIN_RENDERPASS_UI failed. app shutting down");
-            return false;
-        }
-
-        if (!ShaderSystemUseByID(StatePtr->UIShaderID)) {
-            FLERROR("Failed to use UI shader. Render frame failed.");
-            return false;
-        }
-
-        // Apply globals
-        if (!MaterialSystemApplyGlobal(StatePtr->UIShaderID, &StatePtr->UIProjection, &StatePtr->UIView, nullptr, nullptr, 0)) {
-            FLERROR("Failed to use apply globals for UI shader. Render frame failed.");
-            return false;
-        }
-
-        Count = Packet->UIGeometryCount;
-        for (UInt32 i = 0; i < Count; ++i)
-        {
-            Material* MaterialPtr = 0;
-            if (Packet->UIGeometries[i].Geometry->Material) {
-                MaterialPtr = Packet->UIGeometries[i].Geometry->Material;
-            } else {
-                MaterialPtr = MaterialSystemGetDefault();
-            }
-
-            // Apply the material
-            Bool8 NeedsUpdate = MaterialPtr->RenderFrameNumber != StatePtr->Backend.FrameNumber;
-            if (!MaterialSystemApplyInstance(MaterialPtr, NeedsUpdate)) {
-                FLWARN("Failed to apply UI material '%s'. Skipping draw.", MaterialPtr->Name);
-                continue;
-            } else {
-                // Sync the frame number.
-                MaterialPtr->RenderFrameNumber = StatePtr->Backend.FrameNumber;
-            }
-
-            // Apply the locals
-            MaterialSystemApplyLocal(MaterialPtr, &Packet->UIGeometries[i].Model);
-
-            StatePtr->Backend.DrawGeometry(Packet->UIGeometries[i]);
-        }
-
-        if (!StatePtr->Backend.EndRenderpass(&StatePtr->Backend, StatePtr->UIRenderpass))
-        {
-            FLERROR("Backend.BeginRenderpass -> BUILTIN_RENDERPASS_UI failed. app shutting down");
-            return false;
-        }
-
+        // End the frame. If this fails, it is likely unrecoverable.
         Bool8 Result = StatePtr->Backend.EndFrame(&StatePtr->Backend, Packet->DeltaTime);
 
-        if (!Result)
-        {
-            FLERROR("CrystalEndFrame Failed! Shutting down Application");
+        if (!Result) {
+            FLERROR("RendererEndFrame failed. Application shutting down...");
+            return false;
         }
     }
 
@@ -413,6 +253,18 @@ Bool8 CrystalCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32
 void CrystalDestroyGeometry(struct Geometry* Geometry) 
 {
     StatePtr->Backend.DestroyGeometry(Geometry);
+}
+
+void CrystalDrawGeometry(GeometryRenderData* Data) {
+    StatePtr->Backend.DrawGeometry(Data);
+}
+
+Bool8 CrystalRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target) {
+    return StatePtr->Backend.RenderpassBegin(Renderpass, Target);
+}
+
+Bool8 CrystalRenderpassEnd(Renderpass* Renderpass) {
+    return StatePtr->Backend.RenderpassEnd(Renderpass);
 }
 
 Renderpass* CrystalRenderpassGet(const char* Name) {

@@ -536,9 +536,8 @@ Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime)
 }
 
 
-Bool8 VulkanRendererBeginRenderpass(struct CrystalBackend* Backend, Renderpass* Renderpass, RenderTarget* Target)
+Bool8 VulkanRendererRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target)
 {
-    (void)Backend;
     (void)Target;
     VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
     VulkanRenderpass* InternalData = Renderpass->InternalData;
@@ -582,9 +581,8 @@ Bool8 VulkanRendererBeginRenderpass(struct CrystalBackend* Backend, Renderpass* 
     return true;
 }
 
-Bool8 VulkanRendererEndRenderpass(struct CrystalBackend* Backend, Renderpass* Renderpass)
+Bool8 VulkanRendererRenderpassEnd(Renderpass* Renderpass)
 {
-    (void)Backend;
     (void)Renderpass;
     VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
 
@@ -1043,11 +1041,11 @@ void VulkanRendererDestroyGeometry(struct Geometry* Geometry)
     }
 }
 
-void VulkanRendererDrawGeometry(GeometryRenderData Data)
+void VulkanRendererDrawGeometry(GeometryRenderData* Data)
 {
-    if (Data.Geometry && Data.Geometry->InternalID == InvalidID) return;
+    if (Data->Geometry && Data->Geometry->InternalID == InvalidID) return;
 
-    VulkanGeometryData* BufferData = &Context.Geometries[Data.Geometry->InternalID];
+    VulkanGeometryData* BufferData = &Context.Geometries[Data->Geometry->InternalID];
     VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
     
     // Needs check

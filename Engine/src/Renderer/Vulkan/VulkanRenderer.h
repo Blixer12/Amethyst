@@ -32,10 +32,10 @@ void VulkanRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stenci
 void VulkanRenderpassDestroy(Renderpass* Renderpass);
 Renderpass* VulkanRendererRenderpassGet(const char* Name);
 
-Bool8 VulkanRendererBeginRenderpass(struct CrystalBackend* Backend, Renderpass* Renderpass, RenderTarget* Target);
-Bool8 VulkanRendererEndRenderpass(struct CrystalBackend* Backend, Renderpass* Renderpass);
+Bool8 VulkanRendererRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target);
+Bool8 VulkanRendererRenderpassEnd(Renderpass* Renderpass);
 
-void VulkanRendererDrawGeometry(GeometryRenderData Data);
+void VulkanRendererDrawGeometry(GeometryRenderData* Data);
 
 void VulkanRendererTextureCreate(const UInt8* Pixels, Texture* Texture);
 void VulkanRendererTextureDestroy(Texture* Texture);

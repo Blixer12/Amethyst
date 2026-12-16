@@ -100,7 +100,7 @@ Camera* CameraSystemAcquire(const char* Name) {
         if (ID == InvalidIDUInt16) {
             // Find free slot
             for (UInt16 i = 0; i < StatePtr->Config.MaxCameraCount; ++i) {
-                if (StatePtr->Cameras[i].ID == InvalidIDUInt16) {
+                if (i == InvalidIDUInt16) {
                     ID = i;
                     break;
                 }

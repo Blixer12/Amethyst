@@ -179,7 +179,7 @@ Texture* TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height
         Texture = &StatePtr->RegisteredTextures[ID];
     } else {
         Texture = FMAllocate(sizeof(struct Texture), MEMORY_TAG_TEXTURE);
-        FLTRACE("TextureSystemWrapInternal created texture '%s', but not registering, resulting in an allocation. It is up to the caller to free this memory.", Name);
+        // FLTRACE("TextureSystemWrapInternal created texture '%s', but not registering, resulting in an allocation. It is up to the caller to free this memory.", Name);
     }
 
     Texture->ID = ID;
@@ -261,7 +261,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     // NOTE: Creates a default texture, 256x256 checkerboard on the fly!
     // Eliminates Asset Dependency! (Stored IN-MEMORY!! not on disc!!)
 
-    FLDEBUG("Creating Default Texture");
+    // FLTRACE("Creating Default Texture");
     constexpr UInt32 TextureDimensions = 256;
     constexpr UInt32 Channels = 4;
     constexpr UInt32 PixelCount = TextureDimensions * TextureDimensions;
@@ -304,7 +304,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     StatePtr->DefaultTexture.Generation = InvalidID;
 
     // Diffuse texture.
-    FLTRACE("Creating default diffuse texture...");
+    // FLTRACE("Creating default diffuse texture...");
     UInt8 DiffusePixels[16 * 16 * 4];
     // Default diffuse map is all white.
     FMSetMemory(DiffusePixels, 255, sizeof(UInt8) * 16 * 16 * 4);
@@ -319,7 +319,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultDiffuseTexture.Generation = InvalidID;
 
     // Specular texture.
-    FLTRACE("Creating default specular texture...");
+    // FLTRACE("Creating default specular texture...");
     UInt8 SpecularPixels[16 * 16 * 4];
     // Default spec map is black (no specular)
     FMSetMemory(SpecularPixels, 0, sizeof(UInt8) * 16 * 16 * 4);
@@ -334,7 +334,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultSpecularTexture.Generation = InvalidID;
 
     // Normal texture.
-    FLTRACE("Creating default normal texture...");
+    // FLTRACE("Creating default normal texture...");
     UInt8 NormalPixels[16 * 16 * 4];  // w * h * channels
     FMSetMemory(NormalPixels, 0, sizeof(UInt8) * 16 * 16 * 4);
 
@@ -488,9 +488,9 @@ Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 
                     // Reset the reference.
                     Reference.Handle = InvalidID;
                     Reference.AutoRelease = false;
-                    FLTRACE("Released texture '%s'., Texture unloaded because reference count = 0 and AutoRelease=true.", NameCopy);
+                    // FLTRACE("Released texture '%s'., Texture unloaded because reference count = 0 and AutoRelease=true.", NameCopy);
                 } else {
-                    FLTRACE("Released texture '%s', now has a reference count of '%i' (AutoRelease = %s).", NameCopy, Reference.ReferenceCount, Reference.AutoRelease ? "true" : "false");
+                    // FLTRACE("Released texture '%s', now has a reference count of '%i' (AutoRelease = %s).", NameCopy, Reference.ReferenceCount, Reference.AutoRelease ? "true" : "false");
                 }
 
             } else {
@@ -516,7 +516,7 @@ Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 
                         Texture* Texture = &StatePtr->RegisteredTextures[Reference.Handle];
                         // Create new texture.
                         if (SkipLoad) {
-                            FLTRACE("Load skipped for texture '%s'. This is expected behaviour.");
+                            // FLTRACE("Load skipped for texture '%s'. This is expected behaviour.");
                         } else {
                             if (!LoadTexture(Name, Texture)) {
                                 *TextureID = InvalidID;
@@ -525,11 +525,11 @@ Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 
                             }
                             Texture->ID = Reference.Handle;
                         }
-                        FLTRACE("Texture '%s' does not yet exist. Created, and ref_count is now %i.", Name, Reference.ReferenceCount);
+                        // FLTRACE("Texture '%s' does not yet exist. Created, and ReferenceCount is now %i.", Name, Reference.ReferenceCount);
                     }
                 } else {
                     *TextureID = Reference.Handle;
-                    FLTRACE("Texture '%s' already exists, ref_count increased to %i.", Name, Reference.ReferenceCount);
+                    // FLTRACE("Texture '%s' already exists, ReferenceCount increased to %i.", Name, Reference.ReferenceCount);
                 }
             }
 

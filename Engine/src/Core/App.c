@@ -23,6 +23,7 @@
 #include "Systems/ResourceSystem.h"
 #include "Systems/ShaderSystem.h"
 #include "Systems/CameraSystem.h"
+#include "Systems/RenderViewSystem.h"
 
 #include "Math/FMath.h"
 #include "Math/Transform.h"
@@ -60,6 +61,9 @@ typedef struct AppState {
     UInt64 CrystalSystemMemoryRequirement;
     void* CrystalState;
 
+    UInt64 RendererViewSystemMemoryRequirement;
+    void* RendererViewState;
+
     // Systems
     UInt64 TextureSystemMemoryRequirement;
     void* TextureState;
@@ -79,7 +83,8 @@ typedef struct AppState {
     Mesh Meshes[10];
     UInt32 MeshCount;
 
-    Geometry* TestUIGeometry;
+    Mesh UIMeshes[10];
+    UInt32 UIMeshCount;
 } AppState;
 
 static AppState* State;
@@ -292,6 +297,46 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
+    RenderViewSystemConfig RenderViewSysConfig = {};
+    RenderViewSysConfig.MaxViewCount = 251;
+    RenderViewSystemInitialize(&State->RendererViewSystemMemoryRequirement, 0, RenderViewSysConfig);
+    State->RendererViewState = LinearAllocatorAllocate(&State->SystemAllocator, State->RendererViewSystemMemoryRequirement);
+    if (!RenderViewSystemInitialize(&State->RendererViewSystemMemoryRequirement, State->RendererViewState, RenderViewSysConfig)) {
+        FLFATAL("Failed to initialize render view system. Aborting application.");
+        return false;
+    }
+
+    // Load render views
+    RenderViewConfig OpaqueWorldConfig = {};
+    OpaqueWorldConfig.Type = RENDERER_VIEW_KNOWN_TYPE_WORLD;
+    OpaqueWorldConfig.Width = 0;
+    OpaqueWorldConfig.Height = 0;
+    OpaqueWorldConfig.Name = "WorldOpaque";
+    OpaqueWorldConfig.RenderpassCount = 1;
+    RenderViewPassConfig Passes[1];
+    Passes[0].Name = "Renderpass.Builtin.World";
+    OpaqueWorldConfig.Renderpasses = Passes;
+    OpaqueWorldConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
+    if (!RenderViewSystemCreate(&OpaqueWorldConfig)) {
+        FLFATAL("Failed to create view. Aborting application.");
+        return false;
+    }
+
+    RenderViewConfig UIViewConfig = {};
+    UIViewConfig.Type = RENDERER_VIEW_KNOWN_TYPE_UI;
+    UIViewConfig.Width = 0;
+    UIViewConfig.Height = 0;
+    UIViewConfig.Name = "UI";
+    UIViewConfig.RenderpassCount = 1;
+    RenderViewPassConfig UIPasses[1];
+    UIPasses[0].Name = "Renderpass.Builtin.UI";
+    UIViewConfig.Renderpasses = UIPasses;
+    UIViewConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
+    if (!RenderViewSystemCreate(&UIViewConfig)) {
+        FLFATAL("Failed to create view. Aborting application.");
+        return false;
+    }
+
     // TODO: temp
     State->MeshCount = 0;
 
@@ -411,7 +456,11 @@ Bool8 AppCreate(Game* Instance)
     UIConfig.Indices = Indices2D;
     UIConfig.Vertices = Vertices2D;
 
-    State->TestUIGeometry = GeometrySystemAcquireFromConfig(UIConfig, true);
+    State->UIMeshCount = 1;
+    State->UIMeshes[0].GeometryCount =1;
+    State->UIMeshes[0].Geometries = FMAllocate(sizeof(Geometry*), MEMORY_TAG_ARRAY);
+    State->UIMeshes[0].Geometries[0] = GeometrySystemAcquireFromConfig(UIConfig, true);
+    State->UIMeshes[0].Transform = TransformCreate();
 
     // State->TestGeometry = GeometrySystemGetDefault();
 
@@ -469,15 +518,6 @@ Bool8 AppRun()
                     break;
                 }
 
-                // TODO: refactor packet creation
-                RenderPacket Packet = {0};
-                Packet.DeltaTime = DeltaTime;
-                Packet.GeometryCount = 0;
-
-                // NOTE: Yes, I know this allocates/frees every frame. No, it doesn't matter because
-                // this is temporary. ts diabolocal
-                Packet.Geometries = VectorCreate(GeometryRenderData);
-
                 if (State->MeshCount > 0) {
                     // Perform a small rotation on the first mesh.
                     Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
@@ -492,37 +532,43 @@ Bool8 AppRun()
                     if (State->MeshCount > 2) {
                         TransformRotate(&State->Meshes[2].Transform, Rotation);
                     }
-
-                    // Iterate all meshes and add them to the Packet's geometries collection
-                    for (UInt32 i = 0; i < State->MeshCount; ++i) {
-                        Mesh* MeshPtr = &State->Meshes[i];
-                        for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
-                            GeometryRenderData Data;
-                            Data.Geometry = MeshPtr->Geometries[j];
-                            Data.Model = TransformGetWorld(&MeshPtr->Transform);
-                            VectorAppend(Packet.Geometries, Data);
-                            Packet.GeometryCount++;
-                        }
-                    }
                 }
 
-
-                GeometryRenderData TestUIRender;
-                TestUIRender.Geometry = State->TestUIGeometry;
-                TestUIRender.Model = Mat4Identity();
-                TestUIRender.Model = Mat4Translation((Vec3){.x = 0, .y = 0, .z = 0});
-
-                Packet.UIGeometryCount = 1;
-                Packet.UIGeometries = &TestUIRender;
+                // TODO: refactor packet creation
+                RenderPacket Packet = {};
+                Packet.DeltaTime = DeltaTime;
                 
-                CrystalDrawFrame(&Packet);
-
-                // TODO: temp
-                // Clean-up
-                if (Packet.Geometries) {
-                    VectorDestroy(Packet.Geometries);
-                    Packet.Geometries = 0;
+                // TODO: Read from frame config.
+                Packet.ViewCount = 2;
+                RenderViewPacket Views[2];
+                FMZeroMemory(Views, sizeof(RenderViewPacket) * Packet.ViewCount);
+                Packet.Views = Views;
+                
+                // World
+                MeshPacketData WorldMeshData = {};
+                WorldMeshData.MeshCount = State->MeshCount;
+                WorldMeshData.Meshes = State->Meshes;
+                // TODO: performs a lookup on every frame.
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("WorldOpaque"), &WorldMeshData, &Packet.Views[0])) {
+                    FLERROR("Failed to build packet for view 'WorldOpaque'.");
+                    return false;
                 }
+            
+                // UI
+                MeshPacketData UIMeshData = {};
+                UIMeshData.MeshCount = State->UIMeshCount;
+                UIMeshData.Meshes = State->UIMeshes;
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIMeshData, &Packet.Views[1])) {
+                    FLERROR("Failed to build packet for view 'UI'.");
+                    return false;
+                }
+                // TODO: end temp
+            
+                CrystalDrawFrame(&Packet);
+            
+                // TODO: temp
+                // Cleanup the packet.
+                    
                 // TODO: end temp
 
 
@@ -578,6 +624,8 @@ Bool8 AppRun()
     TextureSystemShutdown(State->TextureState);
 
     ResourceSystemShutdown(State->ResourceState);
+
+    RenderViewSystemShutdown(State->RendererViewState);
 
     ShaderSystemShutdown(State->ShaderState);
 

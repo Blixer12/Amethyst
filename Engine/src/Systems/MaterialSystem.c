@@ -262,9 +262,9 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
 
             // Also use the handle as the texture id.
             M->ID = Reference.Handle;
-            FLTRACE("Material '%s' does not yet exist. Created, and ReferenceCount is now %i.", Config.Name, Reference.ReferenceCount);
+            // FLTRACE("Material '%s' does not yet exist. Created, and ReferenceCount is now %i.", Config.Name, Reference.ReferenceCount);
         } else {
-            FLTRACE("Material '%s' already exists, ReferenceCount increased to %i.", Config.Name, Reference.ReferenceCount);
+            // FLTRACE("Material '%s' already exists, ReferenceCount increased to %i.", Config.Name, Reference.ReferenceCount);
         }
 
         // Update the entry.
@@ -303,9 +303,9 @@ void MaterialSystemRelease(const char* Name)
             // Reset the reference.
             Reference.Handle = InvalidID;
             Reference.AutoRelease = false;
-            FLTRACE("Released material '%s'., Material unloaded because reference count=0 and AutoRelease=true.", NameCopy);
+            // FLTRACE("Released material '%s'., Material unloaded because reference count=0 and AutoRelease=true.", NameCopy);
         } else {
-            FLTRACE("Released material '%s', now has a reference count of '%i' (AutoRelease=%s).", NameCopy, Reference.ReferenceCount, Reference.AutoRelease ? "true" : "false");
+            // FLTRACE("Released material '%s', now has a reference count of '%i' (AutoRelease=%s).", NameCopy, Reference.ReferenceCount, Reference.AutoRelease ? "true" : "false");
         }
 
         // Update the entry.
@@ -495,7 +495,7 @@ Bool8 LoadMaterial(MaterialConfig Config, Material* M)
 
 void DestroyMaterial(Material* M)
 {
-    FLTRACE("Destroying material '%s'...", M->Name);
+    // FLTRACE("Destroying material '%s'...", M->Name);
 
     if (M->BaseColorMap.Texture)
     {

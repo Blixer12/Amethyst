@@ -49,7 +49,7 @@ typedef struct RenderTarget {
  * Can be combined together for multiple clearing functions.
  */
 typedef enum RenderpassClearFlag {
-    /** @brief No clearing shoudl be done. */
+    /** @brief No clearing should be done. */
     RENDERPASS_CLEAR_NONE_FLAG = 0x0,
     /** @brief Clear the color buffer. */
     RENDERPASS_CLEAR_COLOR_BUFFER_FLAG = 0x1,
@@ -118,7 +118,7 @@ typedef struct RendererBackendConfig {
  * the way things actually work on the backend.
  */
 typedef struct CrystalBackend {
-    UInt32 FrameNumber;
+    UInt64 FrameNumber;
 
     /**
      * @brief Initializes the backend.
@@ -171,21 +171,19 @@ typedef struct CrystalBackend {
     /**
      * @brief Begins a renderpass with the given id.
      * 
-     * @param Backend A pointer to the generic backend interface.
      * @param Renderpass A pointer to the renderpass to begin.
      * @param Target A pointer to the render target to be used.
      * @return True on success; otherwise false.
      */
-    Bool8 (*BeginRenderpass)(struct CrystalBackend* Backend, Renderpass* Renderpass, RenderTarget* Target);
+    Bool8 (*RenderpassBegin)(Renderpass* Renderpass, RenderTarget* Target);
 
     /**
      * @brief Ends a renderpass with the given id.
      * 
-     * @param Backend A pointer to the generic backend interface.
      * @param Renderpass A pointer to the renderpass to end.
      * @return True on success; otherwise false.
      */
-    Bool8 (*EndRenderpass)(struct CrystalBackend* Backend, Renderpass* Renderpass);
+    Bool8 (*RenderpassEnd)(Renderpass* Renderpass);
 
     /**
      * @brief Obtains a pointer to a renderpass using the provided name.
@@ -198,9 +196,9 @@ typedef struct CrystalBackend {
     /**
      * @brief Draws the given geometry. Should only be called inside a renderpass, within a frame.
      * 
-     * @param Data The render data of the geometry to be drawn.
+     * @param Data A pointer to the render data of the geometry to be drawn.
      */
-    void (*DrawGeometry)(GeometryRenderData Data);
+    void (*DrawGeometry)(GeometryRenderData* Data);
 
     /**
      * @brief Creates a Vulkan-specific texture, acquiring internal resources as needed.
@@ -363,7 +361,7 @@ typedef struct CrystalBackend {
     /**
      * @brief Sets the uniform of the given shader to the provided value.
      * 
-     * @param Shader A ponter to the shader.
+     * @param Shader A pointer to the shader.
      * @param Uniform A constant pointer to the uniform.
      * @param Value A pointer to the value to be set.
      * @return b8 True on success; otherwise false.
@@ -444,12 +442,176 @@ typedef struct CrystalBackend {
 
 } CrystalBackend;
 
+/** @brief Known render view types, which have logic associated with them. */
+typedef enum RenderViewKnownType {
+    /** @brief A view which only renders objects with *no* transparency. */
+    RENDERER_VIEW_KNOWN_TYPE_WORLD = 0x01,
+    /** @brief A view which only renders UI objects. */
+    RENDERER_VIEW_KNOWN_TYPE_UI = 0x02
+} RenderViewKnownType;
+
+/** @brief Known view matrix sources. */
+typedef enum RenderViewViewMatrixSource {
+    RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA = 0x01,
+    RENDER_VIEW_VIEW_MATRIX_SOURCE_UI_CAMERA = 0x02,
+    RENDER_VIEW_VIEW_MATRIX_SOURCE_LIGHT_CAMERA = 0x03,
+} RenderViewViewMatrixSource;
+
+/** @brief Known projection matrix sources. */
+typedef enum RenderViewProjectionMatrixSource {
+    RENDER_VIEW_PROJECTION_MATRIX_SOURCE_DEFAULT_PERSPECTIVE = 0x01,
+    RENDER_VIEW_PROJECTION_MATRIX_SOURCE_DEFAULT_ORTHOGRAPHIC = 0x02,
+} RenderViewProjectionMatrixSource;
+
+/** @brief configuration for a renderpass to be associated with a view */
+typedef struct RenderViewPassConfig {
+    const char* Name;
+} RenderViewPassConfig;
+
+/**
+ * @brief The configuration of a render view.
+ * Used as a serialization target.
+ */
+typedef struct RenderViewConfig {
+    /** @brief The name of the view. */
+    const char* Name;
+
+    /**
+     * @brief The name of a custom shader to be used
+     * instead of the view's default. Must be 0 if
+     * not used.
+     */
+    const char* CustomShaderName;
+    /** @brief The width of the view. Set to 0 for 100% width. */
+    UInt16 Width;
+    /** @brief The height of the view. Set to 0 for 100% height. */
+    UInt16 Height;
+    /** @brief The known type of the view. Used to associate with view logic. */
+    RenderViewKnownType Type;
+    /** @brief The source of the view matrix. */
+    RenderViewViewMatrixSource ViewMatrixSource;
+    /** @brief The source of the projection matrix. */
+    RenderViewProjectionMatrixSource ProjectionMatrixSource;
+    /** @brief The number of renderpasses used in this view. */
+    UInt8 RenderpassCount;
+    /** @brief The configuration of renderpasses used in this view. */
+    RenderViewPassConfig* Renderpasses;
+} RenderViewConfig;
+
+struct RenderViewPacket;
+
+/**
+ * @brief A render view instance, responsible for the generation
+ * of view packets based on internal logic and given config.
+ */
+typedef struct RenderView {
+    /** @brief The unique identifier of this view. */
+    UInt16 ID;
+    /** @brief The name of the view. */
+    const char* Name;
+    /** @brief The current width of this view. */
+    UInt16 Width;
+    /** @brief The current height of this view. */
+    UInt16 Height;
+    /** @brief The known type of this view. */
+    RenderViewKnownType Type;
+
+    /** @brief The number of renderpasses used by this view. */
+    UInt8 RenderpassCount;
+    /** @brief An array of pointers to renderpasses used by this view. */
+    Renderpass** Renderpasses;
+
+    /** @brief The name of the custom shader used by this view, if there is one. */
+    const char* CustomShaderName;
+    /** @brief The internal, view-specific data for this view. */
+    void* InternalData;
+
+    /**
+     * @brief A pointer to a function to be called when this view is created.
+     *
+     * @param Self A pointer to the view being created.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*OnCreate)(struct RenderView* Self);
+    /**
+     * @brief A pointer to a function to be called when this view is destroyed.
+     *
+     * @param Self A pointer to the view being destroyed.
+     */
+    void (*OnDestroy)(struct RenderView* Self);
+
+    /**
+     * @brief A pointer to a function to be called when the owner of this view (such
+     * as the window) is resized.
+     *
+     * @param Self A pointer to the view being resized.
+     * @param Width The new width in pixels.
+     * @param Height The new height in pixels.
+     */
+    void (*OnResize)(struct RenderView* Self, UInt32 Width, UInt32 Height);
+
+    /**
+     * @brief Builds a render view packet using the provided view and meshes.
+     *
+     * @param Self A pointer to the view to use.
+     * @param Data Freeform data used to build the packet.
+     * @param Packet A pointer to hold the generated packet.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*OnBuildPacket)(const struct RenderView* Self, void* Data, struct RenderViewPacket* Packet);
+
+    /**
+     * @brief Uses the given view and packet to render the contents therein.
+     *
+     * @param Self A pointer to the view to use.
+     * @param Packet A pointer to the packet whose data is to be rendered.
+     * @param FrameNumber The current renderer frame number, typically used for data synchronization.
+     * @param RenderTargetIndex The current render target index for renderers that use multiple render targets at once (i.e. Vulkan).
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*OnRender)(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex);
+} RenderView;
+
+/**
+ * @brief A packet for and generated by a render view, which contains
+ * data about what is to be rendered.
+ */
+typedef struct RenderViewPacket {
+    /** @brief A constant pointer to the view this packet is associated with. */
+    const RenderView* View;
+    /** @brief The current view matrix. */
+    Mat4 ViewMatrix;
+    /** @brief The current projection matrix. */
+    Mat4 ProjectionMatrix;
+    /** @brief The current view position, if applicable. */
+    Vec3 ViewPosition;
+    /** @brief The current scene ambient color, if applicable. */
+    Vec4 AmbientColor;
+    /** @brief The number of geometries to be drawn. */
+    UInt32 GeometryCount;
+    /** @brief The geometries to be drawn. */
+    GeometryRenderData* Geometries;
+    /** @brief The name of the custom shader to use, if applicable. Otherwise 0. */
+    const char* CustomShaderName;
+    /** @brief Holds a pointer to freeform data, typically understood both by the object and consuming view. */
+    void* ExtendedData;
+} RenderViewPacket;
+
+typedef struct MeshPacketData {
+    UInt32 MeshCount;
+    Mesh* Meshes;
+} MeshPacketData;
+
+/**
+ * @brief A structure which is generated by the application and sent once
+ * to the renderer to render a given frame. Consists of any data required,
+ * such as delta time and a collection of views to be rendered.
+ */
 typedef struct RenderPacket {
     Float32 DeltaTime;
 
-    UInt32 GeometryCount;
-    GeometryRenderData* Geometries;
-
-    UInt32 UIGeometryCount;
-    GeometryRenderData* UIGeometries;
+    /** The number of views to be rendered. */
+    UInt16 ViewCount;
+    /** An array of views to be rendered. */
+    RenderViewPacket* Views;
 } RenderPacket;

@@ -17,8 +17,8 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         
         Backend->DrawGeometry = VulkanRendererDrawGeometry;
 
-        Backend->BeginRenderpass = VulkanRendererBeginRenderpass;
-        Backend->EndRenderpass = VulkanRendererEndRenderpass;
+        Backend->RenderpassBegin = VulkanRendererRenderpassBegin;
+        Backend->RenderpassEnd = VulkanRendererRenderpassEnd;
 
         Backend->TextureCreate = VulkanRendererTextureCreate;
         Backend->TextureDestroy = VulkanRendererTextureDestroy;
