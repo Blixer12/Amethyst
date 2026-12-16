@@ -53,15 +53,6 @@ void CrystalOnResize(UInt16 Width, UInt16 Height);
 Bool8 CrystalDrawFrame(RenderPacket* Packet);
 
 /**
- * @brief Sets the view matrix in Crystal. NOTE: exposed to public API.
- * 
- * @deprecated HACK: this should not be exposed outside the engine.
- * @param View The view matrix to be set.
- * @param ViewPosition The view position to be set
- */
-FAPI void CrystalSetView(Mat4 View, Vec3 ViewPosition);
-
-/**
  * @brief Creates a new texture.
  * 
  * @param Pixels The raw image data to be uploaded to the GPU.

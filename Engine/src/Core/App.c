@@ -22,6 +22,7 @@
 #include "Systems/GeometrySystem.h"
 #include "Systems/ResourceSystem.h"
 #include "Systems/ShaderSystem.h"
+#include "Systems/CameraSystem.h"
 
 #include "Math/FMath.h"
 #include "Math/Transform.h"
@@ -71,6 +72,9 @@ typedef struct AppState {
 
     UInt64 ShaderSystemMemoryRequirement;
     void* ShaderState;
+
+    UInt64 CameraSystemMemoryRequirement;
+    void* CameraState;
 
     Mesh Meshes[10];
     UInt32 MeshCount;
@@ -275,6 +279,16 @@ Bool8 AppCreate(Game* Instance)
 
     if (!GeometrySystemInitialize(&State->GeometrySystemMemoryRequirement, State->GeometryState, GeometrySysConfig)) {
         FLFATAL("Failed to initialize geometry system. Application cannot continue.");
+        return false;
+    }
+
+    // Camera
+    CameraSystemConfig CameraSysConfig;
+    CameraSysConfig.MaxCameraCount = 64;
+    CameraSystemInitialize(&State->CameraSystemMemoryRequirement, 0, CameraSysConfig);
+    State->CameraState = LinearAllocatorAllocate(&State->SystemAllocator, State->CameraSystemMemoryRequirement);
+    if (!CameraSystemInitialize(&State->CameraSystemMemoryRequirement, State->CameraState, CameraSysConfig)) {
+        FLFATAL("Failed to initialize camera system. Application cannot continue.");
         return false;
     }
 

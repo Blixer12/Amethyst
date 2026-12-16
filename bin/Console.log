@@ -15,7 +15,7 @@
 [INFO]:  Searching for layer: VK_LAYER_KHRONOS_validation...
 [INFO]:  Found.
 [INFO]:  All required validation layers are present.
-[WARN]:  Removing layer VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\u0206089.inf_amd64_5593d468e2fdf941\B026794\amd-vulkan64.json) because it is a duplicate of VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\amdvlk.inf_amd64_1d6da6c2496b97d2\amd-vulkan64.json)
+[WARN]:  Removing layer VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\amdvlk.inf_amd64_1d6da6c2496b97d2\amd-vulkan64.json) because it is a duplicate of VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\u0206089.inf_amd64_5593d468e2fdf941\B026794\amd-vulkan64.json)
 [INFO]:  Vulkan Instance created
 [DEBUG]: Vulkan debugger created.
 [DEBUG]: Creating Vulkan surface...
@@ -549,13 +549,13 @@
   RING_QUEUE      : 0.00 Bytes
   BST             : 0.00 Bytes
   STRING          : 9.50 KB
-  APPLICATION     : 1.66 KB
+  APPLICATION     : 1.67 KB
   JOB             : 0.00 Bytes
   TEXTURE         : 3.50 KB
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
   RENDERER        : 3.37 MB
-  GAME            : 96.00 Bytes
+  GAME            : 16.00 Bytes
   TRANSFORM       : 0.00 Bytes
   ENTITY          : 0.00 Bytes
   ENTITY_NODE     : 0.00 Bytes

@@ -2,15 +2,12 @@
 
 #include <Defines.h>
 #include <GameInstance.h>
-
 #include <Math/MathDef.h>
+#include <Systems/CameraSystem.h>
 
 typedef struct GameState {
     Float32 DeltaTime;
-    Mat4 View;
-    Vec3 CameraPosition;
-    Vec3 CameraEuler;
-    Bool8 CameraViewUpdated;
+    Camera* WorldCamera;
 } GameState;
 
 Bool8 GameInitialize(Game* Instance);

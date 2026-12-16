@@ -1,5 +1,6 @@
 #include "CrystalFrontend.h"
 
+#include "Camera.h"
 #include "CrystalBackend.h"
 
 #include "Core/Logger.h"
@@ -15,16 +16,16 @@
 #include "Systems/TextureSystem.h"
 #include "Systems/MaterialSystem.h"
 #include "Systems/ShaderSystem.h"
+#include "Systems/CameraSystem.h"
 
 #include "Core/FString.h"
 #include "Core/Event.h"
 
 typedef struct CrystalState {
     CrystalBackend Backend;
+    Camera* ActiveWorldCamera;
     Mat4 Projection;
-    Mat4 View;
     Vec4 AmbientColor;
-    Vec3 ViewPosition;
     Mat4 UIProjection;
     Mat4 UIView;
     Float32 NearClip;
@@ -182,11 +183,7 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     StatePtr->NearClip = 0.001f;
     StatePtr->FarClip = 1000.0f;
     StatePtr->Projection = Mat4Perspective(DegreesToRadians(70.0f), 1280/720.0f, StatePtr->NearClip, StatePtr->FarClip);
-
-    // TODO: configurable camera starting position maybe, in general, a scene
-    Vec3 Position = {.x = 0.0f, .y =0.0f, .z = 30.0f}; // 30.0f
-    StatePtr->View = Mat4Translation(Position);
-    StatePtr->View = Mat4Inverse(StatePtr->View);
+    
     // TODO: Get from Scene
     StatePtr->AmbientColor = (Vec4){.r = 0.2f, .g = 0.2f, .b = 0.2f, .a = 1.0f};
 
@@ -264,6 +261,14 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
     StatePtr->UIRenderpass->RenderArea.z = StatePtr->FramebufferWidth;
     StatePtr->UIRenderpass->RenderArea.w = StatePtr->FramebufferHeight;
 
+    if (!StatePtr->ActiveWorldCamera) {
+        // Just grab the default camera.
+        StatePtr->ActiveWorldCamera = CameraSystemGetDefault();
+    }
+
+    Mat4 View = CameraViewGet(StatePtr->ActiveWorldCamera);
+
+    // If the begin frame returned successfully, mid-frame operations may continue.
     if (StatePtr->Backend.BeginFrame(&StatePtr->Backend, Packet->DeltaTime))
     {
         UInt8 AttachmentIndex = StatePtr->Backend.WindowAttachmentIndexGet();
@@ -278,7 +283,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
             return false;
         }
 
-        if (!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &StatePtr->View, &StatePtr->AmbientColor, &StatePtr->ViewPosition, StatePtr->RenderMode)) {
+        if (!MaterialSystemApplyGlobal(StatePtr->MaterialShaderID, &StatePtr->Projection, &View, &StatePtr->AmbientColor, &StatePtr->ActiveWorldCamera->Position, StatePtr->RenderMode)) {
             FLERROR("Failed to use apply globals for material shader. Render frame failed.");
             return false;
         }
@@ -376,12 +381,6 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
     }
 
     return true;
-}
-
-void CrystalSetView(Mat4 View, Vec3 ViewPosition)
-{
-    StatePtr->View = View;
-    StatePtr->ViewPosition = ViewPosition;
 }
 
 void CrystalTextureCreate(const UInt8* Pixels, Texture* Texture)
