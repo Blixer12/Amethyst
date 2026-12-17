@@ -48,7 +48,7 @@ void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size
 Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices);
 void VulkanRendererDestroyGeometry(struct Geometry* Geometry);
 
-Bool8 VulkanRendererShaderCreate(struct Shader* Shader, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
+Bool8 VulkanRendererShaderCreate(struct Shader* Shader, const ShaderConfig* Config, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
 void VulkanRendererShaderDestroy(struct Shader* Shader);
 
 Bool8 VulkanRendererShaderInitialize(struct Shader* Shader);

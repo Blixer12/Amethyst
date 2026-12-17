@@ -80,6 +80,8 @@ typedef struct AppState {
     UInt64 CameraSystemMemoryRequirement;
     void* CameraState;
 
+    Skybox Skybox;
+
     Mesh Meshes[10];
     UInt32 MeshCount;
 
@@ -307,6 +309,21 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // Load render views
+    RenderViewConfig SkyboxConfig = {};
+    SkyboxConfig.Type = RENDERER_VIEW_KNOWN_TYPE_SKYBOX;
+    SkyboxConfig.Width = 0;
+    SkyboxConfig.Height = 0;
+    SkyboxConfig.Name = "Skybox";
+    SkyboxConfig.RenderpassCount = 1;
+    RenderViewPassConfig SkyboxPasses[1];
+    SkyboxPasses[0].Name = "Renderpass.Builtin.Skybox";
+    SkyboxConfig.Renderpasses = SkyboxPasses;
+    SkyboxConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
+    if (!RenderViewSystemCreate(&SkyboxConfig)) {
+        FLFATAL("Failed to create skybox view. Aborting application.");
+        return false;
+    }
+
     RenderViewConfig OpaqueWorldConfig = {};
     OpaqueWorldConfig.Type = RENDERER_VIEW_KNOWN_TYPE_WORLD;
     OpaqueWorldConfig.Width = 0;
@@ -338,6 +355,29 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // TODO: temp
+    // Skybox
+    TextureMap* CubeMap = &State->Skybox.CubeMap;
+    CubeMap->FilterMagnify = CubeMap->FilterMinify = TEXTURE_FILTER_MODE_LINEAR;
+    CubeMap->RepeatU = CubeMap->RepeatV = CubeMap->RepeatW = TEXTURE_REPEAT_CLAMP_TO_EDGE;
+    CubeMap->Use = TEXTURE_USE_MAP_CUBEMAP;
+    if (!CrystalTextureMapAcquireResources(CubeMap)) {
+        FLFATAL("Unable to acquire resources for cube map texture.");
+        return false;
+    }
+    CubeMap->Texture = TextureSystemAcquireCube("BlueSky", true);
+    GeometryConfig SkyboxCubeConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "SkyboxCube", 0);
+    // Clear out the material name.
+    SkyboxCubeConfig.MaterialName[0] = 0;
+    State->Skybox.Geometry = GeometrySystemAcquireFromConfig(SkyboxCubeConfig, true);
+    State->Skybox.RenderFrameNumber = InvalidIDUInt64;
+    Shader* SkyboxShader = ShaderSystemGet(BuiltinShaderNameSkybox);
+    TextureMap* Maps[1] = {&State->Skybox.CubeMap};
+    if (!CrystalShaderAcquireInstanceResources(SkyboxShader, Maps, &State->Skybox.InstanceID)) {
+        FLFATAL("Unable to acquire shader resources for skybox texture.");
+        return false;
+    }
+
+    // World Meshes
     State->MeshCount = 0;
 
     // Load up a cube configuration, and load geometry from it.
@@ -380,7 +420,7 @@ Bool8 AppCreate(Game* Instance)
     // A test mesh!
     Mesh* CarMesh = &State->Meshes[State->MeshCount];
     Resource CarMeshResource = {0};
-    if (!ResourceSystemLoad("Falcon", RESOURCE_TYPE_MESH, &CarMeshResource)) {
+    if (!ResourceSystemLoad("Falcon", RESOURCE_TYPE_MESH, nullptr, &CarMeshResource)) {
         FLERROR("Failed to load car mesh!");
     } else {
         GeometryConfig* CarConfigs = (GeometryConfig*)CarMeshResource.Data;
@@ -397,7 +437,7 @@ Bool8 AppCreate(Game* Instance)
     // A bigger test mesh
     Mesh* SponzaMesh = &State->Meshes[State->MeshCount];
     Resource SponzaMeshResource = {0};
-    if (!ResourceSystemLoad("sponza", RESOURCE_TYPE_MESH, &SponzaMeshResource)) {
+    if (!ResourceSystemLoad("sponza", RESOURCE_TYPE_MESH, nullptr, &SponzaMeshResource)) {
         FLERROR("Failed to load sponza mesh!");
     } else {
         GeometryConfig* SponzaConfigs = (GeometryConfig*)SponzaMeshResource.Data;
@@ -539,17 +579,25 @@ Bool8 AppRun()
                 Packet.DeltaTime = DeltaTime;
                 
                 // TODO: Read from frame config.
-                Packet.ViewCount = 2;
-                RenderViewPacket Views[2];
+                Packet.ViewCount = 3;
+                RenderViewPacket Views[3];
                 FMZeroMemory(Views, sizeof(RenderViewPacket) * Packet.ViewCount);
                 Packet.Views = Views;
+
+                // Skybox
+                SkyboxPacketData SkyboxData = {};
+                SkyboxData.Skybox = &State->Skybox;
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("Skybox"), &SkyboxData, &Packet.Views[0])) {
+                    FLERROR("Failed to build packet for view 'skybox'.");
+                    return false;
+                }
                 
                 // World
                 MeshPacketData WorldMeshData = {};
                 WorldMeshData.MeshCount = State->MeshCount;
                 WorldMeshData.Meshes = State->Meshes;
                 // TODO: performs a lookup on every frame.
-                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("WorldOpaque"), &WorldMeshData, &Packet.Views[0])) {
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("WorldOpaque"), &WorldMeshData, &Packet.Views[1])) {
                     FLERROR("Failed to build packet for view 'WorldOpaque'.");
                     return false;
                 }
@@ -558,7 +606,7 @@ Bool8 AppRun()
                 MeshPacketData UIMeshData = {};
                 UIMeshData.MeshCount = State->UIMeshCount;
                 UIMeshData.Meshes = State->UIMeshes;
-                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIMeshData, &Packet.Views[1])) {
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIMeshData, &Packet.Views[2])) {
                     FLERROR("Failed to build packet for view 'UI'.");
                     return false;
                 }
@@ -624,6 +672,11 @@ Bool8 AppRun()
     TextureSystemShutdown(State->TextureState);
 
     ResourceSystemShutdown(State->ResourceState);
+
+    // TODO: Temp
+    // TODO: implement skybox destroy.
+    CrystalTextureMapReleaseResources(&State->Skybox.CubeMap);
+    // TODO: end temp
 
     RenderViewSystemShutdown(State->RendererViewState);
 

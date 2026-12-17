@@ -39,10 +39,11 @@ typedef struct ResourceLoader {
      * @brief Loads a resource using this loader.
      * @param Self A pointer to the loader itself.
      * @param Name The name of the resource to be loaded.
+     * @param Parameters Parameters to be passed to the loader, or nullptr.
      * @param Resource A pointer to hold the loaded resource.
      * @returns True on success; otherwise false.
      */
-    Bool8 (*Load)(struct ResourceLoader* Self, const char* Name, Resource* Resource);
+    Bool8 (*Load)(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* Resource);
 
     /**
      * @brief Unloads the given resource. Loader is determined by the resource's assigned loader id.
@@ -84,10 +85,11 @@ FAPI Bool8 ResourceSystemRegisterLoader(ResourceLoader Loader);
  * 
  * @param Name The name of the resource to load.
  * @param Type The type of resource to load.
+ * @param Parameters Parameters to be passed to the loader, or nullptr.
  * @param Resource A pointer to hold the newly-loaded resource.
  * @return True on success; otherwise false.
  */
-FAPI Bool8 ResourceSystemLoad(const char* Name, ResourceType Type, Resource* Resource);
+FAPI Bool8 ResourceSystemLoad(const char* Name, ResourceType Type, void* Parameters, Resource* Resource);
 
 /**
  * @brief Loads a resource of the given name and of a custom type.
@@ -97,7 +99,7 @@ FAPI Bool8 ResourceSystemLoad(const char* Name, ResourceType Type, Resource* Res
  * @param Resource A pointer to hold the newly-loaded resource.
  * @return True on success; otherwise false.
  */
-FAPI Bool8 ResourceSystemLoadCustom(const char* Name, const char* CustomType, Resource* Resource);
+FAPI Bool8 ResourceSystemLoadCustom(const char* Name, const char* CustomType, void* Parameters, Resource* Resource);
 
 /**
  * @brief Unloads the given resource.

@@ -167,7 +167,7 @@ void MaterialSystemShutdown(void* State)
 Material* MaterialSystemAcquire(const char* Name)
 {
     Resource MaterialResource;
-    if (!ResourceSystemLoad(Name, RESOURCE_TYPE_MATERIAL, &MaterialResource))
+    if (!ResourceSystemLoad(Name, RESOURCE_TYPE_MATERIAL, nullptr, &MaterialResource))
     {
         FLERROR("Failed to load material resource, returning nullptr");
         return nullptr;

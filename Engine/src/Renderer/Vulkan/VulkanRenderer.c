@@ -349,13 +349,7 @@ void VulkanRendererShutdown(CrystalBackend* Backend)
     VectorDestroy(Context.GraphicsCommandBuffers);
     Context.GraphicsCommandBuffers = 0;
 
-    // Destroy Render Targets
-    for (UInt32 i = 0; i < Context.Swapchain.ImageCount; ++i)
-    {
-        VulkanRendererRenderTargetDestroy(&Context.WorldRenderTargets[i], true);
-        VulkanRendererRenderTargetDestroy(&Context.Swapchain.RenderTargets[i], true);
-    }
-
+    // Renderpasses
     for (UInt32 i = 0; i < VulkanMaxRegisteredRenderpasses; ++i) {
         if (Context.RegisteredRenderpasses[i].ID != InvalidIDUInt16) {
             VulkanRenderpassDestroy(&Context.RegisteredRenderpasses[i]);
@@ -560,6 +554,9 @@ Bool8 VulkanRendererRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target
     if (DoClearColor)
     {
         FMCopyMemory(ClearValues[BeginInfo.clearValueCount].color.float32, Renderpass->ClearColor.Elements, sizeof(Float32) * 4);
+        BeginInfo.clearValueCount++;
+    } else {
+        // Still add it anyway, but don't bother copying data since it will be ignored.
         BeginInfo.clearValueCount++;
     }
 
@@ -781,16 +778,16 @@ void VulkanRendererTextureCreate(const UInt8* Pixels, Texture* Texture)
     // TODO: Allocator for this bro
     Texture->InternalData = (VulkanImage*)FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
     VulkanImage* Image = (VulkanImage*)Texture->InternalData;
-    UInt32 Size = Texture->Width * Texture->Height * Texture->ChannelCount;
+    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount * (Texture->Type == TEXTURE_TYPE_CUBE ? 6 : 1); // Multiply by 6 for cube maps
 
-    // NOTE: assumes 8 bits p[er channel
+    // NOTE: assumes 8 bits per channel
     VkFormat ImageFormat = VK_FORMAT_R8G8B8A8_UNORM;
 
     // NOTE: Lots of assumptions here, different texture types will require
     // different options here
     VulkanImageCreate(
         &Context,
-        VK_IMAGE_TYPE_2D,
+        Texture->Type,
         Texture->Width,
         Texture->Height,
         ImageFormat,
@@ -801,7 +798,7 @@ void VulkanRendererTextureCreate(const UInt8* Pixels, Texture* Texture)
         VK_IMAGE_ASPECT_COLOR_BIT,
         Image);
 
-    VulkanRendererTextureWriteData(Texture, 0, Size, Pixels);
+    VulkanRendererTextureWriteData(Texture, 0, ImageSize, Pixels);
 
     Texture->Generation++;
 }
@@ -848,7 +845,7 @@ void VulkanRendererTextureCreateWriteable(Texture* Texture) {
     // different options here.
     VulkanImageCreate(
         &Context,
-        VK_IMAGE_TYPE_2D,
+        Texture->Type,
         Texture->Width,
         Texture->Height,
         ImageFormat,
@@ -876,7 +873,7 @@ void VulkanRendererTextureResize(Texture* Texture, UInt32 Width, UInt32 Height) 
         // different options here.
         VulkanImageCreate(
             &Context,
-            VK_IMAGE_TYPE_2D,
+            Texture->Type,
             Width,
             Height,
             ImageFormat,
@@ -895,7 +892,7 @@ void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size
     (void)Offset;
     (void)Size;
     VulkanImage* Image = (VulkanImage*)Texture->InternalData;
-    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount;
+    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount * (Texture->Type == TEXTURE_TYPE_CUBE ? 6 : 1);
 
     VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
 
@@ -915,6 +912,7 @@ void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size
     // Transition the layout from whatever it is currently to optimal for recieving data.
     VulkanImageTransitionLayout(
         &Context,
+        Texture->Type,
         &TemporaryBuffer,
         Image,
         ImageFormat,
@@ -922,11 +920,12 @@ void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
     // Copy the data from the buffer.
-    VulkanImageCopyFromBuffer(&Context, Image, Staging.Handle, &TemporaryBuffer);
+    VulkanImageCopyFromBuffer(&Context, Texture->Type, Image, Staging.Handle, &TemporaryBuffer);
 
     // Transition from optimal for data reciept to shader-read-only optimal layout.
     VulkanImageTransitionLayout(
         &Context,
+        Texture->Type,
         &TemporaryBuffer,
         Image,
         ImageFormat,
@@ -1074,7 +1073,7 @@ const UInt32 BindingIndexUBO = 0;
 // The index of the image sampler binding.
 const UInt32 BindingIndexSampler = 1;
 
-Bool8 VulkanRendererShaderCreate(Shader* Shader, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
+Bool8 VulkanRendererShaderCreate(Shader* Shader, const ShaderConfig* Config, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
 {
     Shader->InternalData = FMAllocate(sizeof(VulkanShader), MEMORY_TAG_RENDERER);
 
@@ -1143,43 +1142,111 @@ Bool8 VulkanRendererShaderCreate(Shader* Shader, Renderpass* Renderpass, UInt8 S
 
     // Zero out arrays and counts.
     FMZeroMemory(ShaderData->Config.DescriptorSets, sizeof(VulkanDescriptorSetConfig) * 2);
+    ShaderData->Config.DescriptorSets[0].SamplerBindingIndex = InvalidIDUInt8;
+    ShaderData->Config.DescriptorSets[1].SamplerBindingIndex = InvalidIDUInt8;
 
     // Attributes array.
     FMZeroMemory(ShaderData->Config.Attributes, sizeof(VkVertexInputAttributeDescription) * VulkanShaderMaxAttributes);
+
+    // Get the uniform counts.
+    ShaderData->GlobalUniformCount = 0;
+    ShaderData->GlobalUniformSamplerCount = 0;
+    ShaderData->InstanceUniformCount = 0;
+    ShaderData->InstanceUniformSamplerCount = 0;
+    ShaderData->LocalUniformCount = 0;
+    UInt32 TotalCount = VectorSize(Config->Uniforms);
+    for (UInt32 i = 0; i < TotalCount; ++i) {
+        switch (Config->Uniforms[i].Scope) {
+            case SHADER_SCOPE_GLOBAL:
+                if (Config->Uniforms[i].Type == SHADER_UNIFORM_TYPE_SAMPLER) {
+                    ShaderData->GlobalUniformSamplerCount++;
+                } else {
+                    ShaderData->GlobalUniformCount++;
+                }
+                break;
+            case SHADER_SCOPE_INSTANCE:
+                if (Config->Uniforms[i].Type == SHADER_UNIFORM_TYPE_SAMPLER) {
+                    ShaderData->InstanceUniformSamplerCount++;
+                } else {
+                    ShaderData->InstanceUniformCount++;
+                }
+                break;
+            case SHADER_SCOPE_LOCAL:
+                ShaderData->LocalUniformCount++;
+                break;
+        }
+    }
 
     // For now, shaders will only ever have these 2 types of descriptor pools.
     ShaderData->Config.PoolSizes[0] = (VkDescriptorPoolSize){VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1024};          // HACK: max number of ubo descriptor sets.
     ShaderData->Config.PoolSizes[1] = (VkDescriptorPoolSize){VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4096};  // HACK: max number of image sampler descriptor sets.
 
-    // Global descriptor set config.
-    VulkanDescriptorSetConfig GlobalDescriptorSetConfig = {0};
-    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].binding = BindingIndexUBO;
-    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorCount = 1;
-    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    GlobalDescriptorSetConfig.Bindings[BindingIndexUBO].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-    GlobalDescriptorSetConfig.BindingCount++;
+    // Global UBO binding is first, if present.
+    if (ShaderData->GlobalUniformCount > 0 || ShaderData->GlobalUniformSamplerCount > 0) {
+        VulkanDescriptorSetConfig* SetConfig =  &ShaderData->Config.DescriptorSets[ShaderData->Config.DescriptorSetCount];
+        
+        // Global UBO binding is first, if present.
+        if (ShaderData->GlobalUniformCount > 0) {
+            UInt8 BindingIndex = SetConfig->BindingCount;
+            SetConfig->Bindings[BindingIndex].binding = BindingIndex;
+            SetConfig->Bindings[BindingIndex].descriptorCount = 1;
+            SetConfig->Bindings[BindingIndex].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            SetConfig->Bindings[BindingIndex].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+            SetConfig->BindingCount++;
+        }
 
-    ShaderData->Config.DescriptorSets[DescriptorSetIndexGlobal] = GlobalDescriptorSetConfig;
-    ShaderData->Config.DescriptorSetCount++;
+        // Add a binding for Samplers if used.
+        if (ShaderData->GlobalUniformSamplerCount > 0) {
+            UInt8 BindingIndex = SetConfig->BindingCount;
+            SetConfig->Bindings[BindingIndex].binding = BindingIndex;
+            SetConfig->Bindings[BindingIndex].descriptorCount = ShaderData->GlobalUniformSamplerCount;  // One descriptor per sampler.
+            SetConfig->Bindings[BindingIndex].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            SetConfig->Bindings[BindingIndex].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+            SetConfig->SamplerBindingIndex = BindingIndex;
+            SetConfig->BindingCount++;
+        }
 
-    if (Shader->UseInstances) {
-        // If using instances, add a second descriptor set.
-        VulkanDescriptorSetConfig InstanceDescriptorSetConfig = {0};
-        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].binding = BindingIndexUBO;
-        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorCount = 1;
-        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        InstanceDescriptorSetConfig.Bindings[BindingIndexUBO].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-        InstanceDescriptorSetConfig.BindingCount++;
-
-        ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance] = InstanceDescriptorSetConfig;
+        // Increment the set counter.
         ShaderData->Config.DescriptorSetCount++;
     }
 
-    // Invalidate all instance states.
-    // TODO: dynamic
-    for (UInt32 i = 0; i < 1024; ++i) {
-        ShaderData->InstanceStates[i].ID = InvalidID;
+    // If using instance uniforms, add a UBO descriptor set.
+    if (ShaderData->InstanceUniformCount > 0 || ShaderData->InstanceUniformSamplerCount > 0) {
+        // In that set, add a binding for UBO if used.
+        VulkanDescriptorSetConfig* SetConfig = &ShaderData->Config.DescriptorSets[ShaderData->Config.DescriptorSetCount];
+
+        if (ShaderData->InstanceUniformCount > 0) {
+            UInt8 BindingIndex = SetConfig->BindingCount;
+            SetConfig->Bindings[BindingIndex].binding = BindingIndex;
+            SetConfig->Bindings[BindingIndex].descriptorCount = 1;
+            SetConfig->Bindings[BindingIndex].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            SetConfig->Bindings[BindingIndex].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+            SetConfig->BindingCount++;
+        }
+
+        // Add a binding for Samplers if used.
+        if (ShaderData->InstanceUniformSamplerCount > 0) {
+            UInt8 BindingIndex = SetConfig->BindingCount;
+            SetConfig->Bindings[BindingIndex].binding = BindingIndex;
+            SetConfig->Bindings[BindingIndex].descriptorCount = ShaderData->InstanceUniformSamplerCount;  // One descriptor per sampler.
+            SetConfig->Bindings[BindingIndex].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            SetConfig->Bindings[BindingIndex].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+            SetConfig->SamplerBindingIndex = BindingIndex;
+            SetConfig->BindingCount++;
+        }
+
+        // Increment the set counter.
+        ShaderData->Config.DescriptorSetCount++;
     }
+
+        // Invalidate all instance states.
+        // TODO: dynamic
+        for (UInt32 i = 0; i < 1024; ++i) {
+            ShaderData->InstanceStates[i].ID = InvalidID;
+        }
+
+    // Keep a copy of the cull mode.
+    ShaderData->Config.CullMode = Config->CullMode;
 
     return true;
 
@@ -1280,28 +1347,6 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
         Offset += Shader->Attributes[i].Size;
     }
 
-    UInt32 UniformCount = VectorSize(Shader->Uniforms);
-    for (UInt32 i = 0; i < UniformCount; ++i) {
-        // For samplers, the descriptor bindings need to be updated. Other types of uniforms don't need anything to be done here.
-        if (Shader->Uniforms[i].Type == SHADER_UNIFORM_TYPE_SAMPLER) {
-            const UInt32 SetIndex = (Shader->Uniforms[i].Scope == SHADER_SCOPE_GLOBAL ? DescriptorSetIndexGlobal : DescriptorSetIndexInstance);
-            VulkanDescriptorSetConfig* SetConfig = &ShaderData->Config.DescriptorSets[SetIndex];
-            if (SetConfig->BindingCount < 2) {
-                // There isn't a binding yet, meaning this is the first sampler to be added.
-                // Create the binding with a single descriptor for this sampler.
-                SetConfig->Bindings[BindingIndexSampler].binding = BindingIndexSampler;  // Always going to be the second one.
-                SetConfig->Bindings[BindingIndexSampler].descriptorCount = 1;              // Default to 1, will increase with each sampler added to the appropriate level.
-                SetConfig->Bindings[BindingIndexSampler].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-                SetConfig->Bindings[BindingIndexSampler].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-                SetConfig->BindingCount++;
-            } else {
-                // There is already a binding for samplers, so just add a descriptor to it.
-                // Take the current descriptor count as the location and increment the number of descriptors.
-                SetConfig->Bindings[BindingIndexSampler].descriptorCount++;
-            }
-        }
-    }
-
     // Descriptor pool.
     VkDescriptorPoolCreateInfo PoolInfo = {0};
     PoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -1366,6 +1411,7 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
         StageCreateInfos,
         Viewport,
         Scissor,
+        ShaderData->Config.CullMode,
         false,
         true,
         Shader->PushConstantRangeCount,
@@ -1498,11 +1544,11 @@ Bool8 VulkanRendererShaderApplyGlobals(Shader* Shader) {
 }
 
 Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
-    if (!Shader->UseInstances) {
+    VulkanShader* ShaderData = Shader->InternalData;
+    if (ShaderData->InstanceUniformCount < 1 && ShaderData->InstanceUniformSamplerCount < 1) {
         FLERROR("This shader does not use instances.");
         return false;
     }
-    VulkanShader* ShaderData = Shader->InternalData;
     UInt32 ImageIndex = Context.ImageIndex;
     VkCommandBuffer CommandBuffer = Context.GraphicsCommandBuffers[ImageIndex].Handle;
 
@@ -1510,7 +1556,6 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
     VulkanShaderInstanceState* ObjectState = &ShaderData->InstanceStates[Shader->BoundInstanceID];
     VkDescriptorSet ObjectDescriptorState = ObjectState->DescriptorSetState.DescriptorSets[ImageIndex];
 
-    // TODO: if needs update
     if (NeedsUpdate) {
         VkWriteDescriptorSet DescriptorWrites[2];  // Always a max of 2 descriptor sets.
         FMZeroMemory(DescriptorWrites, sizeof(VkWriteDescriptorSet) * 2);
@@ -1518,35 +1563,37 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
         UInt32 DescriptorIndex = 0;
 
         // Descriptor 0 - Uniform buffer
-        // Only do this if the descriptor has not yet been updated.
-        UInt8* InstanceUBOGeneration = &(ObjectState->DescriptorSetState.DescriptorStates[DescriptorIndex].Generations[ImageIndex]);
-        // TODO: determine if update is required.
-        if (*InstanceUBOGeneration == InvalidIDUInt8 /*|| *global_ubo_generation != material->generation*/) {
-            VkDescriptorBufferInfo BufferInfo;
-            BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
-            BufferInfo.offset = ObjectState->Offset;
-            BufferInfo.range = Shader->UBOStride;
+        if (ShaderData->InstanceUniformCount > 0) {
+            // Only do this if the descriptor has not yet been updated.
+            UInt8* InstanceUBOGeneration = &(ObjectState->DescriptorSetState.DescriptorStates[DescriptorIndex].Generations[ImageIndex]);
+            // TODO: determine if update is required.
+            if (*InstanceUBOGeneration == InvalidIDUInt8 /*|| *global_ubo_generation != material->generation*/) {
+                VkDescriptorBufferInfo BufferInfo;
+                BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
+                BufferInfo.offset = ObjectState->Offset;
+                BufferInfo.range = Shader->UBOStride;
 
-            VkWriteDescriptorSet UBODescriptor = {0};
-            UBODescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            UBODescriptor.dstSet = ObjectDescriptorState;
-            UBODescriptor.dstBinding = DescriptorIndex;
-            UBODescriptor.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-            UBODescriptor.descriptorCount = 1;
-            UBODescriptor.pBufferInfo = &BufferInfo;
+                VkWriteDescriptorSet UBODescriptor = {0};
+                UBODescriptor.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                UBODescriptor.dstSet = ObjectDescriptorState;
+                UBODescriptor.dstBinding = DescriptorIndex;
+                UBODescriptor.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+                UBODescriptor.descriptorCount = 1;
+                UBODescriptor.pBufferInfo = &BufferInfo;
 
-            DescriptorWrites[DescriptorCount] = UBODescriptor;
-            DescriptorCount++;
+                DescriptorWrites[DescriptorCount] = UBODescriptor;
+                DescriptorCount++;
 
-            // Update the frame generation. In this case it is only needed once since this is a buffer.
-            *InstanceUBOGeneration = 1;  // material->generation; TODO: some generation from... somewhere
+                // Update the frame generation. In this case it is only needed once since this is a buffer.
+                *InstanceUBOGeneration = 1;  // material->generation; TODO: some generation from... somewhere
+            }
+            DescriptorIndex++;
         }
-        DescriptorIndex++;
 
-        // Samplers will always be in the binding. If the binding count is less than 2, there are no samplers.
-        if (ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].BindingCount > 1) {
-            // Iterate samplers.
-            UInt32 TotalSamplerCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[BindingIndexSampler].descriptorCount;
+        // Iterate samplers.
+        if (ShaderData->InstanceUniformSamplerCount > 0) {
+            UInt8 SamplerBindingIndex = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].SamplerBindingIndex;
+            UInt32 TotalSamplerCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[SamplerBindingIndex].descriptorCount;
             UInt32 UpdateSamplerCount = 0;
             VkDescriptorImageInfo ImageInfos[VulkanShaderMaxGlobalTextures];
             for (UInt32 i = 0; i < TotalSamplerCount; ++i) {
@@ -1675,7 +1722,8 @@ Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, TextureMap** 
     }
 
     VulkanShaderInstanceState* InstanceStates = &ShaderData->InstanceStates[*InstanceID];
-    UInt32 InstanceTextureCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[BindingIndexSampler].descriptorCount;
+    UInt8 SamplerBindingIndex = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].SamplerBindingIndex;
+    UInt32 InstanceTextureCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[SamplerBindingIndex].descriptorCount;
     // Wipe out the memory for the entire array, even if it isn't all used.
     InstanceStates->InstanceTextureMaps = FMAllocate(sizeof(TextureMap*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
     Texture* DefaultTexture = TextureSystemGetDefault();
@@ -1689,10 +1737,14 @@ Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, TextureMap** 
     }
 
     // Allocate some space in the UBO - by the stride, not the size.
+    
     UInt64 Size = Shader->UBOStride;
-    if (!VulkanBufferAllocate(&ShaderData->UniformBuffer, Size, &InstanceStates->Offset)) {
-        FLERROR("VulkanRendererShaderAcquireResources failed to acquire ubo space");
-        return false;
+
+    if (Size > 0) {
+        if (!VulkanBufferAllocate(&ShaderData->UniformBuffer, Size, &InstanceStates->Offset)) {
+            FLERROR("VulkanRendererShaderAcquireResources failed to acquire ubo space");
+            return false;
+        }
     }
 
     VulkanShaderDescriptorSetState* SetState = &InstanceStates->DescriptorSetState;
@@ -1794,7 +1846,7 @@ Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanS
 {
     (void)Shader;
     Resource BinaryResource;
-    if (!ResourceSystemLoad(Config.FileName, RESOURCE_TYPE_BINARY, &BinaryResource))
+    if (!ResourceSystemLoad(Config.FileName, RESOURCE_TYPE_BINARY, nullptr, &BinaryResource))
     {
         FLERROR("Unable to read shader module: '%s'", Config.FileName);
         return false;
@@ -1876,7 +1928,11 @@ void VulkanRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stenci
     VkAttachmentDescription DepthAttachment = {0};
     DepthAttachment.format = Context.Device.DepthFormat;
     DepthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    DepthAttachment.loadOp = DoClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+    if (HasPreviousPass) {
+            DepthAttachment.loadOp = DoClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        } else {
+            DepthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        }
     DepthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     DepthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     DepthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;

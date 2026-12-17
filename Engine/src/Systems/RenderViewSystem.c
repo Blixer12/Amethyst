@@ -9,6 +9,7 @@
 // TODO: temporary - make factory and register instead.
 #include "Renderer/Views/RenderViewWorld.h"
 #include "Renderer/Views/RenderViewUI.h"
+#include "Renderer/Views/RenderViewSkybox.h"
 
 typedef struct RenderViewSystemState {
     Hashtable Lookup;
@@ -135,6 +136,12 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
         View->OnCreate = RenderViewUIOnCreate;
         View->OnDestroy = RenderViewUIOnDestroy;
         View->OnResize = RenderViewUIOnResize;
+    } else if (Config->Type == RENDERER_VIEW_KNOWN_TYPE_SKYBOX) {
+        View->OnBuildPacket = RenderViewSkyboxOnBuildPacket;  // For building the packet
+        View->OnRender = RenderViewSkyboxOnRender;              // For rendering the packet
+        View->OnCreate = RenderViewSkyboxOnCreate;
+        View->OnDestroy = RenderViewSkyboxOnDestroy;
+        View->OnResize = RenderViewSkyboxOnResize;
     }
 
     // Call the on create
@@ -186,6 +193,6 @@ Bool8 RenderViewSystemOnRender(const RenderView* View, const RenderViewPacket* P
         return View->OnRender(View, Packet, FrameNumber, RenderTargetIndex);
     }
 
-    FLERROR("RenderViewSystemOnRender requires valid pointers to a view and a packet.");
+    FLERROR("RenderViewSystemOnRender requires a valid pointer to the data.");
     return false;
 }

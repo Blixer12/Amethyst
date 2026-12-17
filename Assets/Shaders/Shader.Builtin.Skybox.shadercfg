@@ -1,0 +1,26 @@
+# Amethyst shader config file (Kohi but w/ ini sections practically)
+
+[Info]
+Version = 1.0
+CullMode = Front
+Name = Shader.Builtin.Skybox
+Renderpass = Renderpass.Builtin.Skybox
+Stages = Vertex, Fragment
+StageFiles = Shaders/Builtin.SkyboxShader.vert.spv, Shaders/Builtin.SkyboxShader.frag.spv
+UseInstance = True
+UseLocal = False
+
+# Attributes: Type, Name
+[Attributes]
+Attribute = Vec3, InPosition
+Attribute = Vec3, InNormal
+Attribute = Vec2, InTextureCoordinates
+Attribute = Vec4, InColor
+Attribute = Vec4, InTangent
+
+# Uniforms: Type, Scope, Name
+# NOTE: For Scope: 0 = Global, 1 = Instance, 2 = Local
+[Uniforms]
+Uniform = Mat4, 0, Projection
+Uniform = Mat4, 0, View
+Uniform = Sampler, 1, CubeTexture

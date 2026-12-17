@@ -330,7 +330,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
     VulkanImage* Image = FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
     VulkanImageCreate(
         Context,
-        VK_IMAGE_TYPE_2D,
+        TEXTURE_TYPE_2D,
         SwapchainExtent.width,
         SwapchainExtent.height,
         Context->Device.DepthFormat,

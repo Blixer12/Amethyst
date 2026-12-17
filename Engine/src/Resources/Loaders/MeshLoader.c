@@ -50,7 +50,8 @@ Bool8 LoadFsmFile(FileHandle* FsmFile, GeometryConfig** OutGeometriesVector);
 Bool8 WriteFsmFile(const char* Path, const char* Name, UInt32 GeometryCount, GeometryConfig* Geometries);
 Bool8 WriteFmtFile(const char* MaterialFilePah, MaterialConfig* Config);
 
-Bool8 MeshLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* OutResource) {
+Bool8 MeshLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* OutResource) {
+    (void)Parameters;
     if (!Self || !Name || !OutResource) {
         return false;
     }

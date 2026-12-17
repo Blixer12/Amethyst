@@ -36,4 +36,20 @@ then
 echo "Error:"$ERRORLEVEL && exit
 fi
 
+echo "Assets/Shaders/Builtin.SkyboxShader.vert.glsl -> Assets/Shaders/Builtin.SkyboxShader.vert.spv"
+$VULKAN_SDK/bin/glslc -fshader-stage=vert Assets/Shaders/Builtin.SkyboxShader.vert.glsl -o Assets/Shaders/Builtin.SkyboxShader.vert.spv
+ERRORLEVEL=$?
+if [ $ERRORLEVEL -ne 0 ]
+then
+echo "Error:"$ERRORLEVEL && exit
+fi
+
+echo "Assets/Shaders/Builtin.SkyboxShader.frag.glsl -> Assets/Shaders/Builtin.SkyboxShader.frag.spv"
+$VULKAN_SDK/bin/glslc -fshader-stage=frag Assets/Shaders/Builtin.SkyboxShader.frag.glsl -o Assets/Shaders/Builtin.SkyboxShader.frag.spv
+ERRORLEVEL=$?
+if [ $ERRORLEVEL -ne 0 ]
+then
+echo "Error:"$ERRORLEVEL && exit
+fi
+
 echo "Done."

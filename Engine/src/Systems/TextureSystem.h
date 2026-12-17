@@ -63,6 +63,27 @@ void TextureSystemShutdown(void* State);
 Texture* TextureSystemAcquire(const char* Name, Bool8 AutoRelease);
 
 /**
+ * @brief Attempts to acquire a cubemap texture with the given name. If it has not yet been loaded,
+ * this triggers it to load. If the texture is not found, a pointer to the default texture
+ * is returned. If the texture _is_ found and loaded, its reference counter is incremented.
+ * Requires textures with name as the base, one for each side of a cube, in the following order:
+ * - Name_+X Front
+ * - Name_-X Back
+ * - Name_+Y Up
+ * - Name_-Y Down
+ * - Name_+Z Right
+ * - Name_-Z Left
+ *
+ * For example, "skybox_+X.png", "skybox_-X.png", etc. where name is "skybox".
+ *
+ * @param Name The name of the texture to find. Used as a base string for actual texture names.
+ * @param AutoRelease Indicates if the texture should auto-release when its reference count is 0.
+ * Only takes effect the first time the texture is acquired.
+ * @return A pointer to the loaded texture. Can be a pointer to the default texture if not found.
+ */
+Texture* TextureSystemAcquireCube(const char* Name, Bool8 AutoRelease);
+
+/**
  * @brief Releases a texture with the given name. Ignores non-existant textures.
  * Decreases the reference counter by 1. If the reference counter reaches 0 and
  * AutoRelease was set to true, the texture is unloaded, releasing internal resources.

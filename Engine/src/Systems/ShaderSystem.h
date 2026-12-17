@@ -85,13 +85,6 @@ typedef struct Shader {
     UInt32 ID;
 
     char* Name;
-    /**
-     * @brief Indicates if the shader uses instances. If not, it is assumed
-     * that only global uniforms and samplers are used.
-     */
-    Bool8 UseInstances;
-    /** @brief Indicates if locals are used (typically for model matrices, etc.).*/
-    Bool8 UseLocals;
 
     /**
      * @brief The amount of bytes that are required for UBO alignment.

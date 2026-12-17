@@ -18,9 +18,9 @@
  * @brief Creates a new Vulkan image.
  * 
  * @param Context A pointer to the Vulkan context.
- * @param ImageType The type of image.
- * @param Width The width of the image.
- * @param Height The height of the image.
+ * @param Type The type of texture. Provides hints to creation.
+ * @param Width The width of the image. For cubemaps, this is for each side of the cube.
+ * @param Height The height of the image. For cubemaps, this is for each side of the cube.
  * @param Format The format of the image.
  * @param Tiling The image tiling mode.
  * @param Usage The image usage.
@@ -31,7 +31,7 @@
  */
 void VulkanImageCreate(
     VulkanContext* Context,
-    VkImageType ImageType,
+    TextureType Type,
     UInt32 Width,
     UInt32 Height,
     VkFormat Format,
@@ -47,12 +47,14 @@ void VulkanImageCreate(
  * @brief Creates a view for the given image.
  * 
  * @param Context A pointer to the Vulkan context.
+ * @param Type The type of texture. Provides hints to creation.
  * @param Format The image format.
  * @param Image A pointer to the image to associate the view with.
  * @param AspectFlags Aspect flags to be used when creating the view, if applicable.
  */
 void VulkanImageViewCreate(
     VulkanContext* Context,
+    TextureType Type,
     VkFormat Format,
     VulkanImage* Image,
     VkImageAspectFlags AspectFlags);
@@ -61,6 +63,7 @@ void VulkanImageViewCreate(
  * @brief Transitions the provided image from OldLayout to NewLayout.
  * 
  * @param Context A pointer to the Vulkan context.
+ * @param Type The type of texture. Provides hints to creation.
  * @param CommandBuffer A pointer to the command buffer to be used.
  * @param Image A pointer to the image whose layout will be transitioned.
  * @param Format The image format.
@@ -69,6 +72,7 @@ void VulkanImageViewCreate(
  */
 void VulkanImageTransitionLayout(
     VulkanContext* Context,
+    TextureType Type,
     VulkanCommandBuffer* CommandBuffer,
     VulkanImage* Image,
     VkFormat Format,
@@ -78,12 +82,14 @@ void VulkanImageTransitionLayout(
 /**
  * Copies data in the buffer to the provided image
  * @param Context The Vulkan context
+ * @param Type The type of texture. Provides hints to creation.
  * @param Image the image to copy the buffers data to
  * @param Buffer The buffer whose data will be copied
  * @param CommandBuffer A pointer to the command buffer to be used.
  */
 void VulkanImageCopyFromBuffer(
     VulkanContext* Context,
+    TextureType Type,
     VulkanImage* Image,
     VkBuffer Buffer,
     VulkanCommandBuffer* CommandBuffer);

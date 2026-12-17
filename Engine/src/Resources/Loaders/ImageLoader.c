@@ -15,16 +15,18 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "Vendor/StbImage.h"
 
-Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* Resource)
+Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* Resource)
 {
     if (!Self || !Name || !Resource)
     {
         return false;
     }
 
+    ImageResourceParams* TypedParams = (ImageResourceParams*)Parameters;
+
     char* FormatString = "%s/%s/%s%s";  // No subfolders still...
     const Int32 RequiredChannelCount = 4; // Standard RGBA, practically used everywhere!
-    stbi_set_flip_vertically_on_load(true); // The memory of a image is fliped in memory by default (idk why, but it is a fun fact!)
+    stbi_set_flip_vertically_on_load(TypedParams->FlipY); // The memory of a image is fliped in memory by default (idk why, but it is a fun fact!)
     char FullFilePath[4096]; // Probably wont overflow (unless you SERIOUSLY use a BUNCH of subfolders!)
 
     // Try different extensions.
@@ -56,18 +58,6 @@ Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* R
         &ChannelCount,
         RequiredChannelCount);
 
-    // // Check for a failure reason. If there is one, abort, clear memory if allocated, return false.
-    //const char* FailReason = stbi_failure_reason();
-    //if (FailReason)
-    //{
-    //   FLERROR("Image resource loader failed to load file '%s': %s", FullFilePath, FailReason);
-    //   stbi__err(0, 0);
-    //
-    //   if (Data) stbi_image_free(Data);
-    //
-    //   return false;
-    //}
-
     if (!Data)
     {
         FLERROR("Image resource loader failed to load file '%s'", FullFilePath);
@@ -92,6 +82,7 @@ Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* R
 
 void ImageLoaderUnload(struct ResourceLoader* Self, Resource* Resource)
 {
+    stbi_image_free(((ImageResourceData*)Resource->Data)->Pixels);
     if (!ResourceUnload(Self, Resource, MEMORY_TAG_TEXTURE))
     {
         FLWARN("ImageLoaderUnload called w/ nullptr for self or resource");

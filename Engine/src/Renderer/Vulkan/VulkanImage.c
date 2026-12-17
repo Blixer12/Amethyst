@@ -7,7 +7,7 @@
 
 void VulkanImageCreate(
     VulkanContext* Context,
-    VkImageType ImageType,
+    TextureType Type,
     UInt32 Width,
     UInt32 Height,
     VkFormat Format,
@@ -18,25 +18,34 @@ void VulkanImageCreate(
     VkImageAspectFlags ViewAspectFlags,
     VulkanImage* Image)
     {
-        (void)ImageType;
+        // Copy the width and height into the image structure for later use.
         Image->Width = Width;
         Image->Height = Height;
 
         // Creation info.
         VkImageCreateInfo ImageCreateInfo = {0};
         ImageCreateInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-        ImageCreateInfo.imageType = VK_IMAGE_TYPE_2D;
+            switch (Type) {
+            default:
+            case TEXTURE_TYPE_2D:
+            case TEXTURE_TYPE_CUBE:  // Intentional, there is no cube image type.
+                ImageCreateInfo.imageType = VK_IMAGE_TYPE_2D;
+                break;
+        }
         ImageCreateInfo.extent.width = Width;
         ImageCreateInfo.extent.height = Height;
-        ImageCreateInfo.extent.depth = 1;  // TODO: Support configurable depth.
-        ImageCreateInfo.mipLevels = 4;     // TODO: Support mip mapping
-        ImageCreateInfo.arrayLayers = 1;   // TODO: Support number of layers in the image.
+        ImageCreateInfo.extent.depth = 1;                                  // TODO: Support configurable depth.
+        ImageCreateInfo.mipLevels = 4;                                     // TODO: Support mip mapping
+        ImageCreateInfo.arrayLayers = Type == TEXTURE_TYPE_CUBE ? 6 : 1;   // TODO: Support number of layers in the image.
         ImageCreateInfo.format = Format;
         ImageCreateInfo.tiling = Tiling;
         ImageCreateInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         ImageCreateInfo.usage = Usage;
         ImageCreateInfo.samples = VK_SAMPLE_COUNT_1_BIT;          // TODO: Configurable sample count.
         ImageCreateInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;  // TODO: Configurable sharing mode.
+            if (Type == TEXTURE_TYPE_CUBE) {
+            ImageCreateInfo.flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
+        }
 
         VK_CHECK(vkCreateImage(Context->Device.LogicalDevice, &ImageCreateInfo, Context->Allocator, &Image->Handle));
 
@@ -60,12 +69,13 @@ void VulkanImageCreate(
         if (CreateView)
         {
             Image->View = 0;
-            VulkanImageViewCreate(Context, Format, Image, ViewAspectFlags);
+            VulkanImageViewCreate(Context, Type, Format, Image, ViewAspectFlags);
         }
     }
 
 void VulkanImageViewCreate(
     VulkanContext* Context,
+    TextureType Type,
     VkFormat Format,
     VulkanImage* Image,
     VkImageAspectFlags AspectFlags)
@@ -73,7 +83,15 @@ void VulkanImageViewCreate(
         VkImageViewCreateInfo ViewCreateInfo = {0};
         ViewCreateInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
         ViewCreateInfo.image = Image->Handle;
-        ViewCreateInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;  // TODO: Make configurable.
+        switch (Type) {
+            case TEXTURE_TYPE_CUBE:
+                ViewCreateInfo.viewType = VK_IMAGE_VIEW_TYPE_CUBE;
+                break;
+            default:
+            case TEXTURE_TYPE_2D:
+                ViewCreateInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+                break;
+        }
         ViewCreateInfo.format = Format;
         ViewCreateInfo.subresourceRange.aspectMask = AspectFlags;
 
@@ -81,13 +99,14 @@ void VulkanImageViewCreate(
         ViewCreateInfo.subresourceRange.baseMipLevel = 0;
         ViewCreateInfo.subresourceRange.levelCount = 1;
         ViewCreateInfo.subresourceRange.baseArrayLayer = 0;
-        ViewCreateInfo.subresourceRange.layerCount = 1;
+        ViewCreateInfo.subresourceRange.layerCount = Type == TEXTURE_TYPE_CUBE ? 6 : 1;
 
         VK_CHECK(vkCreateImageView(Context->Device.LogicalDevice, &ViewCreateInfo, Context->Allocator, &Image->View));
     }
 
 void VulkanImageTransitionLayout(
     VulkanContext* Context,
+    TextureType Type,
     VulkanCommandBuffer* CommandBuffer,
     VulkanImage* Image,
     VkFormat Format,
@@ -107,7 +126,7 @@ void VulkanImageTransitionLayout(
         Barrier.subresourceRange.baseMipLevel = 0;
         Barrier.subresourceRange.levelCount = 1;
         Barrier.subresourceRange.baseArrayLayer = 0;
-        Barrier.subresourceRange.layerCount = 1;
+        Barrier.subresourceRange.layerCount = Type == TEXTURE_TYPE_CUBE ? 6 : 1;
 
         VkPipelineStageFlags SourceStage;
         VkPipelineStageFlags DestinationStage;
@@ -148,6 +167,7 @@ void VulkanImageTransitionLayout(
 
 void VulkanImageCopyFromBuffer(
     VulkanContext* Context,
+    TextureType Type,
     VulkanImage* Image,
     VkBuffer Buffer,
     VulkanCommandBuffer* CommandBuffer) {
@@ -164,7 +184,7 @@ void VulkanImageCopyFromBuffer(
         Region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         Region.imageSubresource.mipLevel = 0;
         Region.imageSubresource.baseArrayLayer = 0;
-        Region.imageSubresource.layerCount = 1;
+        Region.imageSubresource.layerCount = Type == TEXTURE_TYPE_CUBE ? 6 : 1;
 
         Region.imageExtent.width = Image->Width;
         Region.imageExtent.height = Image->Height;

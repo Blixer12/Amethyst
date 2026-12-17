@@ -18,6 +18,7 @@ Bool8 VulkanGraphicsPipelineCreate(
     VkPipelineShaderStageCreateInfo* Stages,
     VkViewport Viewport,
     VkRect2D Scissor,
+    FaceCullMode CullMode,
     Bool8 IsWireframe,
     Bool8 DepthTestEnable,
     UInt32 PushConstantRangeCount,
@@ -36,7 +37,24 @@ Bool8 VulkanGraphicsPipelineCreate(
     RasterizerCreateInfo.depthClampEnable = VK_FALSE;
     RasterizerCreateInfo.polygonMode = IsWireframe ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
     RasterizerCreateInfo.lineWidth = 1.0f;
-    RasterizerCreateInfo.cullMode = VK_CULL_MODE_BACK_BIT;
+    switch (CullMode)
+    {
+        case FACE_CULL_MODE_NONE:
+            RasterizerCreateInfo.cullMode = VK_CULL_MODE_NONE;
+            break;
+        case FACE_CULL_MODE_FRONT:
+            RasterizerCreateInfo.cullMode = VK_CULL_MODE_FRONT_BIT;
+            break;
+        case FACE_CULL_MODE_BACK:
+            RasterizerCreateInfo.cullMode = VK_CULL_MODE_BACK_BIT;
+            break;
+        case FACE_CULL_MODE_FRONT_AND_BACK:
+            RasterizerCreateInfo.cullMode = VK_CULL_MODE_FRONT_AND_BACK;
+            break;
+        default:
+            FLERROR("VulkanGraphicsPipelineCreate: Invalid cull mode specified.");
+            return false;
+    }
     RasterizerCreateInfo.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
     RasterizerCreateInfo.depthBiasEnable = VK_FALSE;
     RasterizerCreateInfo.depthBiasConstantFactor = 0.0f;

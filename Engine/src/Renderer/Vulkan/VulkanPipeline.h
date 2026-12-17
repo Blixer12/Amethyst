@@ -30,8 +30,9 @@
  * @param Stages An array of stages.
  * @param Viewport The viewport configuration.
  * @param Scissor The scissor configuration.
+ * @param CullMode The face cull mode.
  * @param IsWireframe Indicates if this pipeline should use wireframe mode.
- * @param DepthTestEnable Indicates if depth testing is enabled for this pipeline/
+ * @param DepthTestEnable Indicates if depth testing is enabled for this pipeline.
  * @param Pipeline A pointer to hold the newly-created pipeline.
  * @return True on success; otherwise false.
  */
@@ -47,6 +48,7 @@ Bool8 VulkanGraphicsPipelineCreate(
     VkPipelineShaderStageCreateInfo* Stages,
     VkViewport Viewport,
     VkRect2D Scissor,
+    FaceCullMode CullMode,
     Bool8 IsWireframe,
     Bool8 DepthTestEnable,
     UInt32 PushConstantRangeCount,

@@ -114,8 +114,6 @@ Bool8 ShaderSystemCreate(const ShaderConfig* Config) {
     }
     ShaderPtr->State = SHADER_STATE_NOT_CREATED;
     ShaderPtr->Name = StringDuplicate(Config->Name);
-    ShaderPtr->UseInstances = Config->UseInstances;
-    ShaderPtr->UseLocals = Config->UseLocal;
     ShaderPtr->PushConstantRangeCount = 0;
     FMZeroMemory(ShaderPtr->PushConstantRanges, sizeof(Range) * 32);
     ShaderPtr->BoundInstanceID = InvalidID;
@@ -156,7 +154,7 @@ Bool8 ShaderSystemCreate(const ShaderConfig* Config) {
         return false;
     }
 
-    if (!CrystalShaderCreate(ShaderPtr, Renderpass, Config->StageCount, (const char**)Config->StageFilenames, Config->Stages)) {
+    if (!CrystalShaderCreate(ShaderPtr, Config, Renderpass, Config->StageCount, (const char**)Config->StageFilenames, Config->Stages)) {
         FLERROR("Error creating shader.");
         return false;
     }
@@ -383,11 +381,6 @@ Bool8 AddAttribute(Shader* Shader, const ShaderAttributeConfig* Config) {
 }
 
 Bool8 AddSampler(Shader* Shader, ShaderUniformConfig* Config) {
-    if (Config->Scope == SHADER_SCOPE_INSTANCE && !Shader->UseInstances) {
-        FLERROR("AddSampler cannot add an instance sampler for a shader that does not use instances.");
-        return false;
-    }
-
     // Samples can't be used for push constants.
     if (Config->Scope == SHADER_SCOPE_LOCAL) {
         FLERROR("AddSampler cannot add a sampler at local scope.");
@@ -496,10 +489,6 @@ Bool8 UniformAdd(Shader* Shader, const char* UniformName, UInt32 Size, ShaderUni
                                                   : Shader->UBOSize;
         Entry.Size = IsSampler ? 0 : Size;
     } else {
-        if (Entry.Scope == SHADER_SCOPE_LOCAL && !Shader->UseLocals) {
-            FLERROR("Cannot add a locally-scoped uniform for a shader that does not support locals.");
-            return false;
-        }
         // Push a new aligned range (align to 4, as required by Vulkan spec)
         Entry.SetIndex = InvalidIDUInt8;
         Range Range = GetAlignedRange(Shader->PushConstantSize, Size, 4);

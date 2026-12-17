@@ -71,6 +71,16 @@ typedef enum TextureFlag {
 typedef UInt8 TextureFlagBits;
 
 /**
+ * @brief Represents various types of textures.
+ */
+typedef enum TextureType {
+    /** @brief A standard two-dimensional texture. */
+    TEXTURE_TYPE_2D,
+    /** @brief A cube texture, used for cubemaps. */
+    TEXTURE_TYPE_CUBE
+} TextureType;
+
+/**
  * @brief A structure to hold image resource data. 
  */
 typedef struct ImageResourceData {
@@ -84,12 +94,32 @@ typedef struct ImageResourceData {
     UInt8* Pixels;
 } ImageResourceData;
 
+/** @brief Parameters used when loading an image. */
+typedef struct ImageResourceParams {
+    /** @brief Indicates if the image should be flipped on the y-axis when loaded. */
+    Bool8 FlipY;
+} ImageResourceParams;
+
+/** @brief Determines face culling mode during rendering. */
+typedef enum FaceCullMode {
+    /** @brief No faces are culled. */
+    FACE_CULL_MODE_NONE = 0x0,
+    /** @brief Only front faces are culled. */
+    FACE_CULL_MODE_FRONT = 0x1,
+    /** @brief Only back faces are culled. */
+    FACE_CULL_MODE_BACK = 0x2,
+    /** @brief Both front and back faces are culled. */
+    FACE_CULL_MODE_FRONT_AND_BACK = 0x3
+} FaceCullMode;
+
 /**
  * @brief Represents a texture.
  */
 typedef struct Texture {
     /** @brief The unique texture identifier. */
     UInt32 ID;
+    /** @brief The texture type. */
+    TextureType Type;
     /** @brief The texture width. */
     UInt32 Width;
     /** @brief The texture height. */
@@ -116,6 +146,8 @@ typedef enum TextureUse {
     TEXTURE_USE_MAP_SPECULAR = 0x02,
     /** @brief The texture is used as a normal map. */
     TEXTURE_USE_MAP_NORMAL = 0x03,
+    /** @brief The texture is used as a cube map. */
+    TEXTURE_USE_MAP_CUBEMAP = 0x04,
 } TextureUse;
 
 /** @brief Represents supported texture filtering modes. */
@@ -253,6 +285,14 @@ typedef struct Mesh {
     Transform Transform;
 } Mesh;
 
+typedef struct Skybox {
+    TextureMap CubeMap;
+    Geometry* Geometry;
+    UInt32 InstanceID;
+    /** @brief Synced to the renderer's current frame number when the material has been applied that frame. */
+    UInt64 RenderFrameNumber;
+} Skybox;
+
 // --------
 //  Shader
 // --------
@@ -347,10 +387,8 @@ typedef struct ShaderConfig {
     /** @brief The name of the shader to be created. */
     char* Name;
     
-    /** @brief Indicates if the shader uses instance-level uniforms. */
-    Bool8 UseInstances;
-    /** @brief Indicates if the shader uses local-level uniforms. */
-    Bool8 UseLocal;
+    /** @brief The face cull mode to be used. Default is BACK if not supplied. */
+    FaceCullMode CullMode;
 
     /** @brief The count of attributes. */
     UInt8 AttributeCount;

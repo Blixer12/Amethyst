@@ -15,7 +15,7 @@
 [INFO]:  Searching for layer: VK_LAYER_KHRONOS_validation...
 [INFO]:  Found.
 [INFO]:  All required validation layers are present.
-[WARN]:  Removing layer VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\amdvlk.inf_amd64_1d6da6c2496b97d2\amd-vulkan64.json) because it is a duplicate of VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\u0206089.inf_amd64_5593d468e2fdf941\B026794\amd-vulkan64.json)
+[WARN]:  Removing layer VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\u0206915.inf_amd64_2b41ab7601ecf671\B026884\amd-vulkan64.json) because it is a duplicate of VK_LAYER_AMD_switchable_graphics (C:\windows\System32\DriverStore\FileRepository\amdvlk.inf_amd64_0500ea44e455ca2d\amd-vulkan64.json)
 [INFO]:  Vulkan Instance created
 [DEBUG]: Vulkan debugger created.
 [DEBUG]: Creating Vulkan surface...
@@ -42,8 +42,8 @@
 [DEBUG]: Compute Family Index:  0
 [DEBUG]: GPU [AMD Radeon(TM) Graphics] calculated system score evaluation: 3407
 [INFO]:  --> Successfully elected physical system GPU: AMD Radeon RX 9060 XT (Type: Discrete, Score: 4308)
-[INFO]:  GPU Driver version: 2.0.416
-[INFO]:  Vulkan API version: 1.4.359
+[INFO]:  GPU Driver version: 2.0.424
+[INFO]:  Vulkan API version: 1.4.367
 [DEBUG]: Shared System memory: 15.46 GB
 [DEBUG]: Local GPU memory: 15.92 GB
 [DEBUG]: Creating logical device...
@@ -56,23 +56,25 @@
 [DEBUG]: Vulkan command buffers created successfully.
 [INFO]:  Vulkan renderer initialized successfully
 [DEBUG]: Graphics pipeline created
+[WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
+[DEBUG]: Graphics pipeline created
 [DEBUG]: Graphics pipeline created
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 0.00 Bytes
-  ARRAY           : 4.00 KB
-  VECTOR          : 1.41 KB
-  HASHTABLE       : 4.00 KB
+  ARRAY           : 5.75 KB
+  VECTOR          : 1.73 KB
+  HASHTABLE       : 6.00 KB
   DICT            : 0.00 Bytes
   RING_QUEUE      : 0.00 Bytes
   BST             : 0.00 Bytes
-  STRING          : 9.51 KB
-  APPLICATION     : 3.11 KB
+  STRING          : 9.60 KB
+  APPLICATION     : 3.17 KB
   JOB             : 0.00 Bytes
-  TEXTURE         : 3.50 KB
+  TEXTURE         : 3.53 KB
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
-  RENDERER        : 3.37 MB
+  RENDERER        : 3.56 MB
   GAME            : 16.00 Bytes
   TRANSFORM       : 0.00 Bytes
   ENTITY          : 0.00 Bytes
@@ -81,3 +83,11 @@
   RESOURCE        : 0.00 Bytes
   LINEAR_ALLOCATOR: 64.00 MB
 
+[DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
+[DEBUG]: Destroying Vulkan device
+[DEBUG]: Destroying command pools...
+[DEBUG]: Destroying logical device...
+[DEBUG]: Releasing physical device resources...
+[DEBUG]: Destroying Vulkan Surface
+[DEBUG]: Destroying Debugger...
+[DEBUG]: Destroying Instance...

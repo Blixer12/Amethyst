@@ -11,7 +11,8 @@
 
 #include "Platform/Filesystem.h"
 
-Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* Resource) {
+Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* Resource) {
+    (void)Parameters;
     if (!Self || !Name || !Resource) {
         return false;
     }
@@ -36,8 +37,7 @@ Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* 
     ResourceData->Uniforms = VectorCreate(ShaderUniformConfig);
     ResourceData->StageCount = 0;
     ResourceData->Stages = VectorCreate(ShaderStage);
-    ResourceData->UseInstances = false;
-    ResourceData->UseLocal = false;
+    ResourceData->CullMode = FACE_CULL_MODE_BACK;
     ResourceData->StageCount = 0;
     ResourceData->StageNames = VectorCreate(char*);
     ResourceData->RenderpassName = 0;
@@ -171,16 +171,21 @@ Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* 
             } else if (ResourceData->StageCount != Count) {
                 FLERROR("ShaderLoaderLoad: Invalid file layout. Count mismatch between stage names and stage filenames.");
             }
-        } else if (StringsEqualI(TrimmedVariableName, "UseInstance")) {
+        } else if (StringsEqualI(TrimmedVariableName, "CullMode")) {
             if (CurrentSection != SHADER_SECTION_INFO && CurrentSection != SHADER_SECTION_UNKNOWN) {
-                FLWARN("Property 'UseInstance' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+                FLWARN("Property 'CullMode' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
             }
-            StringToBool(TrimmedValue, &ResourceData->UseInstances);
-        } else if (StringsEqualI(TrimmedVariableName, "UseLocal")) {
-            if (CurrentSection != SHADER_SECTION_INFO && CurrentSection != SHADER_SECTION_UNKNOWN) {
-                FLWARN("Property 'UseLocal' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+
+            // technically not needed since any other value will use the default of BACK, including Back, but just for explicity
+            if (StringsEqualI(TrimmedValue, "Back")) {
+                ResourceData->CullMode = FACE_CULL_MODE_BACK;
+            } else if (StringsEqualI(TrimmedValue, "Front")) {
+                ResourceData->CullMode = FACE_CULL_MODE_FRONT;
+            } else if (StringsEqualI(TrimmedValue, "FrontAndBack")) {
+                ResourceData->CullMode = FACE_CULL_MODE_FRONT_AND_BACK;
+            } else if (StringsEqualI(TrimmedValue, "None")) {
+                ResourceData->CullMode = FACE_CULL_MODE_NONE;
             }
-            StringToBool(TrimmedValue, &ResourceData->UseLocal);
         } else if (StringsEqualI(TrimmedVariableName, "Attribute")) {
             if (CurrentSection != SHADER_SECTION_ATTRIBUTES && CurrentSection != SHADER_SECTION_UNKNOWN) {
                 FLWARN("An Attribute Property is outside the [Attributes] section in file '%s' at line %ui", FullFilePath, LineNumber);
@@ -286,7 +291,7 @@ Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* 
                 } else if (StringsEqualI(Fields[0], "Mat4")) {
                     Uniform.Type = SHADER_UNIFORM_TYPE_MATRIX_4;
                     Uniform.Size = 64;
-                } else if (StringsEqualI(Fields[0], "samp") || StringsEqualI(Fields[0], "sampler")) {
+                } else if (StringsEqualI(Fields[0], "Samp") || StringsEqualI(Fields[0], "Sampler")) {
                     Uniform.Type = SHADER_UNIFORM_TYPE_SAMPLER;
                     Uniform.Size = 0;
                 } else {

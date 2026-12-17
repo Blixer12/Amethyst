@@ -159,7 +159,7 @@ Renderpass* CrystalRenderpassGet(const char* Name);
  * @param Stages A array of ShaderStages indicating what render stages (vertex, fragment, etc.) used in this shader.
  * @returns Bool8 True on success; otherwise false.
  */
-Bool8 CrystalShaderCreate(struct Shader* Shader, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
+Bool8 CrystalShaderCreate(struct Shader* Shader, const ShaderConfig* Config, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages);
 
 /**
  * @brief Destroys the given shader and releases any resources held by it.

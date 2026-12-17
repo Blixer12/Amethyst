@@ -24,6 +24,7 @@
 
 typedef struct CrystalState {
     CrystalBackend Backend;
+    UInt32 SkyboxShaderID;
     UInt32 MaterialShaderID;
     UInt32 UIShaderID;
     // The number of render targets. Typically lines up with the amount of swapchain images.
@@ -33,6 +34,8 @@ typedef struct CrystalState {
     // The current window framebuffer height.
     UInt32 FramebufferHeight;
 
+    // A pointer to the skybox renderpass. TODO: Configurable via views.
+    Renderpass* SkyboxRenderpass;
     // A pointer to the world renderpass. TODO: Configurable via views.
     Renderpass* WorldRenderpass;
     // A pointer to the UI renderpass. TODO: Configurable via views.
@@ -77,23 +80,31 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     RendererConfig.OnRenderTargetRefreshRequired = RegenerateRenderTargets;
 
     // Renderpasses. TODO: read config from file.
-    RendererConfig.RenderpassCount = 2;
+    RendererConfig.RenderpassCount = 3;
+    const char* SkyboxRenderpassName = "Renderpass.Builtin.Skybox";
     const char* WorldRenderpassName = "Renderpass.Builtin.World";
     const char* UIRenderpassName = "Renderpass.Builtin.UI";
-    RenderpassConfig RenderpassConfigs[2];
-    RenderpassConfigs[0].Name = WorldRenderpassName;
+    RenderpassConfig RenderpassConfigs[3];
+    RenderpassConfigs[0].Name = SkyboxRenderpassName;
     RenderpassConfigs[0].PreviousName = 0;
-    RenderpassConfigs[0].NextName = UIRenderpassName;
+    RenderpassConfigs[0].NextName = WorldRenderpassName;
     RenderpassConfigs[0].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};
     RenderpassConfigs[0].ClearColor = (Vec4){.x = 0.0f, .y = 0.0f, .z = 0.2f, .w = 1.0f};
-    RenderpassConfigs[0].ClearFlags = RENDERPASS_CLEAR_COLOR_BUFFER_FLAG | RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG | RENDERPASS_CLEAR_STENCIL_BUFFER_FLAG;
+    RenderpassConfigs[0].ClearFlags = RENDERPASS_CLEAR_COLOR_BUFFER_FLAG;
 
-    RenderpassConfigs[1].Name = UIRenderpassName;
-    RenderpassConfigs[1].PreviousName = WorldRenderpassName;
-    RenderpassConfigs[1].NextName = 0;
+    RenderpassConfigs[1].Name = WorldRenderpassName;
+    RenderpassConfigs[1].PreviousName = SkyboxRenderpassName;
+    RenderpassConfigs[1].NextName = UIRenderpassName;
     RenderpassConfigs[1].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};
     RenderpassConfigs[1].ClearColor = (Vec4){.x = 0.0f, .y = 0.0f, .z = 0.2f, .w = 1.0f};
-    RenderpassConfigs[1].ClearFlags = RENDERPASS_CLEAR_NONE_FLAG;
+    RenderpassConfigs[1].ClearFlags = RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG | RENDERPASS_CLEAR_STENCIL_BUFFER_FLAG;
+
+    RenderpassConfigs[2].Name = UIRenderpassName;
+    RenderpassConfigs[2].PreviousName = WorldRenderpassName;
+    RenderpassConfigs[2].NextName = 0;
+    RenderpassConfigs[2].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};
+    RenderpassConfigs[2].ClearColor = (Vec4){.x = 0.0f, .y = 0.0f, .z = 0.2f, .w = 1.0f};
+    RenderpassConfigs[2].ClearFlags = RENDERPASS_CLEAR_NONE_FLAG;
 
     RendererConfig.RenderpassConfigs = RenderpassConfigs;
 
@@ -101,6 +112,10 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     CriticalInitialization(StatePtr->Backend.Initialize(&StatePtr->Backend, &RendererConfig, &StatePtr->WindowRenderTargetCount), "Crystal Backend failed to Initialize! Shutting down Application")
 
     // TODO: Will know how to get these when we define views.
+    StatePtr->SkyboxRenderpass = StatePtr->Backend.RenderpassGet(SkyboxRenderpassName);
+    StatePtr->SkyboxRenderpass->RenderTargetCount = StatePtr->WindowRenderTargetCount;
+    StatePtr->SkyboxRenderpass->Targets = FMAllocate(sizeof(RenderTarget) * StatePtr->WindowRenderTargetCount, MEMORY_TAG_ARRAY);
+
     StatePtr->WorldRenderpass = StatePtr->Backend.RenderpassGet(WorldRenderpassName);
     StatePtr->WorldRenderpass->RenderTargetCount = StatePtr->WindowRenderTargetCount;
     StatePtr->WorldRenderpass->Targets = FMAllocate(sizeof(RenderTarget) * StatePtr->WindowRenderTargetCount, MEMORY_TAG_ARRAY);
@@ -110,6 +125,12 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     StatePtr->UIRenderpass->Targets = FMAllocate(sizeof(RenderTarget) * StatePtr->WindowRenderTargetCount, MEMORY_TAG_ARRAY);
 
     RegenerateRenderTargets();
+
+    // Update the skybox renderpass dimensions.
+    StatePtr->SkyboxRenderpass->RenderArea.y = 0;
+    StatePtr->SkyboxRenderpass->RenderArea.x = 0;
+    StatePtr->SkyboxRenderpass->RenderArea.z = StatePtr->FramebufferWidth;
+    StatePtr->SkyboxRenderpass->RenderArea.w = StatePtr->FramebufferHeight;
 
     // Update the main/world renderpass dimensions.
     StatePtr->WorldRenderpass->RenderArea.x = 0;
@@ -126,15 +147,22 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     Resource ConfigResource;
     ShaderConfig* Config = 0;
 
+    // Builtin skybox shader.
+    CriticalInitialization(ResourceSystemLoad(BuiltinShaderNameSkybox, RESOURCE_TYPE_SHADER, nullptr, &ConfigResource), "Failed to load builtin skybox shader.");
+    Config = (ShaderConfig*)ConfigResource.Data;
+    CriticalInitialization(ShaderSystemCreate(Config), "Failed to load builtin skybox shader.");
+    ResourceSystemUnload(&ConfigResource);
+    StatePtr->SkyboxShaderID = ShaderSystemGetID(BuiltinShaderNameSkybox);
+
     // Builtin material shader.
-    CriticalInitialization(ResourceSystemLoad(BuiltinShaderNameMaterial, RESOURCE_TYPE_SHADER, &ConfigResource), "Failed to load builtin material shader.");
+    CriticalInitialization(ResourceSystemLoad(BuiltinShaderNameMaterial, RESOURCE_TYPE_SHADER, nullptr, &ConfigResource), "Failed to load builtin material shader.");
     Config = (ShaderConfig*)ConfigResource.Data;
     CriticalInitialization(ShaderSystemCreate(Config), "Failed to load builtin material shader.");
     ResourceSystemUnload(&ConfigResource);
     StatePtr->MaterialShaderID = ShaderSystemGetID(BuiltinShaderNameMaterial);
 
     // Builtin UI shader.
-    CriticalInitialization(ResourceSystemLoad(BuiltinShaderNameUI, RESOURCE_TYPE_SHADER, &ConfigResource), "Failed to load builtin UI shader.");
+    CriticalInitialization(ResourceSystemLoad(BuiltinShaderNameUI, RESOURCE_TYPE_SHADER, nullptr, &ConfigResource), "Failed to load builtin UI shader.");
     Config = (ShaderConfig*)ConfigResource.Data;
     CriticalInitialization(ShaderSystemCreate(Config), "Failed to load builtin UI shader.");
     ResourceSystemUnload(&ConfigResource);
@@ -149,6 +177,7 @@ void CrystalShutdown()
     {
         // Destroy render targets.
         for (UInt8 i = 0; i < StatePtr->WindowRenderTargetCount; ++i) {
+            StatePtr->Backend.RenderTargetDestroy(&StatePtr->SkyboxRenderpass->Targets[i], true);
             StatePtr->Backend.RenderTargetDestroy(&StatePtr->WorldRenderpass->Targets[i], true);
             StatePtr->Backend.RenderTargetDestroy(&StatePtr->UIRenderpass->Targets[i], true);
         }
@@ -273,9 +302,9 @@ Renderpass* CrystalRenderpassGet(const char* Name) {
     return StatePtr->Backend.RenderpassGet(Name);
 }
 
-Bool8 CrystalShaderCreate(struct Shader* Shader, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
+Bool8 CrystalShaderCreate(struct Shader* Shader, const ShaderConfig* Config, Renderpass* Renderpass, UInt8 StageCount, const char** StageFilenames, ShaderStage* Stages)
 {
-    return StatePtr->Backend.ShaderCreate(Shader, Renderpass, StageCount, StageFilenames, Stages);
+    return StatePtr->Backend.ShaderCreate(Shader, Config, Renderpass, StageCount, StageFilenames, Stages);
 }
 
 void CrystalShaderDestroy(Shader* Shader)
@@ -355,11 +384,22 @@ void RegenerateRenderTargets() {
     // Create render targets for each. TODO: Should be configurable.
     for (UInt8 i = 0; i < StatePtr->WindowRenderTargetCount; ++i) {
         // Destroy the old first if they exist.
+        StatePtr->Backend.RenderTargetDestroy(&StatePtr->SkyboxRenderpass->Targets[i], false);
         StatePtr->Backend.RenderTargetDestroy(&StatePtr->WorldRenderpass->Targets[i], false);
         StatePtr->Backend.RenderTargetDestroy(&StatePtr->UIRenderpass->Targets[i], false);
 
         Texture* WindowTargetTexture = StatePtr->Backend.WindowAttachmentGet(i);
         Texture* DepthTargetTexture = StatePtr->Backend.DepthAttachmentGet();
+
+        // Skybox render targets
+        Texture* SkyboxAttachments[1] = {WindowTargetTexture};
+        StatePtr->Backend.RenderTargetCreate(
+            1,
+            SkyboxAttachments,
+            StatePtr->SkyboxRenderpass,
+            StatePtr->FramebufferWidth,
+            StatePtr->FramebufferHeight,
+            &StatePtr->SkyboxRenderpass->Targets[i]);
 
         // World render targets.
         Texture* Attachments[2] = {WindowTargetTexture, DepthTargetTexture};

@@ -14,8 +14,9 @@
 
 #include "Platform/Filesystem.h"
 
-Bool8 TextLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* Resource)
+Bool8 TextLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* Resource)
 {
+    (void)Parameters;
     if (!Self || !Name || !Resource)
     {
         return false;

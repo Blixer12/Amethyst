@@ -18,7 +18,7 @@ typedef struct ResourceSystemState {
 
 static ResourceSystemState* StatePtr = 0;
 
-Bool8 Load(const char* Name, ResourceLoader* Loader, Resource* Resource);
+Bool8 Load(const char* Name, ResourceLoader* Loader, void* Parameters, Resource* Resource);
 
 Bool8 ResourceSystemInitialize(UInt64* MemoryRequirement, void* State, ResourceSystemConfig Config)
 {
@@ -102,7 +102,7 @@ Bool8 ResourceSystemRegisterLoader(ResourceLoader Loader)
     return false;
 }
 
-Bool8 ResourceSystemLoad(const char* Name, ResourceType Type, Resource* Resource)
+Bool8 ResourceSystemLoad(const char* Name, ResourceType Type, void* Parameters, Resource* Resource)
 {
     if (StatePtr && Type != RESOURCE_TYPE_CUSTOM)
     {
@@ -112,7 +112,7 @@ Bool8 ResourceSystemLoad(const char* Name, ResourceType Type, Resource* Resource
             ResourceLoader* L = &StatePtr->RegisteredLoaders[i];
             if (L->ID != InvalidID && L->Type == Type)
             {
-                return Load(Name, L, Resource);
+                return Load(Name, L, Parameters, Resource);
             }
         }
     }
@@ -122,7 +122,7 @@ Bool8 ResourceSystemLoad(const char* Name, ResourceType Type, Resource* Resource
     return false;
 }
 
-Bool8 ResourceSystemLoadCustom(const char* Name, const char* CustomType, Resource* Resource)
+Bool8 ResourceSystemLoadCustom(const char* Name, const char* CustomType, void* Parameters, Resource* Resource)
 {
     if (StatePtr && CustomType && StringLength(CustomType) > 0)
     {
@@ -132,7 +132,7 @@ Bool8 ResourceSystemLoadCustom(const char* Name, const char* CustomType, Resourc
             ResourceLoader* L = &StatePtr->RegisteredLoaders[i];
             if (L->ID != InvalidID && L->Type == RESOURCE_TYPE_CUSTOM && StringsEqualI(L->CustomType, CustomType))
             {
-                return Load(Name, L, Resource);
+                return Load(Name, L, Parameters, Resource);
             }
         }
     }
@@ -168,7 +168,7 @@ const char* ResourceSystemBasePath()
     return "";
 }
 
-Bool8 Load(const char* Name, ResourceLoader* Loader, Resource* Resource)
+Bool8 Load(const char* Name, ResourceLoader* Loader, void* Parameters, Resource* Resource)
 {
     if (!Name || !Loader || !Loader->Load || !Resource)
     {
@@ -177,5 +177,5 @@ Bool8 Load(const char* Name, ResourceLoader* Loader, Resource* Resource)
     }
 
     Resource->LoaderID = Loader->ID;
-    return Loader->Load(Loader, Name, Resource);
+    return Loader->Load(Loader, Name, Parameters, Resource);
 }

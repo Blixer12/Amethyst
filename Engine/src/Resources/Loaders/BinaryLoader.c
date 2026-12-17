@@ -14,8 +14,9 @@
 
 #include "LoaderUtils.h"
 
-Bool8 BinaryLoaderLoad(struct ResourceLoader* Self, const char* Name, Resource* Resource)
+Bool8 BinaryLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* Resource)
 {
+    (void)Parameters;
     if (!Self || !Name || !Resource)
     {
         return false;

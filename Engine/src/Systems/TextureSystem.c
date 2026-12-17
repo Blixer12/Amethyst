@@ -38,8 +38,9 @@ static TextureSystemState* StatePtr = 0;
 Bool8 CreateDefaultTextures(TextureSystemState* State);
 void DestroyDefaultTextures(TextureSystemState* State);
 Bool8 LoadTexture(const char* TextureName, Texture* T);
+Bool8 LoadCubeTextures(const char* Name, const char TextureNames[6][TextureNameMaxLength], Texture* T);
 void DestroyTexture(Texture* T);
-Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 AutoRelease, Bool8 SkipLoad, UInt32* TextureID);
+Bool8 ProcessTextureReference(const char* Name, TextureType Type, Int8 ReferenceDifference, Bool8 AutoRelease, Bool8 SkipLoad, UInt32* TextureID);
 
 Bool8 TextureSystemInitialize(UInt64* MemoryRequirement, void* State, TextureSystemConfig Config)
 {
@@ -122,8 +123,26 @@ Texture* TextureSystemAcquire(const char* Name, Bool8 AutoRelease)
 
     UInt32 ID = InvalidID;
     // NOTE: Increments reference count, or creates new entry.
-    if (!ProcessTextureReference(Name, 1, AutoRelease, false, &ID)) {
+    if (!ProcessTextureReference(Name, TEXTURE_TYPE_2D, 1, AutoRelease, false, &ID)) {
         FLERROR("TextureSystemAcquire failed to obtain a new texture id.");
+        return nullptr;
+    }
+
+    return &StatePtr->RegisteredTextures[ID];
+}
+
+Texture* TextureSystemAcquireCube(const char* Name, Bool8 AutoRelease) {
+    // Return default texture, but warn about it since this should be returned via GetDefaultTexture();
+    // TODO: Check against other default texture names?
+    if (StringsEqualI(Name, DefaultTextureName)) {
+        FLWARN("TextureSystemAcquireCube called for default texture. Use TextureSystemGetDefault for texture 'Default'.");
+        return &StatePtr->DefaultTexture;
+    }
+
+    UInt32 ID = InvalidID;
+    // NOTE: Increments reference count, or creates new entry.
+    if (!ProcessTextureReference(Name, TEXTURE_TYPE_CUBE, 1, AutoRelease, false, &ID)) {
+        FLERROR("TextureSystemAcquireCube failed to obtain a new texture id.");
         return nullptr;
     }
 
@@ -134,7 +153,7 @@ Texture* TextureSystemAcquireWriteable(const char* Name, UInt32 Width, UInt32 He
     UInt32 ID = InvalidID;
     // NOTE: Wrapped textures are never auto-released because it means that thier
     // resources are created and managed somewhere within the renderer internals.
-    if (!ProcessTextureReference(Name, 1, false, true, &ID)) {
+    if (!ProcessTextureReference(Name, TEXTURE_TYPE_2D, 1, false, true, &ID)) {
         FLERROR("TextureSystemAcquireWriteable failed to obtain a new texture id.");
         return nullptr;
     }
@@ -161,7 +180,7 @@ void TextureSystemRelease(const char* Name)
 
     UInt32 ID = InvalidID;
     // NOTE: Decrement the reference count.
-    if (!ProcessTextureReference(Name, -1, false, false, &ID)) {
+    if (!ProcessTextureReference(Name, TEXTURE_TYPE_2D, -1, false, false, &ID)) {
         FLERROR("TextureSystemRelease failed to release texture '%s' properly.", Name);
     }
 }
@@ -172,7 +191,7 @@ Texture* TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height
     if (RegisterTexture) {
         // NOTE: Wrapped textures are never auto-released because it means that thier
         // resources are created and managed somewhere within the renderer internals.
-        if (!ProcessTextureReference(Name, 1, false, true, &ID)) {
+        if (!ProcessTextureReference(Name, TEXTURE_TYPE_2D, 1, false, true, &ID)) {
             FLERROR("TextureSystemWrapInternal failed to obtain a new texture id.");
             return nullptr;
         }
@@ -298,6 +317,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultTexture.ChannelCount = Channels;
     State->DefaultTexture.Generation = InvalidID;
     State->DefaultTexture.Flags = 0;
+    State->DefaultTexture.Type = TEXTURE_TYPE_2D;
 
     CrystalTextureCreate(Pixels, &StatePtr->DefaultTexture);
 
@@ -314,6 +334,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultDiffuseTexture.ChannelCount = 4;
     State->DefaultDiffuseTexture.Generation = InvalidID;
     State->DefaultDiffuseTexture.Flags = 0;
+    State->DefaultDiffuseTexture.Type = TEXTURE_TYPE_2D;
     CrystalTextureCreate(DiffusePixels, &State->DefaultDiffuseTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultDiffuseTexture.Generation = InvalidID;
@@ -329,6 +350,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultSpecularTexture.ChannelCount = 4;
     State->DefaultSpecularTexture.Generation = InvalidID;
     State->DefaultSpecularTexture.Flags = 0;
+    State->DefaultSpecularTexture.Type = TEXTURE_TYPE_2D;
     CrystalTextureCreate(SpecularPixels, &State->DefaultSpecularTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultSpecularTexture.Generation = InvalidID;
@@ -357,6 +379,7 @@ Bool8 CreateDefaultTextures(TextureSystemState* State)
     State->DefaultNormalTexture.ChannelCount = 4;
     State->DefaultNormalTexture.Generation = InvalidID;
     State->DefaultNormalTexture.Flags = 0;
+    State->DefaultNormalTexture.Type = TEXTURE_TYPE_2D;
     CrystalTextureCreate(NormalPixels, &State->DefaultNormalTexture);
     // Manually set the texture generation to invalid since this is a default texture.
     State->DefaultNormalTexture.Generation = InvalidID;
@@ -381,8 +404,11 @@ void TextureCreate(Texture* T)
 
 Bool8 LoadTexture(const char* TextureName, Texture* T)
 {
+    ImageResourceParams Parameters;
+    Parameters.FlipY = true;
+
     Resource ImageResource;
-    if (!ResourceSystemLoad(TextureName, RESOURCE_TYPE_IMAGE, &ImageResource))
+    if (!ResourceSystemLoad(TextureName, RESOURCE_TYPE_IMAGE, &Parameters, &ImageResource))
     {
         FLERROR("Failed to load image resources for texture '%s'", TextureName);
         return false;
@@ -433,6 +459,59 @@ Bool8 LoadTexture(const char* TextureName, Texture* T)
     return true;
 }
 
+Bool8 LoadCubeTextures(const char* Name, const char TextureNames[6][TextureNameMaxLength], Texture* T) {
+    UInt8* Pixels = 0;
+    UInt64 ImageSize = 0;
+    for (UInt8 i = 0; i < 6; ++i) {
+        ImageResourceParams Params;
+        Params.FlipY = false;
+
+        Resource ImageResource;
+        if (!ResourceSystemLoad(TextureNames[i], RESOURCE_TYPE_IMAGE, &Params, &ImageResource)) {
+            FLERROR("LoadCubeTextures() - Failed to load image resource for texture '%s'", TextureNames[i]);
+            return false;
+        }
+
+        ImageResourceData* ResourceData = ImageResource.Data;
+        if (!Pixels) {
+            T->Width = ResourceData->Width;
+            T->Height = ResourceData->Height;
+            T->ChannelCount = ResourceData->ChannelCount;
+            T->Flags = 0;
+            T->Generation = 0;
+            // Take a copy of the name.
+            StringNcopy(T->Name, Name, TextureNameMaxLength);
+
+            ImageSize = T->Width * T->Height * T->ChannelCount;
+            // NOTE: no need for transparency in cube maps, so not checking for it.
+
+            Pixels = FMAllocate(sizeof(UInt8) * ImageSize * 6, MEMORY_TAG_ARRAY);
+        } else {
+            // Verify all textures are the same size.
+            if (T->Width != ResourceData->Width || T->Height != ResourceData->Height || T->ChannelCount != ResourceData->ChannelCount) {
+                FLERROR("LoadCubeTextures - All textures must be the same resolution and bit depth.");
+                FMFree(Pixels, sizeof(UInt8) * ImageSize * 6, MEMORY_TAG_ARRAY);
+                Pixels = 0;
+                return false;
+            }
+        }
+
+        // Copy to the relevant portion of the array.
+        FMCopyMemory(Pixels + ImageSize * i, ResourceData->Pixels, ImageSize);
+
+        // Clean up data.
+        ResourceSystemUnload(&ImageResource);
+    }
+
+    // Acquire internal texture resources and upload to GPU.
+    CrystalTextureCreate(Pixels, T);
+
+    FMFree(Pixels, sizeof(UInt8) * ImageSize * 6, MEMORY_TAG_ARRAY);
+    Pixels = 0;
+
+    return true;
+}
+
 void DestroyTexture(Texture* T)
 {
     CrystalTextureDestroy(T);
@@ -443,7 +522,7 @@ void DestroyTexture(Texture* T)
     T->Generation = InvalidID;
 }
 
-Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 AutoRelease, Bool8 SkipLoad, UInt32* TextureID)
+Bool8 ProcessTextureReference(const char* Name, TextureType Type, Int8 ReferenceDifference, Bool8 AutoRelease, Bool8 SkipLoad, UInt32* TextureID)
 {
     *TextureID = InvalidID;
     if (StatePtr) {
@@ -514,14 +593,33 @@ Bool8 ProcessTextureReference(const char* Name, Int8 ReferenceDifference, Bool8 
                         return false;
                     } else {
                         Texture* Texture = &StatePtr->RegisteredTextures[Reference.Handle];
+                        Texture->Type = Type;
                         // Create new texture.
                         if (SkipLoad) {
                             // FLTRACE("Load skipped for texture '%s'. This is expected behaviour.");
                         } else {
-                            if (!LoadTexture(Name, Texture)) {
-                                *TextureID = InvalidID;
-                                FLERROR("Failed to load texture '%s'.", Name);
-                                return false;
+                            if (Type == TEXTURE_TYPE_CUBE) {
+                                char TextureNames[6][TextureNameMaxLength];
+
+                                // +X,-X,+Y,-Y,+Z,-Z in _cubemap_ space, which is LH y-down
+                                StringFormat(TextureNames[0], "%s_+X", Name);  // Right texture
+                                StringFormat(TextureNames[1], "%s_-X", Name);  // Left texture
+                                StringFormat(TextureNames[2], "%s_+Y", Name);  // Up texture
+                                StringFormat(TextureNames[3], "%s_-Y", Name);  // Down texture
+                                StringFormat(TextureNames[4], "%s_+Z", Name);  // Front texture
+                                StringFormat(TextureNames[5], "%s_-Z", Name);  // Back texture
+
+                                if (!LoadCubeTextures(Name, TextureNames, Texture)) {
+                                    *TextureID = InvalidID;
+                                    FLERROR("Failed to load cube texture '%s'.", Name);
+                                    return false;
+                                }
+                            } else {
+                                if (!LoadTexture(Name, Texture)) {
+                                    *TextureID = InvalidID;
+                                    FLERROR("Failed to load texture '%s'.", Name);
+                                    return false;
+                                }
                             }
                             Texture->ID = Reference.Handle;
                         }
