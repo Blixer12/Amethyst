@@ -321,7 +321,15 @@ void MaterialSystemRelease(const char* Name)
         return false;                                 \
     }
 
-Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition, const UInt32 RenderMode) {
+Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, UInt64 RendererFrameNumber, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition, const UInt32 RenderMode) {
+    Shader* ShaderPtr = ShaderSystemGetByID(ShaderID);
+    if (!ShaderPtr) {
+        return false;
+    }
+    if (ShaderPtr->RenderFrameNumber == RendererFrameNumber) {
+        return true;
+    }
+
     if (ShaderID == StatePtr->MaterialShaderID) {
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.Projection, Projection));
         MaterialApplyOrFail(ShaderSystemUniformSetByIndex(StatePtr->MaterialLocations.View, View));
@@ -336,6 +344,8 @@ Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, const Mat4* Projection, const M
         return false;
     }
     MaterialApplyOrFail(ShaderSystemApplyGlobal());
+
+    ShaderPtr->RenderFrameNumber = RendererFrameNumber;
     return true;
 }
 

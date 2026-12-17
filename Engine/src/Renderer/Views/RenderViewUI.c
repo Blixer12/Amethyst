@@ -117,7 +117,7 @@ Bool8 RenderViewUIOnRender(const struct RenderView* Self, const struct RenderVie
         }
 
         // Apply globals
-        if (!MaterialSystemApplyGlobal(ShaderID, &Packet->ProjectionMatrix, &Packet->ViewMatrix, 0, 0, 0)) {
+        if (!MaterialSystemApplyGlobal(ShaderID, FrameNumber, &Packet->ProjectionMatrix, &Packet->ViewMatrix, 0, 0, 0)) {
             FLERROR("Failed to apply globals for UI shader. Render frame failed.");
             return false;
         }

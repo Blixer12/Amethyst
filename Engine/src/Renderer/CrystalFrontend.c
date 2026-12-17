@@ -142,6 +142,7 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
 
     return true;
 }
+
 void CrystalShutdown()
 {
     if (StatePtr)
@@ -203,6 +204,7 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
     // If the begin frame returned successfully, mid-frame operations may continue.
     if (StatePtr->Backend.BeginFrame(&StatePtr->Backend, Packet->DeltaTime)) {
         UInt8 AttachmentIndex = StatePtr->Backend.WindowAttachmentIndexGet();
+        
         // Render each view.
         for (UInt32 i = 0; i < Packet->ViewCount; ++i) {
             if (!RenderViewSystemOnRender(Packet->Views[i].View, &Packet->Views[i], StatePtr->Backend.FrameNumber, AttachmentIndex)) {

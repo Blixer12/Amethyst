@@ -66,7 +66,7 @@
   DICT            : 0.00 Bytes
   RING_QUEUE      : 0.00 Bytes
   BST             : 0.00 Bytes
-  STRING          : 9.50 KB
+  STRING          : 9.51 KB
   APPLICATION     : 3.11 KB
   JOB             : 0.00 Bytes
   TEXTURE         : 3.50 KB
@@ -81,11 +81,3 @@
   RESOURCE        : 0.00 Bytes
   LINEAR_ALLOCATOR: 64.00 MB
 
-[DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
-[DEBUG]: Destroying Vulkan device
-[DEBUG]: Destroying command pools...
-[DEBUG]: Destroying logical device...
-[DEBUG]: Releasing physical device resources...
-[DEBUG]: Destroying Vulkan Surface
-[DEBUG]: Destroying Debugger...
-[DEBUG]: Destroying Instance...

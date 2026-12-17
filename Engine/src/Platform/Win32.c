@@ -63,7 +63,7 @@ Bool8 PlatformSystemStartup(UInt64* MemoryRequirement, void* State, const char* 
     WindowClass.hIcon = WindowIcon;
     WindowClass.hCursor = LoadCursor(NULL, IDC_ARROW);  
     WindowClass.hbrBackground = NULL;                  
-    WindowClass.lpszClassName = "FractalWindowClass";
+    WindowClass.lpszClassName = "AmethystWindowClass";
 
     if (!RegisterClassA(&WindowClass))
     {
@@ -95,7 +95,7 @@ Bool8 PlatformSystemStartup(UInt64* MemoryRequirement, void* State, const char* 
     WindowHeight += (Border.bottom - Border.top);
 
         HWND Handle = CreateWindowExA(
-            WindowExStyle, "FractalWindowClass", WindowName,
+            WindowExStyle, "AmethystWindowClass", WindowName,
             WindowStyle, WindowX, WindowY, WindowWidth, WindowHeight,
             0, 0, StatePtr->AppInstance, 0);
 

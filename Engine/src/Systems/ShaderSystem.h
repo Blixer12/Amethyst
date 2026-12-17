@@ -158,6 +158,9 @@ typedef struct Shader {
     /** @brief The size of all attributes combined, a.k.a. the size of a vertex. */
     UInt16 AttributeStride;
 
+    /** @brief Used to ensure the shader's globals are only updated once per frame. */
+    UInt64 RenderFrameNumber;
+
     /** @brief An opaque pointer to hold renderer API specific data. Renderer is responsible for creation and destruction of this.  */
     void* InternalData;
 } Shader;

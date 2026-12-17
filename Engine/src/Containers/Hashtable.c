@@ -87,7 +87,7 @@ Bool8 HashtableSetPtr(Hashtable* Table, const char* Name, void** Value)
 Bool8 HashtableGet(Hashtable* Table, const char* Name, void* Value)
 {
     if (!Table || !Name || !Value) {
-        FLWARN("hashtable_get requires Table, Name and Value to exist.");
+        FLWARN("HashtableGet requires Table, Name and Value to exist.");
         return false;
     }
     if (Table->IsPointerType) {

@@ -69,6 +69,7 @@ Bool8 ShaderSystemInitialize(UInt64* MemoryRequirement, void* Memory, ShaderSyst
     // Invalidate all shader ids.
     for (UInt32 i = 0; i < Config.MaxShaderCount; ++i) {
         StatePtr->Shaders[i].ID = InvalidID;
+        StatePtr->Shaders[i].RenderFrameNumber = InvalidIDUInt64;
     }
 
     // Fill the table with invalid ids.

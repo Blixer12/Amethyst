@@ -178,6 +178,26 @@ typedef union Mat4U {
     Float32 Data[16];
 } Mat4;
 
+/**
+ * @brief Represents the extents of a 2d object.
+ */
+typedef struct Extents2D {
+    /** @brief The minimum extents of the object. */
+    Vec2 Min;
+    /** @brief The maximum extents of the object. */
+    Vec2 Max;
+} Extents2D;
+
+/**
+ * @brief Represents the extents of a 3d object.
+ */
+typedef struct Extents3D {
+    /** @brief The minimum extents of the object. */
+    Vec3 Min;
+    /** @brief The maximum extents of the object. */
+    Vec3 Max;
+} Extents3D;
+
 // kinda feels like they can be merged but maybe not
 /**
  * @brief Represents a single vertex in 3D space.

@@ -107,10 +107,15 @@ STATIC_ASSERT(sizeof(Float64) == 8, "Expected Float64 to be 8 bytes.");
     #endif
 #endif
 
+#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
+    #define nullptr 0
+#endif
+
 /**
  * @brief Any ID set to this should be considered Invalid
- * and not actually pointing to a real Object (UInt32 limit, (UInt32)-1)
+ * and not actually pointing to a real Object
  */
+constexpr UInt64 InvalidIDUInt64 = 0xFFFFFFFFFFFFFFFFULL;
 constexpr UInt32 InvalidID = 0xFFFFFFFFU;
 constexpr UInt16 InvalidIDUInt16 = 0xFFFFU;
 constexpr UInt8 InvalidIDUInt8 = 0xFFU;

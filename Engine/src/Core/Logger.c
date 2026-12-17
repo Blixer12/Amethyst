@@ -80,6 +80,12 @@ void LogOutput(LogLevel Level, const char* Message, ...)
     AppendToLogFile(MessageBuffer);
 }
 
+void DummyLogOutput(LogLevel Level, const char* Message, ...) {
+    (void)Level;
+    (void)Message;
+    return;
+}
+
 void ReportAssertFail(const char* Expression, const char* Message, const char* File, Int32 Line)
 {
     LogOutput(

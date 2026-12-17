@@ -3,6 +3,7 @@
 #include "Containers/Hashtable.h"
 #include "Core/Logger.h"
 #include "Core/Memory.h"
+#include "Core/FString.h"
 #include "Renderer/CrystalFrontend.h"
 
 // TODO: temporary - make factory and register instead.
@@ -38,7 +39,7 @@ Bool8 RenderViewSystemInitialize(UInt64* MemoryRequirement, void* State, RenderV
     StatePtr->MaxViewCount = Config.MaxViewCount;
 
     // The hashtable block is after the state. Already allocated, so just set the pointer.
-    UInt8* BasePtr = (UInt8*)State;
+    UInt64* BasePtr = (UInt64*)State;
     StatePtr->TableBlock = BasePtr + StructRequirement;
 
     // Array block is after hashtable.
@@ -66,6 +67,11 @@ void RenderViewSystemShutdown(void* State) {
 Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
     if (!Config) {
         FLERROR("RenderViewSystemCreate requires a pointer to a valid config.");
+        return false;
+    }
+
+    if(!Config->Name || StringLength(Config->Name) < 1) {
+        FLERROR("RenderViewSystemCreate: name is required");
         return false;
     }
 
@@ -99,7 +105,8 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
     RenderView* View = &StatePtr->RegisteredViews[ID];
     View->ID = ID;
     View->Type = Config->Type;
-    View->Name = Config->Name;
+    // TODO: Leaking the name, create a destroy method and kill this.
+    View->Name = StringDuplicate(Config->Name);
     View->Width = Config->Width;
     View->Height = Config->Height;
     View->CustomShaderName = Config->CustomShaderName;
@@ -162,7 +169,7 @@ RenderView* RenderViewSystemGet(const char* Name) {
             return &StatePtr->RegisteredViews[ID];
         }
     }
-    return 0;
+    return nullptr;
 }
 
 Bool8 RenderViewSystemBuildPacket(const RenderView* View, void* Data, struct RenderViewPacket* Packet) {

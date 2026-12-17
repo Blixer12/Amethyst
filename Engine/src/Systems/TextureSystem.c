@@ -174,7 +174,7 @@ Texture* TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height
         // resources are created and managed somewhere within the renderer internals.
         if (!ProcessTextureReference(Name, 1, false, true, &ID)) {
             FLERROR("TextureSystemWrapInternal failed to obtain a new texture id.");
-            return 0;
+            return nullptr;
         }
         Texture = &StatePtr->RegisteredTextures[ID];
     } else {

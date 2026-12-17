@@ -550,6 +550,23 @@ FINLINE Float32 Vec3Distance(Vec3 Vector0, Vec3 Vector1) {
     return Vec3Length(d);
 }
 
+/**
+ * @brief Transform v by m. NOTE: It is assumed by this function that the
+ * vector v is a point, not a direction, and is calculated as if a w component
+ * with a value of 1.0f is there.
+ *
+ * @param Vector The vector to transform.
+ * @param Matrix The matrix to transform by.
+ * @return A transformed copy of v.
+ */
+FINLINE Vec3 Vec3Transform(Vec3 Vector, Mat4 Matrix) {
+    Vec3 Out;
+    Out.x = Vector.x * Matrix.Data[0 + 0] + Vector.y * Matrix.Data[4 + 0] + Vector.z * Matrix.Data[8 + 0] + 1.0f * Matrix.Data[12 + 0];
+    Out.y = Vector.x * Matrix.Data[0 + 1] + Vector.y * Matrix.Data[4 + 1] + Vector.z * Matrix.Data[8 + 1] + 1.0f * Matrix.Data[12 + 1];
+    Out.z = Vector.x * Matrix.Data[0 + 2] + Vector.y * Matrix.Data[4 + 2] + Vector.z * Matrix.Data[8 + 2] + 1.0f * Matrix.Data[12 + 2];
+    return Out;
+}
+
 // ------------------------------------------
 // Vector 4
 // ------------------------------------------

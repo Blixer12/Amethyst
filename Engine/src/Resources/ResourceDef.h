@@ -236,7 +236,11 @@ typedef struct Geometry {
     /** @brief The internal geometry identifier, used by the renderer backend to map to internal resources. */
     UInt32 InternalID;
     /** @brief The geometry generation. Incremented every time the geometry changes. */
-    UInt32 Generation;
+    UInt16 Generation;
+    /** @brief The center of the geometry in local coordinates. */
+    Vec3 Center;
+    /** @brief The extents of the geometry in local coordinates. */
+    Extents3D Extents;
     /** @brief The geometry name. */
     char Name[GeometryNameMaxLength];
     /** @brief A pointer to the material associated with this geometry.. */

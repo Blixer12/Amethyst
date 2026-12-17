@@ -59,7 +59,7 @@ Bool8 GeometrySystemInitialize(UInt64* MemoryRequirement, void* State, GeometryS
     for (UInt32 i = 0; i < Count; ++i) {
         StatePtr->RegisteredGeometries[i].Geometry.ID = InvalidID;
         StatePtr->RegisteredGeometries[i].Geometry.InternalID = InvalidID;
-        StatePtr->RegisteredGeometries[i].Geometry.Generation = InvalidID;
+        StatePtr->RegisteredGeometries[i].Geometry.Generation = InvalidIDUInt16;
     }
 
     // Create default Geometry for use in the system.
@@ -196,7 +196,7 @@ Bool8 CreateGeometry(GeometrySystemState* State, GeometryConfig Config, Geometry
         State->RegisteredGeometries[G->ID].ReferneceCount = 0;
         State->RegisteredGeometries[G->ID].AutoRelease = false;
         G->ID = InvalidID; 
-        G->Generation = InvalidID;
+        G->Generation = InvalidIDUInt16;
         G->InternalID = InvalidID;
         
         return false;
@@ -211,6 +211,12 @@ Bool8 CreateGeometry(GeometrySystemState* State, GeometryConfig Config, Geometry
         }
     }
 
+    // Copy over extents, center, etc.
+    G->Center = Config.Center;
+    G->Extents.Min = Config.MinExtents;
+    G->Extents.Max = Config.MaxExtents;
+
+
     return true;
 }
 
@@ -219,7 +225,7 @@ void DestroyGeometry(GeometrySystemState* State, Geometry* G)
     (void)State;
     CrystalDestroyGeometry(G);
     G->InternalID = InvalidID;
-    G->Generation = InvalidID;
+    G->Generation = InvalidIDUInt16;
     G->ID = InvalidID;
 
     StringEmpty(G->Name);
@@ -235,11 +241,11 @@ Bool8 CreateDefaultGeometries(GeometrySystemState* State)
 {
     State->DefaultGeometry.ID = InvalidID;
     State->DefaultGeometry.InternalID = InvalidID;
-    State->DefaultGeometry.Generation = InvalidID;
+    State->DefaultGeometry.Generation = InvalidIDUInt16;
 
     State->Default2DGeometry.ID = InvalidID;
     State->Default2DGeometry.InternalID = InvalidID;
-    State->Default2DGeometry.Generation = InvalidID;
+    State->Default2DGeometry.Generation = InvalidIDUInt16;
 
     Vertex3D Vertices[4];
     FMZeroMemory(Vertices, sizeof(Vertex3D) * 4);
@@ -467,6 +473,17 @@ GeometryConfig GeometrySystemGenerateCubeConfig(Float32 Width, Float32 Height, F
     Float32 MinUVY = 0.0f;
     Float32 MaxUVX = TileX;
     Float32 MaxUVY = TileY;
+
+    Config.MinExtents.x = MinX;
+    Config.MinExtents.y = MinY;
+    Config.MinExtents.z = MinZ;
+    Config.MaxExtents.x = MaxX;
+    Config.MaxExtents.y = MaxY;
+    Config.MaxExtents.z = MaxZ;
+    // Always 0 since min/max of each axis are -/+ half of the size.
+    Config.Center.x = 0;
+    Config.Center.y = 0;
+    Config.Center.z = 0;
 
     Vertex3D Vertices[24];
 

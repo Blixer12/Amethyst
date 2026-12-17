@@ -18,15 +18,13 @@
 #define LOG_WARN_ENABLED 1
 /** @brief Indicates if info level logging is enabled. */
 #define LOG_INFO_ENABLED 1
+
+
+#if _DEBUG
 /** @brief Indicates if debug level logging is enabled. */
 #define LOG_DEBUG_ENABLED 1
 /** @brief Indicates if trace level logging is enabled. */
 #define LOG_TRACE_ENABLED 1
-
-
-#if FRELEASE == 1
-#define LOG_DEBUG_ENABLED 0
-#define LOG_TRACE_ENABLED 0
 #endif
 
 typedef enum LogLevel
@@ -70,6 +68,8 @@ void LogDestroy(void* State);
  */
 FAPI void LogOutput(LogLevel Level, const char* Message, ...);
 
+FAPI void DummyLogOutput(LogLevel Level, const char* Message, ...);
+
 #ifndef FLFATAL
 /** 
  * @brief Logs a fatal-level message. Should be used to stop the application when hit.
@@ -105,7 +105,7 @@ FAPI void LogOutput(LogLevel Level, const char* Message, ...);
  * @param Message The message to be logged.
  * @param ... Any formatted data that should be included in the log entry.
  */
-#define FLWARN(Message, ...)
+#define FLWARN(Message, ...) DummyLogOutput(LOG_WARN, Message, ##__VA_ARGS__)
 #endif
 
 // Logs any Information
@@ -125,7 +125,7 @@ FAPI void LogOutput(LogLevel Level, const char* Message, ...);
  * @param Message The message to be logged.
  * @param ... Any formatted data that should be included in the log entry.
  */
-#define FLINFO(Message, ...)
+#define FLINFO(Message, ...) DummyLogOutput(LOG_INFO, Message, ##__VA_ARGS__)
 #endif
 
 // Logs any Debug Info
@@ -145,7 +145,7 @@ FAPI void LogOutput(LogLevel Level, const char* Message, ...);
  * @param Message The message to be logged.
  * @param ... Any formatted data that should be included in the log entry.
  */
-#define FLDEBUG(Message, ...)
+#define FLDEBUG(Message, ...) DummyLogOutput(LOG_DEBUG, Message, ##__VA_ARGS__)
 #endif
 
 // Logs any Debug Info
@@ -165,5 +165,5 @@ FAPI void LogOutput(LogLevel Level, const char* Message, ...);
  * @param Message The message to be logged.
  * @param ... Any formatted data that should be included in the log entry.
  */
-#define FLTRACE(Message, ...)
+#define FLTRACE(Message, ...) DummyLogOutput(LOG_TRACE, Message, ##__VA_ARGS__)
 #endif
