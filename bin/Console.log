@@ -59,6 +59,8 @@
 [WARN]:  Freelists are very inefficient with amounts of Memory less than 448B; it is recommended to not use this structure in this case.
 [DEBUG]: Graphics pipeline created
 [DEBUG]: Graphics pipeline created
+[INFO]:  16 processor cores detected.
+[TRACE]: Available threads: 15
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 0.00 Bytes
@@ -83,6 +85,10 @@
   RESOURCE        : 0.00 Bytes
   LINEAR_ALLOCATOR: 64.00 MB
 
+[DEBUG]: Elected depth attachment format: 126
+[DEBUG]: Swapchain created successfuly.
+[DEBUG]: Vulkan command buffers created successfully.
+[DEBUG]: Resized, booting...
 [DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
 [DEBUG]: Destroying Vulkan device
 [DEBUG]: Destroying command pools...

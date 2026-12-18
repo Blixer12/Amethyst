@@ -54,7 +54,7 @@ void CameraSystemShutdown(void* State);
  * @param Name The name of the camera to acquire.
  * @return A pointer to a camera if successful; 0 if an error occurs.
  */
-Camera* CameraSystemAcquire(const char* Name);
+FAPI Camera* CameraSystemAcquire(const char* Name);
 
 /**
  * @brief Releases a camera with the given name. Intenral reference
@@ -63,7 +63,7 @@ Camera* CameraSystemAcquire(const char* Name);
  * 
  * @param Name The name of the camera to release.
  */
-void CameraSystemRelease(const char* Name);
+FAPI void CameraSystemRelease(const char* Name);
 
 /**
  * @brief Gets a pointer to the default camera.

@@ -71,7 +71,7 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
         return false;
     }
 
-    if(!Config->Name || StringLength(Config->Name) < 1) {
+    if (!Config->Name || StringLength(Config->Name) < 1) {
         FLERROR("RenderViewSystemCreate: name is required");
         return false;
     }

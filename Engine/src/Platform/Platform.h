@@ -133,3 +133,10 @@ Float64 PlatformGetAbsoluteTime();
  * @param Miliseconds The number of milliseconds to sleep for.
  */
 void PlatformSleep(UInt64 Miliseconds);
+
+/**
+ * @brief Obtains the number of logical processor cores.
+ *
+ * @return The number of logical processor cores.
+ */
+Int32 PlatformGetProcessorCount();

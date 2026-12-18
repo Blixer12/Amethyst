@@ -694,8 +694,8 @@ for (UInt32 i = 0; i < QueueFamilyCount; ++i) {
 
             if (SwapchainSupport->FormatCount < 1 || SwapchainSupport->PresentModeCount < 1)
             {
-                if(SwapchainSupport->Formats) FMFree(SwapchainSupport->Formats, sizeof(VkSurfaceFormatKHR) *SwapchainSupport->FormatCount, MEMORY_TAG_RENDERER);
-                if(SwapchainSupport->PresentModes) FMFree(SwapchainSupport->PresentModes, sizeof(VkPresentModeKHR) *SwapchainSupport->PresentModeCount, MEMORY_TAG_RENDERER);
+                if (SwapchainSupport->Formats) FMFree(SwapchainSupport->Formats, sizeof(VkSurfaceFormatKHR) *SwapchainSupport->FormatCount, MEMORY_TAG_RENDERER);
+                if (SwapchainSupport->PresentModes) FMFree(SwapchainSupport->PresentModes, sizeof(VkPresentModeKHR) *SwapchainSupport->PresentModeCount, MEMORY_TAG_RENDERER);
                 FLINFO("Required Swapchain support not present, skipping device");
                 return false;
             }

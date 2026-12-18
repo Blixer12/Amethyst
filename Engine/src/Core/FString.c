@@ -104,16 +104,16 @@ char* StringTrim(char* String)
     {
         String++;
     }
-    if (*String)
-    {
-        char* P = String;
-        while (*P)
+        if (*String)
         {
-            P++;
-        }
-        while(isspace((unsigned char)*(--P)))
+            char* P = String;
+            while (*P)
+            {
+                P++;
+            }
+            while(isspace((unsigned char)*(--P)))
         
-        ;
+            ;
 
         P[1] = '\0';
     }

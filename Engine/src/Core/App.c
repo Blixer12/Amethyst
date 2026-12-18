@@ -289,6 +289,22 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
+    // This is really a core count. Subtract 1 to account for the main thread already being in use.
+    Int32 ThreadCount = PlatformGetProcessorCount() - 1;
+    if (ThreadCount < 1) {
+        FLFATAL("Error: Platform reported processor count (minus one for main thread) as %i. Need at least one additional thread for the job system.", ThreadCount);
+        return false;
+    } else {
+        FLTRACE("Available threads: %i", ThreadCount);
+    }
+
+    // Cap the thread count.
+    const Int32 MaxThreadCount = 15;
+    if (ThreadCount > MaxThreadCount) {
+        FLTRACE("Available threads on the system is %i, but will be capped at %i.", ThreadCount, MaxThreadCount);
+        ThreadCount = MaxThreadCount;
+    }
+
     // Camera
     CameraSystemConfig CameraSysConfig;
     CameraSysConfig.MaxCameraCount = 64;
@@ -497,7 +513,7 @@ Bool8 AppCreate(Game* Instance)
     UIConfig.Vertices = Vertices2D;
 
     State->UIMeshCount = 1;
-    State->UIMeshes[0].GeometryCount =1;
+    State->UIMeshes[0].GeometryCount = 1;
     State->UIMeshes[0].Geometries = FMAllocate(sizeof(Geometry*), MEMORY_TAG_ARRAY);
     State->UIMeshes[0].Geometries[0] = GeometrySystemAcquireFromConfig(UIConfig, true);
     State->UIMeshes[0].Transform = TransformCreate();
@@ -511,6 +527,7 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // Call resize once to ensure the proper size has been set.
+    CrystalOnResize(State->Width, State->Height);
     State->Instance->OnResize(State->Instance, State->Width, State->Height);
 
     return true;

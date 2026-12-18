@@ -6,6 +6,9 @@
     #include "Core/Logger.h"
     #include "Core/Input.h"
     #include "Core/Event.h"
+    #include "Core/FThread.h"
+    #include "Core/FMutex.h"
+
     #include "Containers/Vector.h"
 
     #define WIN32_LEAN_AND_MEAN
@@ -274,7 +277,143 @@ void PlatformSleep(UInt64 Miliseconds)
     Sleep((DWORD)Miliseconds);
 }
 
+Int32 PlatformGetProcessorCount(void) {
+    SYSTEM_INFO SysInfo;
+    GetSystemInfo(&SysInfo);
+    FLINFO("%i processor cores detected.", SysInfo.dwNumberOfProcessors);
+    return (Int32)SysInfo.dwNumberOfProcessors;
+}
 
+// NOTE: Begin threads
+Bool8 FThreadCreate(PFNThreadStart StartFunctionPtr, void* Params, Bool8 AutoDetach, FThread* OutThread) {
+    if (!StartFunctionPtr || !OutThread) {
+        return false;
+    }
+
+    OutThread->InternalData = CreateThread(
+        0,
+        0,                                           // Default stack size
+        (LPTHREAD_START_ROUTINE)StartFunctionPtr,  // function ptr
+        Params,                                      // param to pass to thread
+        0,
+        (DWORD*)&OutThread->ThreadId);
+    FLDEBUG("Starting process on thread id: %#x", OutThread->ThreadId);
+    if (!OutThread->InternalData) {
+        return false;
+    }
+    if (AutoDetach) {
+        CloseHandle(OutThread->InternalData);
+        OutThread->InternalData = 0;
+    }
+    return true;
+}
+
+void FThreadDestroy(FThread* Thread) {
+    if (Thread && Thread->InternalData) {
+        DWORD ExitCode;
+        GetExitCodeThread(Thread->InternalData, &ExitCode);
+        // if (ExitCode == STILL_ACTIVE) {
+        //     TerminateThread(Thread->InternalData, 0);  // 0 = failure
+        // }
+        CloseHandle((HANDLE)Thread->InternalData);
+        Thread->InternalData = 0;
+        Thread->ThreadId = 0;
+    }
+}
+
+void FThreadDetach(FThread* Thread) {
+    if (Thread && Thread->InternalData) {
+        CloseHandle(Thread->InternalData);
+        Thread->InternalData = 0;
+    }
+}
+
+void FThreadCancel(FThread* Thread) {
+    if (Thread && Thread->InternalData) {
+        TerminateThread(Thread->InternalData, 0);
+        CloseHandle((HANDLE)Thread->InternalData);
+        Thread->InternalData = 0;
+        Thread->ThreadId = 0;
+    }
+}
+
+Bool8 FThreadIsActive(FThread* Thread) {
+    if (Thread && Thread->InternalData) {
+        DWORD ExitCode = WaitForSingleObject(Thread->InternalData, 0);
+        if (ExitCode == WAIT_TIMEOUT) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void FThreadSleep(FThread* Thread, UInt64 Ms) {
+    (void)Thread;
+    PlatformSleep(Ms);
+}
+
+UInt64 GetThreadID() {
+    return (UInt64)GetCurrentThreadId();
+}
+
+// NOTE: End threads.
+
+// NOTE: Begin mutexes
+Bool8 FMutexCreate(FMutex* OutMutex) {
+    if (!OutMutex) {
+        return false;
+    }
+
+    OutMutex->InternalData = CreateMutex(0, 0, 0);
+    if (!OutMutex->InternalData) {
+        FLERROR("Unable to create mutex.");
+        return false;
+    }
+    // FLTRACE("Created mutex.");
+    return true;
+}
+
+void FMutexDestroy(FMutex* Mutex) {
+    if (Mutex && Mutex->InternalData) {
+        CloseHandle(Mutex->InternalData);
+        // FLTRACE("Destroyed mutex.");
+        Mutex->InternalData = 0;
+    }
+}
+
+Bool8 FMutexLock(FMutex* Mutex) {
+    if (!Mutex || !Mutex->InternalData) {
+        return false;
+    }
+
+    DWORD Result = WaitForSingleObject(Mutex->InternalData, INFINITE);
+    switch (Result) {
+        // The thread got ownership of the mutex
+        case WAIT_OBJECT_0:
+            // FLTRACE("Mutex locked.");
+            return true;
+
+        // The thread got ownership of an abandoned mutex.
+        case WAIT_ABANDONED:
+            FLERROR("Mutex lock failed.");
+            return false;
+
+        default:
+            FLERROR("Mutex wait failed with error code: %lu", Result);
+            return false;
+    }
+}
+
+Bool8 FMutexUnlock(FMutex* Mutex) {
+    if (!Mutex || !Mutex->InternalData) {
+        return false;
+    }
+    Int32 Result = ReleaseMutex(Mutex->InternalData);
+    // FLTRACE("Mutex unlocked.");
+    return Result != 0;  // 0 is a failure
+}
+
+// NOTE: End mutexes.
 
 void PlatformGetRequiredExtensions(const char*** ExtensionsVector)
 {

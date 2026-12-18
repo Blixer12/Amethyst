@@ -54,7 +54,7 @@ typedef struct Camera {
  *
  * @return A copy of a newly-created camera.
  */
-Camera CameraCreate();
+FAPI Camera CameraCreate();
 
 /**
  * @brief Defaults the provided camera to default zero
@@ -62,7 +62,7 @@ Camera CameraCreate();
  *
  * @param CameraPtr A pointer to the camera to be reset.
  */
-void CameraReset(Camera* CameraPtr);
+FAPI void CameraReset(Camera* CameraPtr);
 
 /**
  * @brief Gets a copy of the camera's position.
@@ -70,7 +70,7 @@ void CameraReset(Camera* CameraPtr);
  * @param CameraPtr A constant pointer to a camera.
  * @return A copy of the camera's position.
  */
-Vec3 CameraPositionGet(const Camera* CameraPtr);
+FAPI Vec3 CameraPositionGet(const Camera* CameraPtr);
 
 /**
  * @brief Sets the provided camera's position.
@@ -86,7 +86,7 @@ FAPI void CameraPositionSet(Camera* CameraPtr, Vec3 Position);
  * @param CameraPtr A constant pointer to a camera.
  * @return A copy of the camera's rotation in Euler angles.
  */
-Vec3 CameraRotationEulerGet(const Camera* CameraPtr);
+FAPI Vec3 CameraRotationEulerGet(const Camera* CameraPtr);
 
 /**
  * @brief Sets the provided camera's rotation in Euler angles.
@@ -94,7 +94,7 @@ Vec3 CameraRotationEulerGet(const Camera* CameraPtr);
  * @param CameraPtr A pointer to a camera.
  * @param Rotation The rotation in Euler angles to be set.
  */
-void CameraRotationEulerSet(Camera* CameraPtr, Vec3 Rotation);
+FAPI void CameraRotationEulerSet(Camera* CameraPtr, Vec3 Rotation);
 
 /**
  * @brief Obtains a copy of the camera's view matrix. If camera is
@@ -103,7 +103,7 @@ void CameraRotationEulerSet(Camera* CameraPtr, Vec3 Rotation);
  * @param CameraPtr A pointer to a camera.
  * @return A copy of the up-to-date view matrix.
  */
-Mat4 CameraViewGet(Camera* CameraPtr);
+FAPI Mat4 CameraViewGet(Camera* CameraPtr);
 
 /**
  * @brief Returns a copy of the camera's forward vector.
@@ -111,7 +111,7 @@ Mat4 CameraViewGet(Camera* CameraPtr);
  * @param CameraPtr A pointer to a camera.
  * @return A copy of the camera's forward vector.
  */
-Vec3 CameraForward(Camera* CameraPtr);
+FAPI Vec3 CameraForward(Camera* CameraPtr);
 
 /**
  * @brief Returns a copy of the camera's backward vector.
@@ -119,7 +119,7 @@ Vec3 CameraForward(Camera* CameraPtr);
  * @param CameraPtr A pointer to a camera.
  * @return A copy of the camera's backward vector.
  */
-Vec3 CameraBackward(Camera* CameraPtr);
+FAPI Vec3 CameraBackward(Camera* CameraPtr);
 
 /**
  * @brief Returns a copy of the camera's left vector.
@@ -127,7 +127,7 @@ Vec3 CameraBackward(Camera* CameraPtr);
  * @param CameraPtr A pointer to a camera.
  * @return A copy of the camera's left vector.
  */
-Vec3 CameraLeft(Camera* CameraPtr);
+FAPI Vec3 CameraLeft(Camera* CameraPtr);
 
 /**
  * @brief Returns a copy of the camera's right vector.
@@ -135,7 +135,7 @@ Vec3 CameraLeft(Camera* CameraPtr);
  * @param CameraPtr A pointer to a camera.
  * @return A copy of the camera's right vector.
  */
-Vec3 CameraRight(Camera* CameraPtr);
+FAPI Vec3 CameraRight(Camera* CameraPtr);
 
 /**
  * @brief Moves the camera forward by the given amount.

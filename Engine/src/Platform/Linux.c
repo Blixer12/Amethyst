@@ -5,6 +5,8 @@
 #include "Core/Logger.h"
 #include "Core/Event.h"
 #include "Core/Input.h"
+#include "Core/FThread.h"
+#include "Core/FMutex.h"
 
 #include "Containers/Vector.h"
 
@@ -25,6 +27,10 @@
 #else
 #include <unistd.h>  // usleep
 #endif
+
+#include <pthread.h>
+#include <errno.h>        // For error reporting
+#include <sys/sysinfo.h>  // Processor info
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -112,12 +118,12 @@ Bool8 PlatformSystemStartup(UInt64* MemoryRequirement, void* State, const char* 
         XCB_COPY_FROM_PARENT,  // depth
         StatePtr->Window,
         StatePtr->Screen->root,         // parent
-        X,                              //x
-        Y,                              //y
-        Width,                          //width
-        Height,                         //height
+        X,                              // x
+        Y,                              // y
+        Width,                          // width
+        Height,                         // height
         0,                              // No border
-        XCB_WINDOW_CLASS_INPUT_OUTPUT,  //class
+        XCB_WINDOW_CLASS_INPUT_OUTPUT,  // class
         StatePtr->Screen->root_visual,
         EventMask,
         ValueList);
@@ -359,6 +365,222 @@ void PlatformSleep(UInt64 Miliseconds)
     usleep((Miliseconds % 1000) * 1000);
 #endif
 }
+
+Int32 PlatformGetProcessorCount() {
+    // Load processor info.
+    Int32 ProcessorCount = get_nprocs_conf();
+    Int32 ProcessorsAvailable = get_nprocs();
+    FLINFO("%i processor cores detected, %i cores available.", ProcessorCount, ProcessorsAvailable);
+    return ProcessorsAvailable;
+}
+
+// NOTE: Begin threads.
+
+Bool8 FThreadCreate(PFNThreadStart StartFunctionPtr, void* Params, Bool8 AutoDetach, FThread* OutThread) {
+    if (!StartFunctionPtr) {
+        return false;
+    }
+
+    // pthread_create uses a function pointer that returns void*, so cold-cast to this type.
+    Int32 Result = pthread_create((pthread_t*)&OutThread->ThreadId, 0, (void* (*)(void*))StartFunctionPtr, Params);
+    if (Result != 0) {
+        switch (Result) {
+            case EAGAIN:
+                FLERROR("Failed to create thread: insufficient resources to create another thread.");
+                return false;
+            case EINVAL:
+                FLERROR("Failed to create thread: invalid settings were passed in attributes.");
+                return false;
+            default:
+                FLERROR("Failed to create thread: an unhandled error has occurred. errno=%i", Result);
+                return false;
+        }
+    }
+    FLDEBUG("Starting process on thread id: %#x", OutThread->ThreadId);
+
+    // Only save off the handle if not auto-detaching.
+    if (!AutoDetach) {
+        OutThread->InternalData = PlatformAllocate(sizeof(UInt64), false);
+        *(UInt64*)OutThread->InternalData = OutThread->ThreadId;
+    } else {
+        // If immediately detaching, make sure the operation is a success.
+        Result = pthread_detach(OutThread->ThreadId);
+        if (Result != 0) {
+            switch (Result) {
+                case EINVAL:
+                    FLERROR("Failed to detach newly-created thread: thread is not a joinable thread.");
+                    return false;
+                case ESRCH:
+                    FLERROR("Failed to detach newly-created thread: no thread with the id %#x could be found.", OutThread->ThreadId);
+                    return false;
+                default:
+                    FLERROR("Failed to detach newly-created thread: an unknown error has occurred. errno=%i", Result);
+                    return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+void FThreadDestroy(FThread* Thread) {
+    FThreadCancel(Thread);
+}
+
+void FThreadDetach(FThread* Thread) {
+    if (Thread->InternalData) {
+        Int32 Result = pthread_detach(*(pthread_t*)Thread->InternalData);
+        if (Result != 0) {
+            switch (Result) {
+                case EINVAL:
+                    FLERROR("Failed to detach thread: thread is not a joinable thread.");
+                    break;
+                case ESRCH:
+                    FLERROR("Failed to detach thread: no thread with the id %#x could be found.", Thread->ThreadId);
+                    break;
+                default:
+                    FLERROR("Failed to detach thread: an unknown error has occurred. errno=%i", Result);
+                    break;
+            }
+        }
+        PlatformFree(Thread->InternalData, false);
+        Thread->InternalData = 0;
+    }
+}
+
+void FThreadCancel(FThread* Thread) {
+    if (Thread->InternalData) {
+        Int32 Result = pthread_cancel(*(pthread_t*)Thread->InternalData);
+        if (Result != 0) {
+            switch (Result) {
+                case ESRCH:
+                    FLERROR("Failed to cancel thread: no thread with the id %#x could be found.", Thread->ThreadId);
+                    break;
+                default:
+                    FLERROR("Failed to cancel thread: an unknown error has occurred. errno=%i", Result);
+                    break;
+            }
+        }
+        PlatformFree(Thread->InternalData, false);
+        Thread->InternalData = 0;
+        Thread->ThreadId = 0;
+    }
+}
+
+Bool8 FThreadIsActive(FThread* Thread) {
+    // TODO: Find a better way to verify this.
+    return Thread->InternalData != 0;
+}
+
+void FThreadSleep(FThread* Thread, UInt64 Ms) {
+    (void)Thread;
+    PlatformSleep(Ms);
+}
+
+UInt64 GetThreadID() {
+    return (UInt64)pthread_self();
+}
+// NOTE: End threads.
+
+
+// NOTE: Begin mutexes
+Bool8 FMutexCreate(FMutex* OutMutex) {
+    if (!OutMutex) {
+        return false;
+    }
+
+    // Initialize
+    pthread_mutex_t Mutex;
+    Int32 Result = pthread_mutex_init(&Mutex, 0);
+    if (Result != 0) {
+        FLERROR("Mutex creation failure!");
+        return false;
+    }
+
+    // Save off the mutex handle.
+    OutMutex->InternalData = PlatformAllocate(sizeof(pthread_mutex_t), false);
+    *(pthread_mutex_t*)OutMutex->InternalData = Mutex;
+
+    return true;
+}
+
+void FMutexDestroy(FMutex* Mutex) {
+    if (Mutex && Mutex->InternalData) {
+        Int32 Result = pthread_mutex_destroy((pthread_mutex_t*)Mutex->InternalData);
+        switch (Result) {
+            case 0:
+                // FLTRACE("Mutex destroyed.");
+                break;
+            case EBUSY:
+                FLERROR("Unable to destroy mutex: mutex is locked or referenced.");
+                break;
+            case EINVAL:
+                FLERROR("Unable to destroy mutex: the value specified by mutex is invalid.");
+                break;
+            default:
+                FLERROR("An unhandled error has occurred while destroying a mutex: errno=%i", Result);
+                break;
+        }
+
+        PlatformFree(Mutex->InternalData, false);
+        Mutex->InternalData = 0;
+    }
+}
+
+Bool8 FMutexLock(FMutex* Mutex) {
+    if (!Mutex || !Mutex->InternalData) {
+        return false;
+    }
+    // Lock
+    Int32 Result = pthread_mutex_lock((pthread_mutex_t*)Mutex->InternalData);
+    switch (Result) {
+        case 0:
+            // Success, everything else is a failure.
+            // FLTRACE("Obtained mutex lock.");
+            return true;
+        case EOWNERDEAD:
+            FLERROR("Owning thread terminated while mutex still active.");
+            return false;
+        case EAGAIN:
+            FLERROR("Unable to obtain mutex lock: the maximum number of recursive mutex locks has been reached.");
+            return false;
+        case EBUSY:
+            FLERROR("Unable to obtain mutex lock: a mutex lock already exists.");
+            return false;
+        case EDEADLK:
+            FLERROR("Unable to obtain mutex lock: a mutex deadlock was detected.");
+            return false;
+        default:
+            FLERROR("An unhandled error has occurred while obtaining a mutex lock: errno=%i", Result);
+            return false;
+    }
+}
+
+Bool8 FMutexUnlock(FMutex* Mutex) {
+    if (!Mutex) {
+        return false;
+    }
+    if (Mutex->InternalData) {
+        Int32 Result = pthread_mutex_unlock((pthread_mutex_t*)Mutex->InternalData);
+        switch (Result) {
+            case 0:
+                // FLTRACE("Freed mutex lock.");
+                return true;
+            case EOWNERDEAD:
+                FLERROR("Unable to unlock mutex: owning thread terminated while mutex still active.");
+                return false;
+            case EPERM:
+                FLERROR("Unable to unlock mutex: mutex not owned by current thread.");
+                return false;
+            default:
+                FLERROR("An unhandled error has occurred while unlocking a mutex lock: errno=%i", Result);
+                return false;
+        }
+    }
+
+    return false;
+}
+// NOTE: End mutexes
 
 void PlatformGetRequiredExtensions(const char*** ExtensionsVector)
 {
