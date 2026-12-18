@@ -24,6 +24,7 @@
 #include "Systems/ShaderSystem.h"
 #include "Systems/CameraSystem.h"
 #include "Systems/RenderViewSystem.h"
+#include "Systems/JobSystem.h"
 
 #include "Math/FMath.h"
 #include "Math/Transform.h"
@@ -47,6 +48,9 @@ typedef struct AppState {
 
     UInt64 LogSystemMemoryRequirement;
     void* LogState;
+
+    UInt64 JobSystemMemoryRequirement;
+    void* JobState;
 
     UInt64 InputSystemMemoryRequirement;
     void* InputState;
@@ -303,6 +307,35 @@ Bool8 AppCreate(Game* Instance)
     if (ThreadCount > MaxThreadCount) {
         FLTRACE("Available threads on the system is %i, but will be capped at %i.", ThreadCount, MaxThreadCount);
         ThreadCount = MaxThreadCount;
+    }
+
+    Bool8 CrystalMultithreaded = CrystalIsMultithreaded();
+
+    // Initialize the job system.
+    // Requires knowledge of crystal's multithread support, so should be initialized here.
+    UInt32 JobThreadTypes[15];
+    for (UInt32 i = 0; i < 15; ++i) {
+        JobThreadTypes[i] = JOB_TYPE_GENERAL;
+    }
+
+    if (MaxThreadCount == 1 || !CrystalMultithreaded) {
+        // Everything on one job thread.
+        JobThreadTypes[0] |= (JOB_TYPE_GPU_RESOURCE | JOB_TYPE_RESOURCE_LOAD);
+    } else if (MaxThreadCount == 2) {
+        // Split things between the 2 threads
+        JobThreadTypes[0] |= JOB_TYPE_GPU_RESOURCE;
+        JobThreadTypes[1] |= JOB_TYPE_RESOURCE_LOAD;
+    } else {
+        // Dedicate the first 2 threads to these things, pass off general tasks to other threads.
+        JobThreadTypes[0] = JOB_TYPE_GPU_RESOURCE;
+        JobThreadTypes[1] = JOB_TYPE_RESOURCE_LOAD;
+    }
+
+    JobSystemInitialize(&State->JobSystemMemoryRequirement, 0, 0, 0);
+    State->JobState = LinearAllocatorAllocate(&State->SystemAllocator, State->JobSystemMemoryRequirement);
+    if (!JobSystemInitialize(&State->JobSystemMemoryRequirement, State->JobState, ThreadCount, JobThreadTypes)) {
+        FLFATAL("Failed to initialize job system. Aborting application.");
+        return false;
     }
 
     // Camera
@@ -689,6 +722,8 @@ Bool8 AppRun()
     TextureSystemShutdown(State->TextureState);
 
     ResourceSystemShutdown(State->ResourceState);
+
+    JobSystemShutdown(State->JobState);
 
     // TODO: Temp
     // TODO: implement skybox destroy.

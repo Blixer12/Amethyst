@@ -442,6 +442,11 @@ typedef struct CrystalBackend {
      */
     UInt8 (*WindowAttachmentIndexGet)();
 
+    /**
+     * @brief Indicates if the renderer is capable of multi-threading.
+     */
+    Bool8 (*IsMultithreaded)();
+
 } CrystalBackend;
 
 /** @brief Known render view types, which have logic associated with them. */

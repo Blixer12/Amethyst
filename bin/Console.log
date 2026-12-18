@@ -61,6 +61,38 @@
 [DEBUG]: Graphics pipeline created
 [INFO]:  16 processor cores detected.
 [TRACE]: Available threads: 15
+[DEBUG]: Main thread id is: 0x1c84
+[DEBUG]: Spawning 15 job threads.
+[DEBUG]: Starting process on thread id: 0x3018
+[DEBUG]: Starting process on thread id: 0xe00
+[DEBUG]: Starting process on thread id: 0x6b00
+[TRACE]: Starting job thread #0 (id=0x3018, type=0xe).
+[DEBUG]: Starting process on thread id: 0x6e90
+[TRACE]: Starting job thread #1 (id=0xe00, type=0x2).
+[DEBUG]: Starting process on thread id: 0x5b1c
+[TRACE]: Starting job thread #2 (id=0x6b00, type=0x2).
+[DEBUG]: Starting process on thread id: 0x1240
+[TRACE]: Starting job thread #3 (id=0x6e90, type=0x2).
+[DEBUG]: Starting process on thread id: 0x31bc
+[TRACE]: Starting job thread #4 (id=0x5b1c, type=0x2).
+[TRACE]: Starting job thread #5 (id=0x1240, type=0x2).
+[DEBUG]: Starting process on thread id: 0x7088
+[TRACE]: Starting job thread #6 (id=0x31bc, type=0x2).
+[DEBUG]: Starting process on thread id: 0x68bc
+[DEBUG]: Starting process on thread id: 0x3ac8
+[TRACE]: Starting job thread #7 (id=0x7088, type=0x2).
+[DEBUG]: Starting process on thread id: 0x7c70
+[TRACE]: Starting job thread #8 (id=0x68bc, type=0x2).
+[DEBUG]: Starting process on thread id: 0x5a78
+[TRACE]: Starting job thread #9 (id=0x3ac8, type=0x2).
+[DEBUG]: Starting process on thread id: 0x3ae4
+[TRACE]: Starting job thread #10 (id=0x7c70, type=0x2).
+[DEBUG]: Starting process on thread id: 0x2104
+[TRACE]: Starting job thread #11 (id=0x5a78, type=0x2).
+[TRACE]: Starting job thread #12 (id=0x3ae4, type=0x2).
+[TRACE]: Starting job thread #13 (id=0x2104, type=0x2).
+[DEBUG]: Starting process on thread id: 0x361c
+[TRACE]: Starting job thread #14 (id=0x361c, type=0x2).
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 0.00 Bytes
@@ -68,10 +100,10 @@
   VECTOR          : 1.73 KB
   HASHTABLE       : 6.00 KB
   DICT            : 0.00 Bytes
-  RING_QUEUE      : 0.00 Bytes
+  RING_QUEUE      : 192.00 KB
   BST             : 0.00 Bytes
   STRING          : 9.60 KB
-  APPLICATION     : 3.17 KB
+  APPLICATION     : 3.19 KB
   JOB             : 0.00 Bytes
   TEXTURE         : 3.53 KB
   SHADER          : 0.00 Bytes

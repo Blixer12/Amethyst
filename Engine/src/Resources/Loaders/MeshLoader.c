@@ -291,6 +291,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
     // b8 hit_name = false;
 
     char Name[512];
+    FMZeroMemory(Name, sizeof(char) * 512);
     UInt8 CurrentMaterialNameCount = 0;
     char MaterialNames[32][64];
 
@@ -505,6 +506,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
     if (StringLength(MaterialFileName) > 0) {
         // Load up the material file
         char FullMaterialPath[512];
+        FMZeroMemory(FullMaterialPath, sizeof(char) * 512);
         StringDirectoryFromPath(FullMaterialPath, OutFsmFilename);
         StringAppendString(FullMaterialPath, FullMaterialPath, MaterialFileName);
 

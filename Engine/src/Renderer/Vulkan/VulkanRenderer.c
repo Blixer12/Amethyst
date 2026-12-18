@@ -176,6 +176,9 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         VK_CHECK(vkCreateInstance(&CreateInfo, Context.Allocator, &Context.Instance));
         FLINFO("Vulkan Instance created");
 
+        // TODO: implement multi-threading.
+        Context.MultithreadingEnabled = false;
+
         VectorDestroy(RequiredExtensions);
 
     #if defined(_DEBUG)
@@ -2055,4 +2058,8 @@ Texture* VulkanRendererDepthAttachmentGet() {
 }
 UInt8 VulkanRendererWindowAttachmentIndexGet() {
     return (UInt8)Context.ImageIndex;
+}
+
+Bool8 VulkanRendererIsMultithreaded() {
+    return Context.MultithreadingEnabled;
 }

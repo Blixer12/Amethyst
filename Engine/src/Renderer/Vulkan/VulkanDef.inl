@@ -594,6 +594,9 @@ typedef struct VulkanContext {
     /** @brief Render targets used for world rendering. @note One per frame. */
     RenderTarget WorldRenderTargets[3];
 
+    /** @brief Indicates if multi-threading is supported by this device. */
+    Bool8 MultithreadingEnabled;
+
     /** 
      * @brief A function pointer to find a memory index of the given type and with the given properties.
      * @param TypeFilter The types of memory to search for.

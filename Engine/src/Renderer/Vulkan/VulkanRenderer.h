@@ -75,3 +75,4 @@ void VulkanRendererRenderTargetDestroy(RenderTarget* Target, Bool8 FreeInternalM
 Texture* VulkanRendererWindowAttachmentGet(UInt8 Index);
 Texture* VulkanRendererDepthAttachmentGet();
 UInt8 VulkanRendererWindowAttachmentIndexGet();
+Bool8 VulkanRendererIsMultithreaded();

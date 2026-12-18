@@ -5,9 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-void PrintHelp(void);
+void PrintHelp();
 Int32 ProcessShaders(Int32 ArgumentCount, char** ArgumentVector);
-static Int32 RunInteractivePrompt(void);
+static Int32 RunInteractivePrompt();
 
 Int32 main(Int32 ArgumentCount, char** ArgumentVector) {
 
@@ -29,7 +29,7 @@ Int32 main(Int32 ArgumentCount, char** ArgumentVector) {
     }
 }
 
-static Int32 RunInteractivePrompt(void) {
+static Int32 RunInteractivePrompt() {
     char Line[1024];
     PrintHelp();
 
@@ -144,7 +144,7 @@ Int32 ProcessShaders(Int32 ArgumentCount, char** ArgumentVector) {
     return 0;
 }
 
-void PrintHelp(void) {
+void PrintHelp() {
 #ifdef FPLATFORM_WINDOWS
     const char* Extension = ".exe";
 #else

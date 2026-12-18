@@ -380,6 +380,10 @@ void RendererRenderpassDestroy(Renderpass* Renderpass) {
     StatePtr->Backend.RenderpassDestroy(Renderpass);
 }
 
+Bool8 CrystalIsMultithreaded() {
+    return StatePtr->Backend.IsMultithreaded();
+}
+
 void RegenerateRenderTargets() {
     // Create render targets for each. TODO: Should be configurable.
     for (UInt8 i = 0; i < StatePtr->WindowRenderTargetCount; ++i) {

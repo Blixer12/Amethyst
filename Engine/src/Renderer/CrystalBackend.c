@@ -60,6 +60,8 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         Backend->DepthAttachmentGet = VulkanRendererDepthAttachmentGet;
         Backend->WindowAttachmentIndexGet = VulkanRendererWindowAttachmentIndexGet;
 
+        Backend->IsMultithreaded = VulkanRendererIsMultithreaded;
+
         return true;
      }
 

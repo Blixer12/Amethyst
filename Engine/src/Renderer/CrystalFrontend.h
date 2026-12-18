@@ -300,3 +300,8 @@ void CrystalRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stenc
  * @param Renderpass A pointer to the renderpass to be destroyed.
  */
 void CrystalRenderpassDestroy(Renderpass* Renderpass);
+
+/**
+ * @brief Indicates if the renderer is capable of multi-threading.
+ */
+Bool8 CrystalIsMultithreaded();
