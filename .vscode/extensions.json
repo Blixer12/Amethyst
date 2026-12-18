@@ -1,0 +1,10 @@
+{
+    "recommendations": [
+        "ms-vscode.cpptools",
+        "amodio.amethyst-theme",
+        "wayou.vscode-todo-highlight",
+        "slevesque.shader",
+        "cschlosser.doxdocgen",
+        "dtoplak.vscode-glsllint"
+    ]
+}

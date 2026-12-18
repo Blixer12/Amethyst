@@ -1,0 +1,131 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "(Windows) Launch",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Amethyst.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": [],
+            "console":"newExternalWindow"
+        },
+        {
+            "name": "(Linux) Launch",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Amethyst",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": []
+         },
+         {
+            "name": "(macOS) Launch",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Amethyst",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "lldb"
+        },
+
+        {
+            "name": "(Windows) Launch Unit Tests",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Tests.exe",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": [],
+            "console":"newExternalWindow"
+        },
+        {
+            "name": "(Linux) Launch Unit Tests",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Tests",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": []
+        },
+        {
+            "name": "(macOS) Launch Unit Tests",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Tests",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "lldb"
+        },
+
+        {
+           "name": "(Windows) Launch Amethyst Tools",
+           "type": "cppvsdbg",
+           "request": "launch",
+           "program": "${workspaceFolder}/bin/Tools.exe",
+           "args": [
+               "BuildShaders",
+               "${workspaceFolder}/Assets/Shaders/Builtin.MaterialShader.vert.glsl",
+               "${workspaceFolder}/Assets/Shaders/Builtin.MaterialShader.frag.glsl",
+               "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.vert.glsl",
+               "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.frag.glsl",
+               "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.vert.glsl",
+               "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.frag.glsl"
+           ],
+           "stopAtEntry": false,
+           "cwd": "${workspaceFolder}/bin/",
+           "environment": [],
+           "console":"integratedTerminal",
+        },
+
+        {
+            "name": "(Linux) Launch Amethyst Tools",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/tools",
+            "args": [
+                "BuildShaders",
+                "${workspaceFolder}/Assets/Shaders/Builtin.MaterialShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.MaterialShader.frag.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.frag.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.frag.glsl"],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": [],
+        },
+
+        {
+            "name": "(macOS) Launch Amethyst Tools",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/tools",
+            "args": [
+                "BuildShaders",
+                "${workspaceFolder}/Assets/Shaders/Builtin.MaterialShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.MaterialShader.frag.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.frag.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.frag.glsl"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}/bin/",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "lldb",
+        }
+    ]
+}

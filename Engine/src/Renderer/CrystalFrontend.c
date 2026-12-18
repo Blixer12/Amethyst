@@ -203,7 +203,7 @@ void CrystalOnResize(UInt16 Width, UInt16 Height)
         // Also reset the frame count since the last  resize operation.
         StatePtr->FramesSinceResize = 0;
     } else {
-        FLERROR("The Crystal backend does not exist to accept resize: %i, %i", Width, Height);
+        FLWARN("The Crystal backend does not exist to accept resize: %i, %i", Width, Height);
     }
 }
 

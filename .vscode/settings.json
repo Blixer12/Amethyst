@@ -25,7 +25,8 @@
 
     /* --- Debug Pipeline Behaviors --- */
     "debug.internalConsoleOptions": "neverOpen",
-    "C_Cpp.errorSquiggles": "enabled",
+    "editor.suggest.insertMode": "replace",
+    "C_Cpp.errorSquiggles": "disabled",
     "C_Cpp.default.compilerPath": "C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/Llvm/x64/bin/clang-cl.exe",
 
     "glsllint.glslangValidatorArgs": [
@@ -59,7 +60,7 @@
     },
     // File copyright documentation tag.  Array of strings will be converted to one line per element.  Can template {year}.
     "doxdocgen.file.copyrightTag": [
-        "@copyright Amethyst is Copyright (c) Blixer12 2026-{year}"
+        "@copyright Amethyst is Copyright (c) Blixer12 2025-{year}"
     ],
     "doxdocgen.file.versionTag": "@version 1.0",
     "doxdocgen.generic.authorEmail": "",
@@ -77,5 +78,10 @@
         "copyright",
         "empty",
         "custom"
-    ]
+    ],
+
+    "files.associations": {
+        "*.h": "c",
+        "*.inl": "c"
+    }
 }

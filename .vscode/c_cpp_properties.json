@@ -30,8 +30,7 @@
                 "_DEBUG",
                 "UNICODE",
                 "_UNICODE",
-                "FEXPORT",
-                "constexpr = const"
+                "FEXPORT"
             ],
             "compilerArgs": [
                 "/std:c23"

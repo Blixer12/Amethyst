@@ -1,6 +1,7 @@
 #include "Memory.h"
 
 #include "Logger.h"
+#include "FMutex.h"
 #include "Platform/Platform.h"
 #include "FString.h"
 #include "Memory/DynamicAllocator.h"
@@ -42,6 +43,9 @@ typedef struct MemoryState {
     DynamicAllocator Allocator;
     void* AllocatorBlock;
     UInt64 AllocationCount;
+
+    // A mutex for allocations/frees
+    FMutex AllocationMutex;
 } MemoryState;
 
 static MemoryState* StatePtr;
@@ -75,6 +79,12 @@ Bool8 MemorySystemInitialize(MemorySystemConfig Config)
         return false;
     }
 
+     // Create allocation mutex
+    if (!FMutexCreate(&StatePtr->AllocationMutex)) {
+        FLFATAL("Unable to create allocation mutex!");
+        return false;
+    }
+
     FLDEBUG("Memory system sucessfully allocated %llu bytes.", Config.TotalAllocationSize);
     return true;
 }
@@ -83,6 +93,8 @@ void MemorySystemShutdown()
 {
     if (StatePtr)
     {
+        // Destroy allocation mutex
+        FMutexDestroy(&StatePtr->AllocationMutex);
         DynamicAllocatorDestroy(&StatePtr->Allocator);
         PlatformFree(StatePtr, StatePtr->AllocatorMemoryRequirements + sizeof(MemoryState));
     }
@@ -103,11 +115,18 @@ void* FMAllocate(UInt64 Size, MemoryTag Tag)
     void* Block = nullptr;
     if (StatePtr)
     {
+        // Make sure multithreaded requests don't trample each other.
+        if (!FMutexLock(&StatePtr->AllocationMutex)) {
+            FLFATAL("Error obtaining mutex lock during allocation.");
+            return 0;
+        }
+
         StatePtr->Stats.TotalAllocated += Size;
         StatePtr->Stats.TaggedAllocations[Tag] += Size;
         StatePtr->AllocationCount++;
 
         Block = DynamicAllocatorAllocate(&StatePtr->Allocator, Size);
+        FMutexUnlock(&StatePtr->AllocationMutex);
     } else {
         FLWARN("FMAllocate called befire system init!");
         Block = PlatformAllocate(Size, false);
@@ -138,9 +157,17 @@ void FMFree(void* Block, UInt64 Size, MemoryTag Tag)
     //TODO: Memory Allignment
     if (StatePtr)
     {
+        // Make sure multithreaded requests don't trample each other.
+        if (!FMutexLock(&StatePtr->AllocationMutex)) {
+            FLFATAL("Unable to obtain mutex lock for free operation. Heap corruption is likely.");
+            return;
+        }
+
         StatePtr->Stats.TotalAllocated -= Size;
         StatePtr->Stats.TaggedAllocations[Tag] -= Size;
         Bool8 Result = DynamicAllocatorFree(&StatePtr->Allocator, Block, Size);
+
+         FMutexUnlock(&StatePtr->AllocationMutex);
 
         if (!Result)
         {

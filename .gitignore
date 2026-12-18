@@ -12,7 +12,6 @@
 #       File Paths
 # =========================
 
-.vscode/
 Object/
 Engine/src/Deprecated
 Docs/
