@@ -35,7 +35,7 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
 /**
  * @brief Shuts Crystal's system/frontend down.
  */
-void CrystalShutdown();
+void CrystalShutdown(void* State);
 
 /**
  * @brief Handles resize events.

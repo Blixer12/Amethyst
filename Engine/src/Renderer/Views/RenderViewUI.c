@@ -87,7 +87,7 @@ Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, void* Data, struc
     // Obtain all geometries from the current scene.
     // Iterate all meshes and add them to the packet's geometries collection
     for (UInt32 i = 0; i < MeshData->MeshCount; ++i) {
-        Mesh* MeshPtr = &MeshData->Meshes[i];
+        Mesh* MeshPtr = MeshData->Meshes[i];
         for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
             GeometryRenderData RenderData;
             RenderData.Geometry = MeshPtr->Geometries[j];

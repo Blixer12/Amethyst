@@ -1603,6 +1603,26 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
                 // TODO: only update in the list if actually needing an update.
                 TextureMap* Map = ShaderData->InstanceStates[Shader->BoundInstanceID].InstanceTextureMaps[i];
                 Texture* Textures = Map->Texture;
+
+                // Ensure the texture is valid.
+                if (Textures->Generation == InvalidID) {
+                    switch (Map->Use) {
+                        case TEXTURE_USE_MAP_DIFFUSE:
+                            Textures = TextureSystemGetDefaultDiffuse();
+                            break;
+                        case TEXTURE_USE_MAP_SPECULAR:
+                            Textures = TextureSystemGetDefaultSpecular();
+                            break;
+                        case TEXTURE_USE_MAP_NORMAL:
+                            Textures = TextureSystemGetDefaultNormal();
+                            break;
+                        default:
+                            FLWARN("Undefined texture use %d", Map->Use);
+                            Textures = TextureSystemGetDefault();
+                            break;
+                    }
+                }
+
                 VulkanImage* Image = (VulkanImage*)Textures->InternalData;
                 ImageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
                 ImageInfos[i].imageView = Image->View;
@@ -1610,9 +1630,9 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
 
                 // TODO: change up descriptor state to handle this properly.
                 // Sync frame generation if not using a default texture.
-                // if (t->generation != INVALID_ID) {
-                //     *descriptor_generation = t->generation;
-                //     *descriptor_id = t->id;
+                // if (Textures->generation != INVALID_ID) {
+                //     *descriptor_generation = Textures->generation;
+                //     *descriptor_id = Textures->id;
                 // }
 
                 UpdateSamplerCount++;

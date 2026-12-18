@@ -114,6 +114,14 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime)
         EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
     }
 
+    // TODO: temp
+    // Bind a key to load up some data.
+    if (InputIsKeyUp('L') && InputWasKeyDown('L')) {
+        EventContext Data = {0};
+        EventFire(EVENT_DEBUG1, Instance, Data);
+    }
+    // TODO: end temp
+
     return true;
 }
 

@@ -280,6 +280,7 @@ typedef struct Geometry {
 } Geometry;
 
 typedef struct Mesh {
+    UInt8 Generation;
     UInt16 GeometryCount;
     Geometry** Geometries;
     Transform Transform;

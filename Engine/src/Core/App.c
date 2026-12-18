@@ -30,6 +30,7 @@
 #include "Math/Transform.h"
 #include "Math/GeometryUtils.h"
 #include "Containers/Vector.h"
+#include "Resources/Mesh.h"
 
 /** @brief The Application state while running. */
 typedef struct AppState {
@@ -87,10 +88,11 @@ typedef struct AppState {
     Skybox Skybox;
 
     Mesh Meshes[10];
-    UInt32 MeshCount;
+    Mesh* CarMesh;
+    Mesh* SponzaMesh;
+    Bool8 ModelsLoaded;
 
     Mesh UIMeshes[10];
-    UInt32 UIMeshCount;
 } AppState;
 
 static AppState* State;
@@ -112,39 +114,52 @@ Bool8 AppOnWindowResize(UInt16 Code, void* Sender, void* Reciever, EventContext 
 
 Bool8 EventOnDebugEvent(UInt16 Code, void* Sender, void* Reciever, EventContext Data)
 {
-    (void)Code;
     (void)Sender;
     (void)Reciever;
     (void)Data;
 
-    const char* Names[5] = {
-        "Cobblestone",
-        "Paving",
-        "Paving2",
-        "WhiteStone",
-        "OrangeLines512"};
-    static Int8 Choice = 4;
+    if (Code == EVENT_DEBUG0) {
+        const char* Names[5] = {
+            "Cobblestone",
+            "Paving",
+            "Paving2",
+            "WhiteStone",
+            "OrangeLines512"};
+        static Int8 Choice = 4;
 
-    const char* OldName = Names[Choice];
+        const char* OldName = Names[Choice];
 
-    Choice++;
-    Choice %= 5;
+        Choice++;
+        Choice %= 5;
 
-     // Just swap out the material on the first mesh if it exists.
-    Geometry* GeometryPtr = State->Meshes[0].Geometries[0];
-    if (GeometryPtr) {
-        // Acquire the new material.
-        GeometryPtr->Material = MaterialSystemAcquire(Names[Choice]);
-        if (!GeometryPtr->Material) {
-            FLWARN("EventOnDebugEvent no material found! Using default material.");
-            GeometryPtr->Material = MaterialSystemGetDefault();
+         // Just swap out the material on the first mesh if it exists.
+        Geometry* GeometryPtr = State->Meshes[0].Geometries[0];
+        if (GeometryPtr) {
+            // Acquire the new material.
+            GeometryPtr->Material = MaterialSystemAcquire(Names[Choice]);
+            if (!GeometryPtr->Material) {
+                FLWARN("EventOnDebugEvent no material found! Using default material.");
+                GeometryPtr->Material = MaterialSystemGetDefault();
+            }
+
+            // Release the old Diffuse Material
+            MaterialSystemRelease(OldName);
         }
-
-        // Release the old Diffuse Material
-        MaterialSystemRelease(OldName);
+    } else if (Code == EVENT_DEBUG1) {
+        if (!State->ModelsLoaded) {
+            FLDEBUG("Loading models...");
+            State->ModelsLoaded = true;
+            if (!MeshLoadFromResource("Falcon", State->CarMesh)) {
+                FLERROR("Failed to load falcon mesh!");
+            }
+            if (!MeshLoadFromResource("Sponza", State->SponzaMesh)) {
+                FLERROR("Failed to load sponza mesh!");
+            }
+        }
+        return true;
     }
 
-    return true;
+    return false;
 }
 
 Bool8 AppCreate(Game* Instance)
@@ -170,6 +185,10 @@ Bool8 AppCreate(Game* Instance)
     State->Instance = Instance;
     State->IsRunning = false;
     State->IsSuspended = false;
+
+    // TODO: temp debug
+    State->ModelsLoaded = false;
+    // TODO: end temp debug
 
     UInt64 SystemAllocatorTotalSize = 64 * 1024 * 1024; // 64MB
     LinearAllocatorCreate(SystemAllocatorTotalSize, 0, &State->SystemAllocator);
@@ -208,6 +227,7 @@ Bool8 AppCreate(Game* Instance)
     EventRegister(EVENT_RESIZED, 0, AppOnWindowResize);
 
     EventRegister(EVENT_DEBUG0, 0, EventOnDebugEvent);
+    EventRegister(EVENT_DEBUG1, 0, EventOnDebugEvent);
 
     PlatformSystemStartup(&State->PlatformSystemMemoryRequirement, 0, 0, 0, 0, 0, 0);
     State->PlatformState = LinearAllocatorAllocate(&State->SystemAllocator, State->PlatformSystemMemoryRequirement);
@@ -248,13 +268,58 @@ Bool8 AppCreate(Game* Instance)
         FLFATAL("Failed to initialize shader system. Aborting application.");
         return false;
     }
-
+    
+    // Crystal system
     CrystalInitialize(&State->CrystalSystemMemoryRequirement, 0, 0);
     State->CrystalState = LinearAllocatorAllocate(&State->SystemAllocator, State->CrystalSystemMemoryRequirement);
+    if (!CrystalInitialize(&State->CrystalSystemMemoryRequirement, State->CrystalState, Instance->Config.Name)) {
+        FLFATAL("Failed to initialize crystal system. Aborting application.");
+        return false;
+    }
 
-    if (!CrystalInitialize(&State->CrystalSystemMemoryRequirement, State->CrystalState, Instance->Config.Name))
-    {
-        FLFATAL("Failed to Initialize Renderer! Aborting Application");
+    Bool8 CrystalMultithreaded = CrystalIsMultithreaded();
+
+    // This is really a core count. Subtract 1 to account for the main thread already being in use.
+    Int32 ThreadCount = PlatformGetProcessorCount() - 1;
+    if (ThreadCount < 1) {
+        FLFATAL("Error: Platform reported processor count (minus one for main thread) as %i. Need at least one additional thread for the job system.", ThreadCount);
+        return false;
+    } else {
+        FLTRACE("Available threads: %i", ThreadCount);
+    }
+
+    // Cap the thread count.
+    const Int32 MaxThreadCount = 15;
+    if (ThreadCount > MaxThreadCount) {
+        FLTRACE("Available threads on the system is %i, but will be capped at %i.", ThreadCount, MaxThreadCount);
+        ThreadCount = MaxThreadCount;
+    }
+
+    // Initialize the job system.
+    // Requires knowledge of crystal's multithread support, so should be initialized here.
+    UInt32 JobThreadTypes[15];
+    for (UInt32 i = 0; i < 15; ++i) {
+        JobThreadTypes[i] = JOB_TYPE_GENERAL;
+    }
+
+    if (MaxThreadCount == 1 || !CrystalMultithreaded) {
+        // Everything on one job thread.
+        JobThreadTypes[0] |= (JOB_TYPE_GPU_RESOURCE | JOB_TYPE_RESOURCE_LOAD);
+    } else if (MaxThreadCount == 2) {
+        // Split things between the 2 threads
+        JobThreadTypes[0] |= JOB_TYPE_GPU_RESOURCE;
+        JobThreadTypes[1] |= JOB_TYPE_RESOURCE_LOAD;
+    } else {
+        // Dedicate the first 2 threads to these things, pass off general tasks to other threads.
+        JobThreadTypes[0] = JOB_TYPE_GPU_RESOURCE;
+        JobThreadTypes[1] = JOB_TYPE_RESOURCE_LOAD;
+    }
+
+    JobSystemInitialize(&State->JobSystemMemoryRequirement, 0, 0, 0);
+    State->JobState = LinearAllocatorAllocate(&State->SystemAllocator, State->JobSystemMemoryRequirement);
+    if (!JobSystemInitialize(&State->JobSystemMemoryRequirement, State->JobState, ThreadCount, JobThreadTypes)) {
+        FLFATAL("Failed to initialize job system. Aborting application.");
+        return false;
     }
 
     // Texture system.
@@ -293,50 +358,6 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    // This is really a core count. Subtract 1 to account for the main thread already being in use.
-    Int32 ThreadCount = PlatformGetProcessorCount() - 1;
-    if (ThreadCount < 1) {
-        FLFATAL("Error: Platform reported processor count (minus one for main thread) as %i. Need at least one additional thread for the job system.", ThreadCount);
-        return false;
-    } else {
-        FLTRACE("Available threads: %i", ThreadCount);
-    }
-
-    // Cap the thread count.
-    const Int32 MaxThreadCount = 15;
-    if (ThreadCount > MaxThreadCount) {
-        FLTRACE("Available threads on the system is %i, but will be capped at %i.", ThreadCount, MaxThreadCount);
-        ThreadCount = MaxThreadCount;
-    }
-
-    Bool8 CrystalMultithreaded = CrystalIsMultithreaded();
-
-    // Initialize the job system.
-    // Requires knowledge of crystal's multithread support, so should be initialized here.
-    UInt32 JobThreadTypes[15];
-    for (UInt32 i = 0; i < 15; ++i) {
-        JobThreadTypes[i] = JOB_TYPE_GENERAL;
-    }
-
-    if (MaxThreadCount == 1 || !CrystalMultithreaded) {
-        // Everything on one job thread.
-        JobThreadTypes[0] |= (JOB_TYPE_GPU_RESOURCE | JOB_TYPE_RESOURCE_LOAD);
-    } else if (MaxThreadCount == 2) {
-        // Split things between the 2 threads
-        JobThreadTypes[0] |= JOB_TYPE_GPU_RESOURCE;
-        JobThreadTypes[1] |= JOB_TYPE_RESOURCE_LOAD;
-    } else {
-        // Dedicate the first 2 threads to these things, pass off general tasks to other threads.
-        JobThreadTypes[0] = JOB_TYPE_GPU_RESOURCE;
-        JobThreadTypes[1] = JOB_TYPE_RESOURCE_LOAD;
-    }
-
-    JobSystemInitialize(&State->JobSystemMemoryRequirement, 0, 0, 0);
-    State->JobState = LinearAllocatorAllocate(&State->SystemAllocator, State->JobSystemMemoryRequirement);
-    if (!JobSystemInitialize(&State->JobSystemMemoryRequirement, State->JobState, ThreadCount, JobThreadTypes)) {
-        FLFATAL("Failed to initialize job system. Aborting application.");
-        return false;
-    }
 
     // Camera
     CameraSystemConfig CameraSysConfig;
@@ -427,21 +448,28 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // World Meshes
-    State->MeshCount = 0;
+    // Invalidate all meshes.
+    for (UInt32 i = 0; i < 10; ++i) {
+        State->Meshes[i].Generation = InvalidIDUInt8;
+        State->UIMeshes[i].Generation = InvalidIDUInt8;
+    }
+
+    UInt8 MeshCount = 0;
 
     // Load up a cube configuration, and load geometry from it.
-    Mesh* CubeMesh = &State->Meshes[State->MeshCount];
+    Mesh* CubeMesh = &State->Meshes[MeshCount];
     CubeMesh->GeometryCount = 1;
     CubeMesh->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh->GeometryCount, MEMORY_TAG_ARRAY);
     GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "DefaultMaterial");
     CubeMesh->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
     CubeMesh->Transform = TransformCreate();
-    State->MeshCount++;
+    MeshCount++;
+    CubeMesh->Generation = 0;
     // Clean up the allocations for the geometry config.
     GeometrySystemConfigDispose(&GConfig);
 
     // A second cube
-    Mesh* CubeMesh2 = &State->Meshes[State->MeshCount];
+    Mesh* CubeMesh2 = &State->Meshes[MeshCount];
     CubeMesh2->GeometryCount = 1;
     CubeMesh2->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh2->GeometryCount, MEMORY_TAG_ARRAY);
     GConfig = GeometrySystemGenerateCubeConfig(5.0f, 5.0f, 5.0f, 1.0f, 1.0f, "Test Cube 2", "DefaultMaterial");
@@ -449,12 +477,13 @@ Bool8 AppCreate(Game* Instance)
     CubeMesh2->Transform = TransformFromPosition((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f});
     // Set the first cube as the parent to the second.
     TransformSetParent(&CubeMesh2->Transform, &CubeMesh->Transform);
-    State->MeshCount++;
+    CubeMesh2->Generation = 0;
+    MeshCount++;
     // Clean up the allocations for the geometry config.
     GeometrySystemConfigDispose(&GConfig);
 
     // A third cube!
-    Mesh* CubeMesh3 = &State->Meshes[State->MeshCount];
+    Mesh* CubeMesh3 = &State->Meshes[MeshCount];
     CubeMesh3->GeometryCount = 1;
     CubeMesh3->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh3->GeometryCount, MEMORY_TAG_ARRAY);
     GConfig = GeometrySystemGenerateCubeConfig(2.0f, 2.0f, 2.0f, 1.0f, 1.0f, "Test Cube 3", "DefaultMaterial");
@@ -462,46 +491,18 @@ Bool8 AppCreate(Game* Instance)
     CubeMesh3->Transform = TransformFromPosition((Vec3){.x = 5.0f, .y = 0.0f, .z = 1.0f});
     // Set the first cube as the parent to the second.
     TransformSetParent(&CubeMesh3->Transform, &CubeMesh2->Transform);
-    State->MeshCount++;
+    MeshCount++;
+    CubeMesh3->Generation = 0;
     // Clean up the allocations for the geometry config.
     GeometrySystemConfigDispose(&GConfig);
 
-    // A test mesh!
-    Mesh* CarMesh = &State->Meshes[State->MeshCount];
-    Resource CarMeshResource = {0};
-    if (!ResourceSystemLoad("Falcon", RESOURCE_TYPE_MESH, nullptr, &CarMeshResource)) {
-        FLERROR("Failed to load car mesh!");
-    } else {
-        GeometryConfig* CarConfigs = (GeometryConfig*)CarMeshResource.Data;
-        CarMesh->GeometryCount = CarMeshResource.DataSize;
-        CarMesh->Geometries = FMAllocate(sizeof(Mesh*) * CarMesh->GeometryCount, MEMORY_TAG_ARRAY);
-        for (UInt32 i = 0; i < CarMesh->GeometryCount; ++i) {
-            CarMesh->Geometries[i] = GeometrySystemAcquireFromConfig(CarConfigs[i], true);
-        }
-        CarMesh->Transform = TransformFromPosition((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f});
-        ResourceSystemUnload(&CarMeshResource);
-        State->MeshCount++;
-    }
+    State->CarMesh = &State->Meshes[MeshCount];
+    State->CarMesh->Transform = TransformFromPosition((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f});
+    MeshCount++;
 
-    // A bigger test mesh
-    Mesh* SponzaMesh = &State->Meshes[State->MeshCount];
-    Resource SponzaMeshResource = {0};
-    if (!ResourceSystemLoad("sponza", RESOURCE_TYPE_MESH, nullptr, &SponzaMeshResource)) {
-        FLERROR("Failed to load sponza mesh!");
-    } else {
-        GeometryConfig* SponzaConfigs = (GeometryConfig*)SponzaMeshResource.Data;
-        SponzaMesh->GeometryCount = SponzaMeshResource.DataSize;
-        SponzaMesh->Geometries = FMAllocate(sizeof(Geometry*) * SponzaMesh->GeometryCount, MEMORY_TAG_ARRAY);
-        for (UInt32 i = 0; i < SponzaMesh->GeometryCount; ++i) {
-            SponzaMesh->Geometries[i] = GeometrySystemAcquireFromConfig(SponzaConfigs[i], true);
-        }
-        SponzaMesh->Transform = TransformFromPositionRotationScale(
-            (Vec3){.x = 30.0f, .y = -5.0f, .z = 1.0f},
-            QuaternionIdentity(),
-            (Vec3){.x = 0.05f, .y = 0.05f, .z = 0.05f});
-        ResourceSystemUnload(&SponzaMeshResource);
-        State->MeshCount++;  
-    }  
+    State->SponzaMesh = &State->Meshes[MeshCount];
+    State->SponzaMesh->Transform = TransformFromPositionRotationScale((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f}, QuaternionIdentity(), (Vec3){.x = 0.05f, .y = 0.05f, .z = 0.05f});
+    MeshCount++;
 
     GeometryConfig UIConfig;
     UIConfig.VertexSize = sizeof(Vertex2D);
@@ -545,11 +546,11 @@ Bool8 AppCreate(Game* Instance)
     UIConfig.Indices = Indices2D;
     UIConfig.Vertices = Vertices2D;
 
-    State->UIMeshCount = 1;
     State->UIMeshes[0].GeometryCount = 1;
     State->UIMeshes[0].Geometries = FMAllocate(sizeof(Geometry*), MEMORY_TAG_ARRAY);
     State->UIMeshes[0].Geometries[0] = GeometrySystemAcquireFromConfig(UIConfig, true);
     State->UIMeshes[0].Transform = TransformCreate();
+    State->UIMeshes[0].Generation = 0;
 
     // State->TestGeometry = GeometrySystemGetDefault();
 
@@ -593,6 +594,9 @@ Bool8 AppRun()
                 Float64 DeltaTime = (CurrentTime - State->PreviousTime);
                 Float64 FrameStartTime = PlatformGetAbsoluteTime();
 
+                // Update the job system.
+                JobSystemUpdate();
+
                 if (!State->Instance->Update(State->Instance, (Float32)DeltaTime))
                 {
                     FLFATAL("The Game's Update Function failed! shutting down application");
@@ -608,21 +612,16 @@ Bool8 AppRun()
                     break;
                 }
 
-                if (State->MeshCount > 0) {
-                    // Perform a small rotation on the first mesh.
-                    Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
-                    TransformRotate(&State->Meshes[0].Transform, Rotation);
+                // Perform a small rotation on the first mesh.
+                Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
+                TransformRotate(&State->Meshes[0].Transform, Rotation);
 
-                    // Perform a similar rotation on the second mesh, if it exists.
-                    if (State->MeshCount > 1) {
-                        TransformRotate(&State->Meshes[1].Transform, Rotation);
-                    }
+                // Perform a similar rotation on the second mesh, if it exists.
+                TransformRotate(&State->Meshes[1].Transform, Rotation);
+                    
 
-                    // Perform a similar rotation on the third mesh, if it exists.
-                    if (State->MeshCount > 2) {
-                        TransformRotate(&State->Meshes[2].Transform, Rotation);
-                    }
-                }
+                // Perform a similar rotation on the third mesh, if it exists.
+                TransformRotate(&State->Meshes[2].Transform, Rotation);
 
                 // TODO: refactor packet creation
                 RenderPacket Packet = {};
@@ -644,8 +643,19 @@ Bool8 AppRun()
                 
                 // World
                 MeshPacketData WorldMeshData = {};
-                WorldMeshData.MeshCount = State->MeshCount;
-                WorldMeshData.Meshes = State->Meshes;
+
+                UInt32 MeshCount = 0;
+                Mesh* Meshes[10];
+                // TODO: flexible size array
+                for (UInt32 i = 0; i < 10; ++i) {
+                    if (State->Meshes[i].Generation != InvalidIDUInt8) {
+                        Meshes[MeshCount] = &State->Meshes[i];
+                        MeshCount++;
+                    }
+                }
+                WorldMeshData.MeshCount = MeshCount;
+                WorldMeshData.Meshes = Meshes;
+
                 // TODO: performs a lookup on every frame.
                 if (!RenderViewSystemBuildPacket(RenderViewSystemGet("WorldOpaque"), &WorldMeshData, &Packet.Views[1])) {
                     FLERROR("Failed to build packet for view 'WorldOpaque'.");
@@ -654,8 +664,21 @@ Bool8 AppRun()
             
                 // UI
                 MeshPacketData UIMeshData = {};
-                UIMeshData.MeshCount = State->UIMeshCount;
-                UIMeshData.Meshes = State->UIMeshes;
+               
+                UInt32 UIMeshCount = 0;
+                Mesh* UIMeshes[10];
+
+                // TODO: flexible size array
+                for (UInt32 i = 0; i < 10; ++i) {
+                    if (State->UIMeshes[i].Generation != InvalidIDUInt8) {
+                        UIMeshes[UIMeshCount] = &State->UIMeshes[i];
+                        UIMeshCount++;
+                    }
+                }
+
+                UIMeshData.MeshCount = UIMeshCount;
+                UIMeshData.Meshes = UIMeshes;
+
                 if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIMeshData, &Packet.Views[2])) {
                     FLERROR("Failed to build packet for view 'UI'.");
                     return false;
@@ -712,6 +735,7 @@ Bool8 AppRun()
     EventUnregister(EVENT_RESIZED, 0, AppOnWindowResize);
 
     EventUnregister(EVENT_DEBUG0, 0, EventOnDebugEvent);
+    EventUnregister(EVENT_DEBUG1, 0, EventOnDebugEvent);
 
     InputSystemShutdown(State->InputState);
 
@@ -721,9 +745,8 @@ Bool8 AppRun()
 
     TextureSystemShutdown(State->TextureState);
 
-    ResourceSystemShutdown(State->ResourceState);
+    ShaderSystemShutdown(State->ShaderState);
 
-    JobSystemShutdown(State->JobState);
 
     // TODO: Temp
     // TODO: implement skybox destroy.
@@ -732,9 +755,11 @@ Bool8 AppRun()
 
     RenderViewSystemShutdown(State->RendererViewState);
 
-    ShaderSystemShutdown(State->ShaderState);
+    CrystalShutdown(State->CrystalState);
 
-    CrystalShutdown();
+    ResourceSystemShutdown(State->ResourceState);
+
+    JobSystemShutdown(State->JobState);
 
     PlatformSystemShutdown(&State->PlatformState);
 

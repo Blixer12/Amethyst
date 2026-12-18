@@ -2,18 +2,18 @@
 
 #include "Core/Logger.h"
 #include "Core/FString.h"
+#include "Core/FMutex.h"
 #include "Core/Memory.h"
 #include "Containers/Hashtable.h"
 
-#include "Defines.h"
 #include "Renderer/CrystalFrontend.h"
 
-#include "Resources/ResourceDef.h"
 #include "Systems/ResourceSystem.h"
-#include <corecrt_search.h>
+#include "Systems/JobSystem.h"
 
 typedef struct TextureSystemState {
     TextureSystemConfig Config;
+    // FMutex StateMutex;
 
     Texture DefaultTexture;
     Texture DefaultDiffuseTexture;
@@ -32,6 +32,15 @@ typedef struct TextureReference {
     UInt32 Handle;
     Bool8 AutoRelease;
 } TextureReference;
+
+// Also used as ResultData from job.
+typedef struct TextureLoadParams {
+    char* ResourceName;
+    Texture* OutTexture;
+    Texture TempTexture;
+    UInt32 CurrentGeneration;
+    Resource ImageResource;
+} TextureLoadParams;
 
 static TextureSystemState* StatePtr = 0;
 
@@ -402,60 +411,146 @@ void TextureCreate(Texture* T)
     T->Generation = InvalidID;
 }
 
-Bool8 LoadTexture(const char* TextureName, Texture* T)
-{
-    ImageResourceParams Parameters;
-    Parameters.FlipY = true;
+void TextureLoadJobSuccess(void* Parameters) {
+    TextureLoadParams* TextureParams = (TextureLoadParams*)Parameters;
+    if (!TextureParams) {
+        return;
+    }
 
-    Resource ImageResource;
-    if (!ResourceSystemLoad(TextureName, RESOURCE_TYPE_IMAGE, &Parameters, &ImageResource))
-    {
-        FLERROR("Failed to load image resources for texture '%s'", TextureName);
+    // This also handles the GPU upload. Can't be jobified until the renderer is multithreaded.
+    ImageResourceData* ResourceData = (ImageResourceData*)TextureParams->ImageResource.Data;
+    Texture* OutTexture = TextureParams->OutTexture;
+
+    if (!ResourceData || !ResourceData->Pixels || !OutTexture) {
+        FLERROR("TextureLoadJobSuccess - Invalid for '%s' (Data=%p, Pixels=%p, OutTex=%p).",
+                TextureParams->ResourceName ? TextureParams->ResourceName : "<unknown>",
+                (void*)ResourceData,
+                ResourceData ? (void*)ResourceData->Pixels : 0,
+                (void*)OutTexture);
+        ResourceSystemUnload(&TextureParams->ImageResource);
+        if (TextureParams->ResourceName) {
+            UInt32 Length = StringLength(TextureParams->ResourceName);
+            FMFree(TextureParams->ResourceName, sizeof(char) * Length + 1, MEMORY_TAG_STRING);
+            TextureParams->ResourceName = 0;
+        }
+        return;
+    }
+
+    // Acquire internal texture resources and upload to GPU. Can't be jobified until the renderer is multithreaded.
+    CrystalTextureCreate(ResourceData->Pixels, &TextureParams->TempTexture);
+
+    // Take a copy of the old texture.
+    Texture Old = *OutTexture;
+    UInt32 AssignedID = OutTexture->ID;
+
+    // Assign the temp texture to the pointer.
+    *OutTexture = TextureParams->TempTexture;
+    OutTexture->ID = AssignedID;
+
+    // Destroy the old texture.
+    if (Old.InternalData) {
+        CrystalTextureDestroy(&Old);
+    }
+    FMZeroMemory(&Old, sizeof(Texture));
+
+    if (TextureParams->CurrentGeneration == InvalidID) {
+        OutTexture->Generation = 0;
+    } else {
+        OutTexture->Generation = TextureParams->CurrentGeneration + 1;
+    }
+
+    FLTRACE("Successfully loaded texture '%s'.", TextureParams->ResourceName);
+
+    // Clean up data.
+    ResourceSystemUnload(&TextureParams->ImageResource);
+    if (TextureParams->ResourceName) {
+        UInt32 length = StringLength(TextureParams->ResourceName);
+        FMFree(TextureParams->ResourceName, sizeof(char) * length + 1, MEMORY_TAG_STRING);
+        TextureParams->ResourceName = 0;
+    }
+}
+
+void TextureLoadJobFail(void* Parameters) {
+    TextureLoadParams* TextureParams = (TextureLoadParams*)Parameters;
+    if (!TextureParams) {
+        return;
+    }
+
+    FLERROR("Failed to load texture '%s'.", TextureParams->ResourceName);
+
+    ResourceSystemUnload(&TextureParams->ImageResource);
+    if (TextureParams->ResourceName) {
+        UInt32 Length = StringLength(TextureParams->ResourceName);
+        FMFree(TextureParams->ResourceName, sizeof(char) * Length + 1, MEMORY_TAG_STRING);
+        TextureParams->ResourceName = 0;
+    }
+}
+
+Bool8 TextureLoadJobStart(void* Parameters, void* ResultData) {
+    TextureLoadParams* LoadParams = (TextureLoadParams*)Parameters;
+    if (!LoadParams || !LoadParams->OutTexture || !ResultData) {
         return false;
     }
 
-    ImageResourceData* ResourceData = ImageResource.Data;
+    LoadParams->CurrentGeneration = LoadParams->OutTexture->Generation;
+    FMZeroMemory(&LoadParams->TempTexture, sizeof(Texture));
 
-    Texture TemporaryTexture;
-    TemporaryTexture.Width = ResourceData->Width;
-    TemporaryTexture.Height = ResourceData->Height;
-    TemporaryTexture.ChannelCount = ResourceData->ChannelCount;
+    ImageResourceParams ResourceParams;
+    ResourceParams.FlipY = true;
 
-    UInt32 CurrentGeneration = T->Generation;
-    T->Generation = InvalidID;
+    Bool8 Result = ResourceSystemLoad(LoadParams->ResourceName, RESOURCE_TYPE_IMAGE, &ResourceParams, &LoadParams->ImageResource);
+    ImageResourceData* ResourceData = (ImageResourceData*)LoadParams->ImageResource.Data;
 
-    UInt64 TotalSize = TemporaryTexture.Width * TemporaryTexture.Height * TemporaryTexture.ChannelCount;
+    if (!Result || !ResourceData || !ResourceData->Pixels ||
+        ResourceData->Width == 0 || ResourceData->Height == 0 || ResourceData->ChannelCount == 0) {
+        FMZeroMemory(ResultData, sizeof(TextureLoadParams));
+        FMCopyMemory(ResultData, LoadParams, sizeof(TextureLoadParams));
+        return false;
+    }
+
+    // Use a temporary texture to load into.
+    LoadParams->TempTexture.Type = LoadParams->OutTexture->Type;
+    LoadParams->TempTexture.ID = LoadParams->OutTexture->ID;
+    LoadParams->TempTexture.Width = ResourceData->Width;
+    LoadParams->TempTexture.Height = ResourceData->Height;
+    LoadParams->TempTexture.ChannelCount = ResourceData->ChannelCount;
+
+    UInt64 TotalSize = (UInt64)LoadParams->TempTexture.Width * LoadParams->TempTexture.Height * LoadParams->TempTexture.ChannelCount;
+    // Check for transparency
     Bool8 HasTransparency = false;
-
-    for (UInt64 i = 0; i < TotalSize; i += TemporaryTexture.ChannelCount)
-    {
-        UInt8 a = ResourceData->Pixels[i + 3];
-        if (a < 255)
-        {
-            HasTransparency = true;
-            break;
+    if (LoadParams->TempTexture.ChannelCount == 4) {
+        for (UInt64 i = 0; i < TotalSize; i += 4) {
+            UInt8 a = ResourceData->Pixels[i + 3];
+            if (a < 255) {
+                HasTransparency = true;
+                break;
+            }
         }
     }
 
-    StringNcopy(TemporaryTexture.Name, TextureName, TextureNameMaxLength);
-    TemporaryTexture.Generation = InvalidID;
-    TemporaryTexture.Flags = HasTransparency ? TEXTURE_FLAG_HAS_TRANSPARENCY : 0;
+    // Take a copy of the name.
+    StringNcopy(LoadParams->TempTexture.Name, LoadParams->ResourceName, TextureNameMaxLength);
+    LoadParams->TempTexture.Generation = InvalidID;
+    LoadParams->TempTexture.Flags |= HasTransparency ? TEXTURE_FLAG_HAS_TRANSPARENCY : 0;
 
-    CrystalTextureCreate(ResourceData->Pixels, &TemporaryTexture);
+    // NOTE: TextureLoadParams is copied into ResultData for the main-thread completion callback.
+    FMZeroMemory(ResultData, sizeof(TextureLoadParams));
+    FMCopyMemory(ResultData, LoadParams, sizeof(TextureLoadParams));
+    return true;
+}
 
-    Texture Old = *T;
+Bool8 LoadTexture(const char* TextureName, Texture* T) {
+    // Kick off a texture loading job. Only handles loading from disk
+    // to CPU. GPU upload is handled after completion of this job.
+    TextureLoadParams Params;
+    Params.ResourceName = StringDuplicate(TextureName);
+    Params.OutTexture = T;
+    Params.ImageResource = (Resource){};
+    Params.CurrentGeneration = T->Generation;
+    Params.TempTexture = (Texture){};
 
-    *T = TemporaryTexture;
-
-    CrystalTextureDestroy(&Old);
-
-    if (CurrentGeneration == InvalidID) {
-        T->Generation = 0;
-    } else {
-        T->Generation = CurrentGeneration + 1;
-    }
-
-    ResourceSystemUnload(&ImageResource);
+    JobInfo Job = JobCreate(TextureLoadJobStart, TextureLoadJobSuccess, TextureLoadJobFail, &Params, sizeof(TextureLoadParams), sizeof(TextureLoadParams));
+    JobSystemSubmit(Job);
     return true;
 }
 

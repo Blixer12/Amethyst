@@ -206,7 +206,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
 
     if (Context->Device.SwapchainSupport.Capabilities.currentExtent.width != UINT32_MAX)
     {
-        SwapchainExtent =Context->Device.SwapchainSupport.Capabilities.currentExtent;
+        SwapchainExtent = Context->Device.SwapchainSupport.Capabilities.currentExtent;
     }
 
     VkExtent2D Min = Context->Device.SwapchainSupport.Capabilities.minImageExtent;

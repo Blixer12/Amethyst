@@ -37,7 +37,7 @@ Link: Scaffold Compile
 
 .PHONY: Clean
 Clean:
-	@if exist "$(BuildDir)\$(Assembly)$(Extension)" del /f /q "$(BUILD_DIR)\$(Assembly)$(Extension)"
+	@if exist "$(BuildDir)\$(Assembly)$(Extension)" del /f /q "$(BuildDir)\$(Assembly)$(Extension)"
 	@if exist "$(BuildDir)\$(Assembly).pdb" del /f /q "$(BuildDir)\$(Assembly).pdb"
 	@if exist "$(ObjDir)\$(Assembly)" rmdir /s /q "$(ObjDir)\$(Assembly)"
 

@@ -171,8 +171,9 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     return true;
 }
 
-void CrystalShutdown()
+void CrystalShutdown(void* State)
 {
+    (void)State;
     if (StatePtr)
     {
         // Destroy render targets.

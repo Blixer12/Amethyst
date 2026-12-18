@@ -282,7 +282,7 @@ static void ProcessQueue(RingQueue* Queue, FMutex* QueueMutex) {
     }
 }
 
-void JobSystemUpdate(void) {
+void JobSystemUpdate() {
     if (!StatePtr || !StatePtr->Running) {
         return;
     }

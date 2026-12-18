@@ -608,7 +608,7 @@ typedef struct RenderViewPacket {
 
 typedef struct MeshPacketData {
     UInt32 MeshCount;
-    Mesh* Meshes;
+    Mesh** Meshes;
 } MeshPacketData;
 
 typedef struct SkyboxPacketData {

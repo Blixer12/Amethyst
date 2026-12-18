@@ -162,7 +162,7 @@ Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, void* Data, st
     GeometryDistance* GeometryDistances = VectorCreate(GeometryDistance);
     
     for (UInt32 i = 0; i < MeshData->MeshCount; ++i) {
-        Mesh* MeshPtr = &MeshData->Meshes[i];
+        Mesh* MeshPtr = MeshData->Meshes[i];
         Mat4 Model = TransformGetWorld(&MeshPtr->Transform);
         for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
             GeometryRenderData RenderData;
