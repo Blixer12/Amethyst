@@ -25,6 +25,20 @@ char* StringDuplicate(const char* String)
     return Copy;
 }
 
+void StringFree(char* String) {
+    if (String) {
+        UInt64 Size = 0;
+        UInt16 Alignment = 0;
+        if (FMGetMemorySizeAlignment(String, &Size, &Alignment)) {
+            FMFreeAligned(String, Size, Alignment, MEMORY_TAG_STRING);
+        } else {
+            // TODO: report failure?
+        }
+    } else {
+        // TODO: report null ptr?
+    }
+}
+
 Bool8 StringsEqual(const char* String0, const char* String1)
 {
     if (!String0 || !String1) {

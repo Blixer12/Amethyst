@@ -91,7 +91,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     AppInfo.pEngineName = "Amethyst Engine";
     AppInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
 
-    const char** RequiredExtensions = VectorCreate(const char**);
+    const char** RequiredExtensions = VectorCreate(const char*);
     VectorAppend(RequiredExtensions, &VK_KHR_SURFACE_EXTENSION_NAME);
     PlatformGetRequiredExtensions(&RequiredExtensions);
 

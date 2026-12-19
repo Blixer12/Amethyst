@@ -407,11 +407,11 @@ Bool8 SelectPhysicalDevice(VulkanContext* Context)
         vkGetPhysicalDeviceMemoryProperties(PhysicalDevices[i], &Memory);
 
         // Checks the device for local + host visible combo wombo
-        for (UInt32 i = 0; i < Memory.memoryTypeCount; ++i)
+        for (UInt32 j = 0; j < Memory.memoryTypeCount; ++j)
         {
             if (
-                ((Memory.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0) &&
-                ((Memory.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0)) {
+                ((Memory.memoryTypes[j].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0) &&
+                ((Memory.memoryTypes[j].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0)) {
                 SupportsDeviceLocalHostVisible = true;
                 break;
             }

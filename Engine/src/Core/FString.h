@@ -24,6 +24,13 @@
  */
 FAPI char* StringDuplicate(const char* String);
 
+/**
+ * @brief Frees the memory of the given string.
+ * 
+ * @param String The string to be freed.
+ */
+FAPI void StringFree(char* String);
+
 /** 
  * @brief Gets the length of the given string.
  * @param String The string whose length to obtain.

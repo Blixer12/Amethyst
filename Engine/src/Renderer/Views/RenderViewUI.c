@@ -100,6 +100,12 @@ Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, void* Data, struc
     return true;
 }
 
+void RenderViewUIOnDestroyPacket(const struct RenderView* Self, struct RenderViewPacket* Packet) {
+    (void)Self;
+    VectorDestroy(Packet->Geometries);
+    FMZeroMemory(Packet, sizeof(RenderViewPacket));
+}
+
 Bool8 RenderViewUIOnRender(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex) {
     RenderViewUIInternalData* Data = (RenderViewUIInternalData*)Self->InternalData;
     UInt32 ShaderID = Data->ShaderID;

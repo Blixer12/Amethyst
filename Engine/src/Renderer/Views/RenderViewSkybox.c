@@ -97,6 +97,11 @@ Bool8 RenderViewSkyboxOnBuildPacket(const struct RenderView* Self, void* Data, s
     return true;
 }
 
+void RenderViewSkyboxOnDestroyPacket(const struct RenderView* Self, struct RenderViewPacket* Packet) {
+    (void)Self;
+    FMZeroMemory(Packet, sizeof(RenderViewPacket));
+}
+
 Bool8 RenderViewSkyboxOnRender(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex) {
     RenderViewSkyboxInternalData* Data = Self->InternalData;
     UInt32 ShaderID = Data->ShaderID;

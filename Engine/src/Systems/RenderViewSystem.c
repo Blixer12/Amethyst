@@ -125,20 +125,23 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
     // TODO: Assign these function pointers to known functions based on the view type.
     // TODO: Factory pattern (with register, etc. for each type)?
     if (Config->Type == RENDERER_VIEW_KNOWN_TYPE_WORLD) {
-        View->OnBuildPacket = RenderViewWorldOnBuildPacket;  // For building the packet
-        View->OnRender = RenderViewWorldOnRender;              // For rendering the packet
+        View->OnBuildPacket = RenderViewWorldOnBuildPacket;      // For building the packet
+        View->OnDestroyPacket = RenderViewWorldOnDestroyPacket;  // For destroying the packet
+        View->OnRender = RenderViewWorldOnRender;                // For rendering the packet
         View->OnCreate = RenderViewWorldOnCreate;
         View->OnDestroy = RenderViewWorldOnDestroy;
         View->OnResize = RenderViewWorldOnResize;
     } else if (Config->Type == RENDERER_VIEW_KNOWN_TYPE_UI) {
-        View->OnBuildPacket = RenderViewUIOnBuildPacket;  // For building the packet
-        View->OnRender = RenderViewUIOnRender;              // For rendering the packet
+        View->OnBuildPacket = RenderViewUIOnBuildPacket;      // For building the packet
+        View->OnDestroyPacket = RenderViewUIOnDestroyPacket;  // For destroying the packet
+        View->OnRender = RenderViewUIOnRender;                // For rendering the packet
         View->OnCreate = RenderViewUIOnCreate;
         View->OnDestroy = RenderViewUIOnDestroy;
         View->OnResize = RenderViewUIOnResize;
     } else if (Config->Type == RENDERER_VIEW_KNOWN_TYPE_SKYBOX) {
-        View->OnBuildPacket = RenderViewSkyboxOnBuildPacket;  // For building the packet
-        View->OnRender = RenderViewSkyboxOnRender;              // For rendering the packet
+        View->OnBuildPacket = RenderViewSkyboxOnBuildPacket;      // For building the packet
+        View->OnDestroyPacket = RenderViewSkyboxOnDestroyPacket;  // For destroying the packet
+        View->OnRender = RenderViewSkyboxOnRender;                // For rendering the packet
         View->OnCreate = RenderViewSkyboxOnCreate;
         View->OnDestroy = RenderViewSkyboxOnDestroy;
         View->OnResize = RenderViewSkyboxOnResize;

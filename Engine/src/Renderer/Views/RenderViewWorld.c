@@ -202,8 +202,17 @@ Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, void* Data, st
         Packet->GeometryCount++;
     }
 
+    VectorDestroy(GeometryDistances);
+
     return true;
 }
+
+void RenderViewWorldOnDestroyPacket(const struct RenderView* Self, struct RenderViewPacket* Packet) {
+    (void)Self;
+    VectorDestroy(Packet->Geometries);
+    FMZeroMemory(Packet, sizeof(RenderViewPacket));
+}
+
 Bool8 RenderViewWorldOnRender(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex) {
     RenderViewWorldInternalData* Data = (RenderViewWorldInternalData*)Self->InternalData;
     UInt32 ShaderID = Data->ShaderID;

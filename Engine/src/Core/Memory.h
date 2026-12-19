@@ -42,6 +42,13 @@ typedef enum MemoryTag {
     MEMORY_TAG_ENTITY_NODE,
     MEMORY_TAG_SCENE,
     MEMORY_TAG_RESOURCE,
+    MEMORY_TAG_VULKAN,
+    // "External" vulkan allocations, for reporting purposes only.
+    MEMORY_TAG_VULKAN_EXT,
+    MEMORY_TAG_DIRECT3D,
+    MEMORY_TAG_OPENGL,
+    // Representation of GPU-local/vram
+    MEMORY_TAG_GPU_LOCAL,
 
     // Allocators
     MEMORY_TAG_LINEAR_ALLOCATOR,
@@ -76,12 +83,62 @@ FAPI void MemorySystemShutdown();
 FAPI void* FMAllocate(UInt64 Size, MemoryTag Tag);
 
 /**
+ * @brief Performs an aligned memory allocation from the host of the given size and alignment.
+ * The allocation is tracked for the provided tag. NOTE: Memory allocated this way must be freed
+ * using kfree_aligned.
+ * @param Size The size of the allocation.
+ * @param Alignment The alignment in bytes.
+ * @param Tag Indicates the use of the allocated block.
+ * @returns If successful, a pointer to a block of allocated memory; otherwise 0.
+ */
+FAPI void* FMAllocateAligned(UInt64 Size, UInt16 Alignment, MemoryTag Tag);
+
+/**
+ * @brief Reports an allocation associated with the application, but made externally.
+ * This can be done for items allocated within 3rd party libraries, for example, to
+ * track allocations but not perform them.
+ *
+ * @param Size The size of the allocation.
+ * @param Tag Indicates the use of the allocated block.
+ */
+FAPI void FMAllocateReport(UInt64 Size, MemoryTag Tag);
+
+/**
  * @brief Frees the given block, and untracks its size from the given tag.
  * @param Block A pointer to the block of memory to be freed.
  * @param Size The size of the block to be freed.
  * @param Tag The tag indicating the block's use.
  */
 FAPI void FMFree(void* Block, UInt64 Size, MemoryTag Tag);
+
+/**
+ * @brief Frees the given block, and untracks its size from the given tag.
+ * @param Block A pointer to the block of memory to be freed.
+ * @param Size The size of the block to be freed.
+ * @param Tag The tag indicating the block's use.
+ */
+FAPI void FMFreeAligned(void* Block, UInt64 Size, UInt16 Alignment, MemoryTag Tag);
+
+/**
+ * @brief Reports a free associated with the application, but made externally.
+ * This can be done for items allocated within 3rd party libraries, for example, to
+ * track frees but not perform them.
+ *
+ * @param Size The size in bytes.
+ * @param Tag The tag indicating the block's use.
+ */
+FAPI void FMFreeReport(UInt64 Size, MemoryTag Tag);
+
+/**
+ * @brief Returns the size and alignment of the given block of memory.
+ * NOTE: A failure result from this method most likely indicates heap corruption.
+ *
+ * @param block The memory block.
+ * @param OutSize A pointer to hold the size of the block.
+ * @param OutAlignment A pointer to hold the alignment of the block.
+ * @return True on success; otherwise false.
+ */
+FAPI Bool8 FMGetMemorySizeAlignment(void* Block, UInt64* OutSize, UInt16* OutAlignment);
 
 /**
  * @brief Zeroes out the provided memory block.
@@ -115,7 +172,7 @@ FAPI void* FMSetMemory(void* Dest, Int32 Value, UInt64 Size);
  * @deprecated This function should be discontinued in favour of something more robust in the future.
  * @returns A pointer to a character array containing the string representation of memory usage.
  */
-FAPI char* FMGetMemoryUsageString();
+FAPI char* GetMemoryUsageString();
 
 /**
  * @brief Obtains the number of times kallocate was called since the memory system was initialized.

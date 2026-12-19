@@ -375,6 +375,7 @@ Bool8 AddAttribute(Shader* Shader, const ShaderAttributeConfig* Config) {
     Attribute.Name = StringDuplicate(Config->Name);
     Attribute.Size = Size;
     Attribute.Type = Config->Type;
+    
     VectorAppend(Shader->Attributes, Attribute);
 
     return true;

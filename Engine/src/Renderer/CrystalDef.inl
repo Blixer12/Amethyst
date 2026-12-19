@@ -570,6 +570,13 @@ typedef struct RenderView {
     Bool8 (*OnBuildPacket)(const struct RenderView* Self, void* Data, struct RenderViewPacket* Packet);
 
     /**
+     * @brief Destroys the provided render view packet.
+     * @param Self A pointer to the view to use.
+     * @param Packet A pointer to the packet to be destroyed.
+     */
+    void (*OnDestroyPacket)(const struct RenderView* Self, struct RenderViewPacket* Packet);
+
+    /**
      * @brief Uses the given view and packet to render the contents therein.
      *
      * @param Self A pointer to the view to use.

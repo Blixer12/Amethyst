@@ -1,7 +1,9 @@
 #include "Game.h"
 
 #include <Core/Logger.h>
+#include <Core/Memory.h>
 
+#include <Core/FString.h>
 #include <Core/Input.h>
 #include <Core/Event.h>
 
@@ -23,6 +25,16 @@ Bool8 GameInitialize(Game* Instance)
 
 Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) 
 {
+    static UInt64 AllocationCount = 0;
+    UInt64 PreviousAllocationCount = AllocationCount;
+    AllocationCount = GetMemoryAllocationCount();
+    if (InputIsKeyUp('M') && InputWasKeyDown('M')) {
+        char* Usage = GetMemoryUsageString();
+        FLINFO(Usage);
+        StringFree(Usage);
+        FLDEBUG("Allocations: %llu (%llu this frame)", AllocationCount, AllocationCount - PreviousAllocationCount);
+    }
+
     // NOTE: Temporary
     if (InputIsKeyUp(TKey) && InputWasKeyDown(TKey))
     {

@@ -578,7 +578,7 @@ Bool8 AppRun()
     Float64 TargetFrameSeconds = 1.0 / TargetFrameRate;
     State->IsRunning = true;
 
-    FLDEBUG("%s", FMGetMemoryUsageString());
+    FLDEBUG("%s", GetMemoryUsageString());
 
     while(State->IsRunning)
         {
@@ -689,7 +689,9 @@ Bool8 AppRun()
             
                 // TODO: temp
                 // Cleanup the packet.
-                    
+                for (UInt32 i = 0; i < Packet.ViewCount; ++i) {
+                    Packet.Views[i].View->OnDestroyPacket(Packet.Views[i].View, &Packet.Views[i]);
+                }
                 // TODO: end temp
 
 

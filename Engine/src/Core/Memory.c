@@ -34,6 +34,11 @@ static const char* MemoryTagStrings[MEMORY_TAG_MAX_TAGS] = {
     "ENTITY_NODE     ",
     "SCENE           ",
     "RESOURCE        ",
+    "VULKAN          ",
+    "VULKAN_EXT      ",
+    "DIRECT3D        ",
+    "OPENGL          ",
+    "GPU_LOCAL       ",
     "LINEAR_ALLOCATOR"};
 
 typedef struct MemoryState {
@@ -101,14 +106,17 @@ void MemorySystemShutdown()
     StatePtr = 0;
 }
 
-void* FMAllocate(UInt64 Size, MemoryTag Tag)
-{
+void* FMAllocate(UInt64 Size, MemoryTag Tag) {
+    return FMAllocateAligned(Size, 1, Tag);
+}
+
+void* FMAllocateAligned(UInt64 Size, UInt16 Alignment, MemoryTag Tag) {
     if (Tag == MEMORY_TAG_UNKNOWN)
     {
         #if FRELEASE == 1
-        FLFATAL("FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). In a Release build, Untracked allocations are strictly forbidden.");
+        FLFATAL("FMAllocateAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). In a Release build, Untracked allocations are strictly forbidden.");
         #else
-        FLWARN("FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation");
+        FLWARN("FMAllocateAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation");
         #endif
     }
 
@@ -125,10 +133,10 @@ void* FMAllocate(UInt64 Size, MemoryTag Tag)
         StatePtr->Stats.TaggedAllocations[Tag] += Size;
         StatePtr->AllocationCount++;
 
-        Block = DynamicAllocatorAllocate(&StatePtr->Allocator, Size);
+        Block = DynamicAllocatorAllocateAligned(&StatePtr->Allocator, Size, Alignment);
         FMutexUnlock(&StatePtr->AllocationMutex);
     } else {
-        FLWARN("FMAllocate called befire system init!");
+        FLWARN("FMAllocateAligned called befire system init!");
         Block = PlatformAllocate(Size, false);
     }
     
@@ -139,18 +147,35 @@ void* FMAllocate(UInt64 Size, MemoryTag Tag)
         PlatformZeroMemory(Block, Size);
         return Block;
     }
-    FLFATAL("FMAllocate failed to allocate successfully!");
+    FLFATAL("FMAllocate Alignedfailed to allocate successfully!");
     return nullptr;
 }
 
-void FMFree(void* Block, UInt64 Size, MemoryTag Tag)
+void FMAllocateReport(UInt64 Size, MemoryTag Tag) {
+    // Make sure multithreaded requests don't trample each other.
+    if (!FMutexLock(&StatePtr->AllocationMutex)) {
+        FLFATAL("Error obtaining mutex lock during allocation reporting.");
+        return;
+    }
+    StatePtr->Stats.TotalAllocated += Size;
+    StatePtr->Stats.TaggedAllocations[Tag] += Size;
+    StatePtr->AllocationCount++;
+    FMutexUnlock(&StatePtr->AllocationMutex);
+}
+
+void FMFree(void* Block, UInt64 Size, MemoryTag Tag) {
+    FMFreeAligned(Block, Size, 1, Tag);
+}
+
+void FMFreeAligned(void* Block, UInt64 Size, UInt16 Alignment, MemoryTag Tag)
 {
-        if (Tag == MEMORY_TAG_UNKNOWN)
+    (void)Alignment;
+    if (Tag == MEMORY_TAG_UNKNOWN)
     {
         #if FRELEASE == 1
-        FLFATAL("FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). In a Release build, Untracked allocations are strictly forbidden.");
+        FLFATAL("FMFreeAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). In a Release build, Untracked allocations are strictly forbidden.");
         #else
-        FLWARN("FMAllocate called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation");
+        FLWARN("FMFreeAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation");
         #endif
     }
 
@@ -165,7 +190,8 @@ void FMFree(void* Block, UInt64 Size, MemoryTag Tag)
 
         StatePtr->Stats.TotalAllocated -= Size;
         StatePtr->Stats.TaggedAllocations[Tag] -= Size;
-        Bool8 Result = DynamicAllocatorFree(&StatePtr->Allocator, Block, Size);
+        StatePtr->AllocationCount--;
+        Bool8 Result = DynamicAllocatorFreeAligned(&StatePtr->Allocator, Block);
 
          FMutexUnlock(&StatePtr->AllocationMutex);
 
@@ -177,6 +203,22 @@ void FMFree(void* Block, UInt64 Size, MemoryTag Tag)
         PlatformFree(Block, false);
     }
 
+}
+
+void FMFreeReport(UInt64 Size, MemoryTag Tag) {
+    // Make sure multithreaded requests don't trample each other.
+    if (!FMutexLock(&StatePtr->AllocationMutex)) {
+        FLFATAL("Error obtaining mutex lock during allocation reporting.");
+        return;
+    }
+    StatePtr->Stats.TotalAllocated -= Size;
+    StatePtr->Stats.TaggedAllocations[Tag] -= Size;
+    StatePtr->AllocationCount--;
+    FMutexUnlock(&StatePtr->AllocationMutex);
+}
+
+Bool8 FMGetMemorySizeAlignment(void* Block, UInt64* OutSize, UInt16* OutAlignment) {
+    return DynamicAllocatorGetSizeAlignment(Block, OutSize, OutAlignment);
 }
 
 void* FMZeroMemory(void* Block, UInt64 Size) 
@@ -194,45 +236,49 @@ void* FMSetMemory(void* Dest, Int32 Value, UInt64 Size)
     return PlatformSetMemory(Dest, Value, Size);
 }
 
-char* FMGetMemoryUsageString()
+
+const char* GetUnitForSize(UInt64 SizeBytes, Float32* OutAmount) {
+    if (SizeBytes >= GIBIBYTES(1)) {
+        *OutAmount = (Float64)SizeBytes / GIBIBYTES(1);
+        return "GiB";
+    } else if (SizeBytes >= MEBIBYTES(1)) {
+        *OutAmount = (Float64)SizeBytes / MEBIBYTES(1);
+        return "MiB";
+    } else if (SizeBytes >= KIBIBYTES(1)) {
+        *OutAmount = (Float64)SizeBytes / KIBIBYTES(1);
+        return "KiB";
+    } else {
+        *OutAmount = (Float32)SizeBytes;
+        return "Bytes";
+    }
+}
+char* GetMemoryUsageString()
 {
-    const UInt64 GB = 1024 * 1024 * 1024;
-    const UInt64 MB = 1024 * 1024;
-    const UInt64 KB = 1024;
 
     char Buffer[32768] = "System memory use (Tagged):\n";
     UInt64 Offset = StringLength(Buffer);
-    for(UInt32 i = 0; i < MEMORY_TAG_MAX_TAGS; ++i)
+    for(UInt32 i = 0; i < MEMORY_TAG_MAX_TAGS; ++i) {
+        Float32 Amount = 1.0f;
+        const char* Unit = GetUnitForSize(StatePtr->Stats.TaggedAllocations[i], &Amount);
+
+        Int32 Length = snprintf(Buffer + Offset, 32768, "  %s: %.2f %s\n",MemoryTagStrings[i], Amount, Unit);
+        Offset += Length;
+    }
     {
-        char unit[6] = "Bytes";
-        Float64 amount = 1.0;
+        // Compute total usage.
+        UInt64 TotalSpace = DynamicAllocatorTotalSpace(&StatePtr->Allocator);
+        UInt64 FreeSpace = DynamicAllocatorFreeSpace(&StatePtr->Allocator);
+        UInt64 UsedSpace = TotalSpace - FreeSpace;
 
-        if (StatePtr->Stats.TaggedAllocations[i] >= GB) {
-            unit[0] = 'G';
-            unit[1] = 'B';
-            unit[2] = 0;   // Force the string to end right here, cutting off any leftover letters!
-            amount = StatePtr->Stats.TaggedAllocations[i] / (Float64)GB;
-        } else if (StatePtr->Stats.TaggedAllocations[i] >= MB) {
-            unit[0] = 'M';
-            unit[1] = 'B';
-            unit[2] = 0;   // Force the string to end here
-            amount = StatePtr->Stats.TaggedAllocations[i] / (Float64)MB;
-        } else if (StatePtr->Stats.TaggedAllocations[i] >= KB) {
-            unit[0] = 'K';
-            unit[1] = 'B';
-            unit[2] = 0;   // Force the string to end here
-            amount = StatePtr->Stats.TaggedAllocations[i] / (Float64)KB;
-        } else {
-            unit[0] = 'B';
-            unit[1] = 'y';
-            unit[2] = 't';
-            unit[3] = 'e';
-            unit[4] = 's';
-            unit[5] = 0;   // Properly null-terminate the full word
-            amount = (Float64)StatePtr->Stats.TaggedAllocations[i];
-        }
+        Float32 UsedAmount = 1.0f;
+        const char* UsedUnit = GetUnitForSize(UsedSpace, &UsedAmount);
 
-        Int32 Length = snprintf(Buffer + Offset, 32768, "  %s: %.2f %s\n",MemoryTagStrings[i], amount, unit);
+        Float32 TotalAmount = 1.0f;
+        const char* TotalUnit = GetUnitForSize(TotalSpace, &TotalAmount);
+
+        Float64 PercentUsed = (Float64)(UsedSpace) / TotalSpace;
+
+        Int32 Length = snprintf(Buffer + Offset, 8000, "Total memory usage: %.2f%s of %.2f%s (%.2f%%)\n", UsedAmount, UsedUnit, TotalAmount, TotalUnit, PercentUsed);
         Offset += Length;
     }
 

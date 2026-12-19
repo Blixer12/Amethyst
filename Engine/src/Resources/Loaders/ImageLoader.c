@@ -109,8 +109,6 @@ Bool8 ImageLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Param
         return false;
     }
 
-    Resource->FullPath = StringDuplicate(FullFilePath);
-
     ImageResourceData* ResourceData = FMAllocate(sizeof(ImageResourceData), MEMORY_TAG_TEXTURE);
     ResourceData->Pixels = Data;
     ResourceData->Width = Width;

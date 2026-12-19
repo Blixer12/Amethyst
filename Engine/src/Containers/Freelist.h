@@ -63,7 +63,6 @@ FAPI Bool8 FreelistAllocateBlock(Freelist* List, UInt64 Size, UInt64* OutOffset)
  */
 FAPI Bool8 FreelistFreeBlock(Freelist* List, UInt64 Size, UInt64 Offset);
 
-
 /**
  * @brief Attempts to resize the provided freelist to the given size. Internal data is copied to the new
  * block of memory. The old block must be freed after this call.

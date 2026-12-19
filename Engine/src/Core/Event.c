@@ -31,7 +31,7 @@ void EventSystemInitialize(UInt64* MemoryRequirement, void* State) {
     FMZeroMemory(State, sizeof(EventState));
     StatePtr = State;
 
-    (void)MemoryRequirement;;
+    (void)MemoryRequirement;
 }
 
 void EventSystemShutdown(void* State) 

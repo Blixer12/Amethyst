@@ -55,6 +55,15 @@ FAPI Bool8 DynamicAllocatorDestroy(DynamicAllocator* Allocator);
  * @return void* Pointer to the allocated memory block, or 0 on failure.
  */
 FAPI void* DynamicAllocatorAllocate(DynamicAllocator* Allocator, UInt64 Size);
+/**
+ * @brief Allocates the given amount of aligned memory from the provided allocator.
+ *
+ * @param Allocator A pointer to the allocator to allocate from.
+ * @param Size The amount in bytes to be allocated.
+ * @param Alignment The alignment in bytes.
+ * @return The aligned, allocated block of memory unless this operation fails, then 0.
+ */
+FAPI void* DynamicAllocatorAllocateAligned(DynamicAllocator* Allocator, UInt64 Size, UInt16 Alignment);
 
 /**
  * @brief Frees a previously allocated block of memory.
@@ -66,9 +75,38 @@ FAPI void* DynamicAllocatorAllocate(DynamicAllocator* Allocator, UInt64 Size);
 FAPI Bool8 DynamicAllocatorFree(DynamicAllocator* Allocator, void* Block, UInt64 Size);
 
 /**
+ * @brief Frees the given block of aligned memory. Technically the same as calling
+ * dynamic_allocator_free, but here for API consistency. No size is required.
+ *
+ * @param Allocator A pointer to the allocator to free from.
+ * @param Block The block to be freed. Must have been allocated by the provided allocator.
+ * @return True on success; otherwise false.
+ */
+FAPI Bool8 DynamicAllocatorFreeAligned(DynamicAllocator* Allocator, void* Block);
+
+/**
+ * @brief Obtains the size and alignment of the given block of memory. Can fail if
+ * invalid data is passed.
+ *
+ * @param Block The block of memory.
+ * @param OutSize A pointer to hold the size.
+ * @param OutAlignment A pointer to hold the alignment.
+ * @return True on success; otherwise false.
+ */
+FAPI Bool8 DynamicAllocatorGetSizeAlignment(void* Block, UInt64* OutSize, UInt16* OutAlignment);
+
+/**
  * @brief Returns the amount of free space remaining in the allocator.
  * 
  * @param Allocator Pointer to the allocator.
  * @return UInt64 The amount of free space in bytes.
  */
 FAPI UInt64 DynamicAllocatorFreeSpace(DynamicAllocator* Allocator);
+
+/**
+ * @brief Obtains the amount of total space originally available in the provided allocator.
+ *
+ * @param Allocator A pointer to the allocator to be examined.
+ * @return The total amount of space originally available in bytes.
+ */
+FAPI UInt64 DynamicAllocatorTotalSpace(DynamicAllocator* Allocator);

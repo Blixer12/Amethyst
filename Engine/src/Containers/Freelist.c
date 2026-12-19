@@ -78,7 +78,10 @@ Bool8 FreelistAllocateBlock(Freelist* List, UInt64 Size, UInt64* OutOffset) {
     FreelistNode* Previous = 0;
 
     while (Node) {
+
         if (Node->Size == Size) {
+            // Exact match. Just return the node *if also aligned properly*.
+            // If not aligned, this won't be large enough.
             *OutOffset = Node->Offset;
             FreelistNode* NodeToReturn = 0;
             if (Previous) {
@@ -91,6 +94,8 @@ Bool8 FreelistAllocateBlock(Freelist* List, UInt64 Size, UInt64* OutOffset) {
             ReturnNode(List, NodeToReturn);
             return true;
         } else if (Node->Size > Size) {
+            // Node is larger. Deduct the memory from it and move the offset
+            // by that amount.
             *OutOffset = Node->Offset;
             Node->Size -= Size;
             Node->Offset += Size;

@@ -60,62 +60,68 @@
 [DEBUG]: Graphics pipeline created
 [INFO]:  16 processor cores detected.
 [TRACE]: Available threads: 15
-[DEBUG]: Main thread id is: 0x6d54
+[DEBUG]: Main thread id is: 0x4240
 [DEBUG]: Spawning 15 job threads.
-[DEBUG]: Starting process on thread id: 0x16ec
-[DEBUG]: Starting process on thread id: 0x746c
-[DEBUG]: Starting process on thread id: 0x5de8
-[DEBUG]: Starting process on thread id: 0x72d4
-[TRACE]: Starting job thread #0 (id=0x16ec, type=0xe).
-[DEBUG]: Starting process on thread id: 0x1d7c
-[TRACE]: Starting job thread #1 (id=0x746c, type=0x2).
-[DEBUG]: Starting process on thread id: 0x2588
-[TRACE]: Starting job thread #2 (id=0x5de8, type=0x2).
-[DEBUG]: Starting process on thread id: 0x5dac
-[TRACE]: Starting job thread #3 (id=0x72d4, type=0x2).
-[DEBUG]: Starting process on thread id: 0x2584
-[TRACE]: Starting job thread #4 (id=0x1d7c, type=0x2).
-[TRACE]: Starting job thread #5 (id=0x2588, type=0x2).
-[DEBUG]: Starting process on thread id: 0x39c4
-[TRACE]: Starting job thread #6 (id=0x5dac, type=0x2).
-[DEBUG]: Starting process on thread id: 0x74d4
-[TRACE]: Starting job thread #7 (id=0x2584, type=0x2).
-[TRACE]: Starting job thread #8 (id=0x39c4, type=0x2).
-[DEBUG]: Starting process on thread id: 0x2ffc
-[DEBUG]: Starting process on thread id: 0x928
-[TRACE]: Starting job thread #9 (id=0x74d4, type=0x2).
-[DEBUG]: Starting process on thread id: 0x7638
-[TRACE]: Starting job thread #10 (id=0x2ffc, type=0x2).
-[DEBUG]: Starting process on thread id: 0x7078
-[TRACE]: Starting job thread #11 (id=0x928, type=0x2).
-[DEBUG]: Starting process on thread id: 0x2d50
-[TRACE]: Starting job thread #12 (id=0x7638, type=0x2).
-[TRACE]: Starting job thread #13 (id=0x7078, type=0x2).
-[TRACE]: Starting job thread #14 (id=0x2d50, type=0x2).
+[DEBUG]: Starting process on thread id: 0x2ab8
+[DEBUG]: Starting process on thread id: 0x32d0
+[DEBUG]: Starting process on thread id: 0x8790
+[DEBUG]: Starting process on thread id: 0x7d64
+[TRACE]: Starting job thread #0 (id=0x2ab8, type=0xe).
+[DEBUG]: Starting process on thread id: 0x135c
+[TRACE]: Starting job thread #1 (id=0x32d0, type=0x2).
+[TRACE]: Starting job thread #2 (id=0x8790, type=0x2).
+[DEBUG]: Starting process on thread id: 0x80ac
+[DEBUG]: Starting process on thread id: 0x243c
+[TRACE]: Starting job thread #3 (id=0x7d64, type=0x2).
+[TRACE]: Starting job thread #4 (id=0x135c, type=0x2).
+[DEBUG]: Starting process on thread id: 0x7154
+[TRACE]: Starting job thread #5 (id=0x80ac, type=0x2).
+[DEBUG]: Starting process on thread id: 0x8360
+[TRACE]: Starting job thread #7 (id=0x7154, type=0x2).
+[DEBUG]: Starting process on thread id: 0x2ac4
+[TRACE]: Starting job thread #6 (id=0x243c, type=0x2).
+[DEBUG]: Starting process on thread id: 0x5bac
+[TRACE]: Starting job thread #8 (id=0x8360, type=0x2).
+[DEBUG]: Starting process on thread id: 0x419c
+[TRACE]: Starting job thread #9 (id=0x2ac4, type=0x2).
+[DEBUG]: Starting process on thread id: 0x7df4
+[TRACE]: Starting job thread #10 (id=0x5bac, type=0x2).
+[DEBUG]: Starting process on thread id: 0x3298
+[TRACE]: Starting job thread #11 (id=0x419c, type=0x2).
+[DEBUG]: Starting process on thread id: 0xbc4
+[TRACE]: Starting job thread #13 (id=0x3298, type=0x2).
+[TRACE]: Starting job thread #12 (id=0x7df4, type=0x2).
+[TRACE]: Starting job thread #14 (id=0xbc4, type=0x2).
 [TRACE]: Job queued.
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 0.00 Bytes
-  ARRAY           : 2.06 KB
-  VECTOR          : 1.77 KB
-  HASHTABLE       : 6.00 KB
+  ARRAY           : 2.06 KiB
+  VECTOR          : 1.77 KiB
+  HASHTABLE       : 6.00 KiB
   DICT            : 0.00 Bytes
-  RING_QUEUE      : 192.00 KB
+  RING_QUEUE      : 192.00 KiB
   BST             : 0.00 Bytes
-  STRING          : 749.00 Bytes
-  APPLICATION     : 3.02 KB
+  STRING          : 545.00 Bytes
+  APPLICATION     : 3.02 KiB
   JOB             : 704.00 Bytes
-  TEXTURE         : 1.55 KB
+  TEXTURE         : 1.55 KiB
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
-  RENDERER        : 3.56 MB
+  RENDERER        : 3.56 MiB
   GAME            : 16.00 Bytes
   TRANSFORM       : 0.00 Bytes
   ENTITY          : 0.00 Bytes
   ENTITY_NODE     : 0.00 Bytes
   SCENE           : 0.00 Bytes
   RESOURCE        : 0.00 Bytes
-  LINEAR_ALLOCATOR: 64.00 MB
+  VULKAN          : 0.00 Bytes
+  VULKAN_EXT      : 0.00 Bytes
+  DIRECT3D        : 0.00 Bytes
+  OPENGL          : 0.00 Bytes
+  GPU_LOCAL       : 0.00 Bytes
+  LINEAR_ALLOCATOR: 64.00 MiB
+Total memory usage: 67.77MiB of 2.00GiB (0.03%)
 
 [TRACE]: Assigning job to thread: 0
 [TRACE]: Successfully loaded texture 'Amethyst'.
@@ -212,27 +218,26 @@
 [TRACE]: Assigning job to thread: 12
 [TRACE]: Assigning job to thread: 13
 [TRACE]: Assigning job to thread: 14
-[TRACE]: Assigning job to thread: 3
+[TRACE]: Assigning job to thread: 5
 [TRACE]: Assigning job to thread: 4
+[TRACE]: Assigning job to thread: 3
 [TRACE]: Assigning job to thread: 10
 [TRACE]: Assigning job to thread: 11
 [TRACE]: Assigning job to thread: 12
-[TRACE]: Assigning job to thread: 5
-[TRACE]: Assigning job to thread: 13
 [TRACE]: Assigning job to thread: 14
+[TRACE]: Successfully loaded texture 'sponza_column_b_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_flagpole_spec'.
+[TRACE]: Successfully loaded texture 'sponza_flagpole_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_column_c_spec'.
 [TRACE]: Successfully loaded texture 'sponza_flagpole_diff'.
 [TRACE]: Successfully loaded texture 'sponza_column_b_spec'.
 [TRACE]: Successfully loaded texture 'sponza_column_b_diff'.
-[TRACE]: Successfully loaded texture 'sponza_flagpole_ddn'.
 [TRACE]: Successfully loaded texture 'sponza_column_c_diff'.
-[TRACE]: Successfully loaded texture 'sponza_flagpole_spec'.
-[TRACE]: Successfully loaded texture 'sponza_column_c_spec'.
-[TRACE]: Successfully loaded texture 'sponza_column_b_ddn'.
-[TRACE]: Successfully loaded texture 'spnza_bricks_a_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_floor_a_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_column_c_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_floor_a_diff'.
+[TRACE]: Successfully loaded texture 'sponza_curtain_blue_diff'.
+[TRACE]: Successfully loaded texture 'sponza_floor_a_spec'.
 [TRACE]: Successfully loaded texture 'spnza_bricks_a_diff'.
+[TRACE]: Successfully loaded texture 'sponza_floor_a_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_curtain_ddn'.
 [TRACE]: Assigning job to thread: 3
 [TRACE]: Assigning job to thread: 4
 [TRACE]: Assigning job to thread: 5
@@ -246,20 +251,18 @@
 [TRACE]: Assigning job to thread: 13
 [TRACE]: Assigning job to thread: 14
 [TRACE]: Successfully loaded texture 'spnza_bricks_a_spec'.
-[TRACE]: Successfully loaded texture 'sponza_floor_a_spec'.
-[TRACE]: Successfully loaded texture 'sponza_curtain_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_curtain_blue_diff'.
-[TRACE]: Successfully loaded texture 'sponza_curtain_diff'.
+[TRACE]: Successfully loaded texture 'sponza_column_c_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_floor_a_diff'.
 [TRACE]: Successfully loaded texture 'sponza_curtain_spec'.
+[TRACE]: Successfully loaded texture 'sponza_curtain_diff'.
 [TRACE]: Successfully loaded texture 'sponza_curtain_green_diff'.
-[TRACE]: Successfully loaded texture 'sponza_details_diff'.
-[TRACE]: Successfully loaded texture 'sponza_details_spec'.
+[TRACE]: Successfully loaded texture 'sponza_column_a_ddn'.
 [TRACE]: Successfully loaded texture 'chain_texture'.
-[TRACE]: Successfully loaded texture 'chain_texture_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_details_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_details_spec'.
+[TRACE]: Successfully loaded texture 'vase_hanging'.
+[TRACE]: Successfully loaded texture 'spnza_bricks_a_ddn'.
 [TRACE]: Successfully loaded texture 'vase_hanging_ddn'.
 [TRACE]: Successfully loaded texture 'sponza_column_a_spec'.
-[TRACE]: Successfully loaded texture 'vase_hanging'.
 [TRACE]: Assigning job to thread: 3
 [TRACE]: Assigning job to thread: 4
 [TRACE]: Assigning job to thread: 5
@@ -272,17 +275,20 @@
 [TRACE]: Assigning job to thread: 12
 [TRACE]: Assigning job to thread: 13
 [TRACE]: Assigning job to thread: 14
-[TRACE]: Successfully loaded texture 'sponza_column_a_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_details_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_details_diff'.
 [TRACE]: Successfully loaded texture 'sponza_column_a_diff'.
 [TRACE]: Successfully loaded texture 'vase_hanging_spec'.
 [TRACE]: Successfully loaded texture 'chain_texture_spec'.
-[TRACE]: Successfully loaded texture 'sponza_arch_spec'.
-[TRACE]: Successfully loaded texture 'sponza_ceiling_a_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_ceiling_a_spec'.
-[TRACE]: Successfully loaded texture 'sponza_arch_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_ceiling_a_diff'.
+[TRACE]: Successfully loaded texture 'sponza_thorn_diff'.
 [TRACE]: Successfully loaded texture 'sponza_arch_diff'.
+[TRACE]: Successfully loaded texture 'sponza_fabric_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_ceiling_a_diff'.
+[TRACE]: Successfully loaded texture 'sponza_ceiling_a_spec'.
 [TRACE]: Successfully loaded texture 'sponza_fabric_spec'.
+[TRACE]: Successfully loaded texture 'sponza_arch_spec'.
+[TRACE]: Successfully loaded texture 'sponza_fabric_blue_diff'.
+[TRACE]: Successfully loaded texture 'sponza_arch_ddn'.
 [TRACE]: Successfully loaded texture 'sponza_fabric_green_diff'.
 [TRACE]: Assigning job to thread: 3
 [TRACE]: Assigning job to thread: 4
@@ -296,15 +302,19 @@
 [TRACE]: Assigning job to thread: 12
 [TRACE]: Assigning job to thread: 13
 [TRACE]: Assigning job to thread: 14
-[TRACE]: Successfully loaded texture 'sponza_thorn_diff'.
-[TRACE]: Successfully loaded texture 'sponza_thorn_spec'.
-[TRACE]: Successfully loaded texture 'sponza_fabric_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_fabric_blue_diff'.
+[TRACE]: Successfully loaded texture 'chain_texture_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_ceiling_a_ddn'.
 [TRACE]: Successfully loaded texture 'sponza_thorn_ddn'.
-[TRACE]: Successfully loaded texture 'vase_plant_spec'.
 [TRACE]: Successfully loaded texture 'vase_round_ddn'.
+[TRACE]: Successfully loaded texture 'vase_plant'.
+[TRACE]: Successfully loaded texture 'vase_plant_ddn'.
+[TRACE]: Successfully loaded texture 'background'.
+[TRACE]: Successfully loaded texture 'vase_plant_spec'.
 [TRACE]: Successfully loaded texture 'vase_round_spec'.
+[TRACE]: Successfully loaded texture 'background_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_fabric_diff'.
 [TRACE]: Successfully loaded texture 'vase_round'.
+[TRACE]: Successfully loaded texture 'background_spec'.
 [TRACE]: Assigning job to thread: 3
 [TRACE]: Assigning job to thread: 4
 [TRACE]: Assigning job to thread: 5
@@ -313,21 +323,17 @@
 [TRACE]: Assigning job to thread: 8
 [TRACE]: Assigning job to thread: 9
 [TRACE]: Assigning job to thread: 10
-[TRACE]: Successfully loaded texture 'vase_plant'.
+[TRACE]: Assigning job to thread: 11
+[TRACE]: Successfully loaded texture 'sponza_thorn_spec'.
 [TRACE]: Successfully loaded texture 'lion'.
-[TRACE]: Successfully loaded texture 'sponza_fabric_diff'.
-[TRACE]: Successfully loaded texture 'vase_plant_ddn'.
-[TRACE]: Successfully loaded texture 'background_spec'.
-[TRACE]: Successfully loaded texture 'background_ddn'.
-[TRACE]: Successfully loaded texture 'background'.
 [TRACE]: Successfully loaded texture 'vase_dif'.
-[TRACE]: Successfully loaded texture 'sponza_roof_ddn'.
-[TRACE]: Successfully loaded texture 'lion_spec'.
-[TRACE]: Successfully loaded texture 'lion_ddn'.
-[TRACE]: Successfully loaded texture 'sponza_roof_diff'.
 [TRACE]: Successfully loaded texture 'vase_ddn'.
-[TRACE]: Successfully loaded texture 'vase_spec'.
+[TRACE]: Successfully loaded texture 'lion_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_roof_ddn'.
+[TRACE]: Successfully loaded texture 'sponza_roof_diff'.
+[TRACE]: Successfully loaded texture 'lion_spec'.
 [TRACE]: Successfully loaded texture 'sponza_roof_spec'.
+[TRACE]: Successfully loaded texture 'vase_spec'.
 [TRACE]: Successfully loaded texture 'falc_wreck_low_DefaultMaterial_AlbedoTransparency'.
 [TRACE]: Successfully loaded texture 'falc_wreck_low_DefaultMaterial_MetallicSmoothness'.
 [TRACE]: Successfully loaded texture 'falc_wreck_low_DefaultMaterial_Normal'.
