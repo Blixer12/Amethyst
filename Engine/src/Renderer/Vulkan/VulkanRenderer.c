@@ -85,7 +85,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     // Setup Vulkan instance.
     VkApplicationInfo AppInfo = {0};
     AppInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    AppInfo.apiVersion = VK_API_VERSION_1_3;
+    AppInfo.apiVersion = VK_API_VERSION_1_2; // Dynamic Rendering not used but I am going to require it later.
     AppInfo.pApplicationName = Config->ApplicationName;
     AppInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
     AppInfo.pEngineName = "Amethyst Engine";
@@ -524,7 +524,6 @@ Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime)
     VulkanSwapchainPresent(
         &Context,
         &Context.Swapchain,
-        Context.Device.GraphicsQueue,
         Context.Device.PresentQueue,
         Context.QueueCompleteSemaphores[Context.ImageIndex],
         Context.ImageIndex);
@@ -1565,13 +1564,15 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
         UInt32 DescriptorCount = 0;
         UInt32 DescriptorIndex = 0;
 
+        VkDescriptorBufferInfo BufferInfo;
+
         // Descriptor 0 - Uniform buffer
         if (ShaderData->InstanceUniformCount > 0) {
             // Only do this if the descriptor has not yet been updated.
             UInt8* InstanceUBOGeneration = &(ObjectState->DescriptorSetState.DescriptorStates[DescriptorIndex].Generations[ImageIndex]);
             // TODO: determine if update is required.
             if (*InstanceUBOGeneration == InvalidIDUInt8 /*|| *global_ubo_generation != material->generation*/) {
-                VkDescriptorBufferInfo BufferInfo;
+
                 BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
                 BufferInfo.offset = ObjectState->Offset;
                 BufferInfo.range = Shader->UBOStride;

@@ -15,7 +15,8 @@ Attribute = Vec3, InPosition
 Attribute = Vec3, InNormal
 Attribute = Vec2, InTextureCoordinates
 Attribute = Vec4, InColor
-Attribute = Vec4, InTangent
+Attribute = Vec3, InTangent
+Attribute = Float32, Padding
 
 # Uniforms: Type, Scope, Name
 # NOTE: For Scope: 0 = Global, 1 = Instance, 2 = Local

@@ -90,20 +90,20 @@ typedef Bool8 (*PFN_OnEvent)(UInt16 Code, void* Sender, void* ReceiverInst, Even
  * listener/callback combos will not be registered again and will cause this to return false.
  * @param Code The event code to listen for.
  * @param Receiver A pointer to a listener instance. Can be 0/NULL.
- * @param Callback The callback function pointer to be invoked when the event code is fired.
+ * @param OnEvent The callback function pointer to be invoked when the event code is fired.
  * @returns True if the event is successfully registered; otherwise false.
  */
-FAPI Bool8 EventRegister(UInt16 Code, void* Receiver, PFN_OnEvent Callback);
+FAPI Bool8 EventRegister(UInt16 Code, void* Receiver, PFN_OnEvent OnEvent);
 
 /**
  * @brief Unregister from listening for when events are sent with the provided code. If no matching
  * registration is found, this function returns false.
  * @param Code The event code to stop listening for.
  * @param Receiver A pointer to a listener instance. Can be 0/NULL.
- * @param Callback The callback function pointer to be unregistered.
+ * @param OnEvent The callback function pointer to be unregistered.
  * @returns True if the event is successfully deregistered; otherwise false.
  */
-FAPI Bool8 EventUnregister(UInt16 Code, void* Receiver, PFN_OnEvent Callback);
+FAPI Bool8 EventUnregister(UInt16 Code, void* Receiver, PFN_OnEvent OnEvent);
 
 /**
  * @brief Fires an event to listeners of the given code. If an event handler returns 
@@ -154,7 +154,7 @@ typedef enum SystemEventCode {
 
     /** @brief Mouse moved.
      * Context usage:
-     * UInt8 WheelDelta = Data.Data.UInt8[0];
+     * Int8 WheelDelta = Data.Data.Int8[0];
      */
     EVENT_MOUSE_SCROLL = 0x07,
 

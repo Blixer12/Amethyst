@@ -51,10 +51,11 @@ void GeometryGenerateTangents(UInt32 VertexCount, Vertex3D* Vertices, UInt32 Ind
         Float32 Sx = DeltaU1, Sy = DeltaU2;
         Float32 Tx = DeltaV1, Ty = DeltaV2;
         Float32 Handedness = ((Tx * Sy - Ty * Sx) < 0.0f) ? -1.0f : 1.0f;
-        Vec4 T4 = Vec4FromVec3(Tangent, Handedness);
-        Vertices[Index0].Tangent = T4;
-        Vertices[Index1].Tangent = T4;
-        Vertices[Index2].Tangent = T4;
+        
+        Vec3 T3 = Vec3MulScalar(Tangent, Handedness);
+        Vertices[Index0].Tangent = T3;
+        Vertices[Index1].Tangent = T3;
+        Vertices[Index2].Tangent = T3;
     }
 }
 
@@ -63,7 +64,7 @@ Bool8 Vertex3DEqual(Vertex3D Vert0, Vertex3D Vert1) {
            Vec3Compare(Vert0.Normal, Vert1.Normal, F_FLOAT_EPSILON) &&
            Vec2Compare(Vert0.TextureCoordinates, Vert1.TextureCoordinates, F_FLOAT_EPSILON) &&
            Vec4Compare(Vert0.Color, Vert1.Color, F_FLOAT_EPSILON) &&
-           Vec4Compare(Vert0.Tangent, Vert1.Tangent, F_FLOAT_EPSILON);
+           Vec3Compare(Vert0.Tangent, Vert1.Tangent, F_FLOAT_EPSILON);
 }
 
 void ReassignIndex(UInt32 IndexCount, UInt32* Indices, UInt32 From, UInt32 To) {

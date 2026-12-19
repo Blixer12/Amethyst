@@ -277,7 +277,7 @@ void PlatformSleep(UInt64 Miliseconds)
     Sleep((DWORD)Miliseconds);
 }
 
-Int32 PlatformGetProcessorCount(void) {
+Int32 PlatformGetProcessorCount() {
     SYSTEM_INFO SysInfo;
     GetSystemInfo(&SysInfo);
     FLINFO("%i processor cores detected.", SysInfo.dwNumberOfProcessors);

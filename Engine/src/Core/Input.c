@@ -10,7 +10,7 @@ typedef struct KeyboardState {
 typedef struct MouseState {
     Int16 X;
     Int16 Y;
-    UInt8 MouseButtons[ButtonCount];
+    Bool8 MouseButtons[ButtonCount];
 } MouseState;
 
 typedef struct InputState {
@@ -107,7 +107,7 @@ void InputProcessMouseMove(Int16 X, Int16 Y)
 void InputProcessMouseWheel(Int8 WheelDelta)
 {
     EventContext Context;
-    Context.Data.UInt16[0] = WheelDelta;
+    Context.Data.Int8[0] = WheelDelta;
     EventFire(EVENT_MOUSE_SCROLL, 0, Context);
 }
 

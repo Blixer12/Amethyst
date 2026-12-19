@@ -64,7 +64,7 @@ layout(location = 1) in struct DataTransferObject {
     vec3 ViewPosition;
     vec3 FragmentPosition;
     vec4 Color;
-    vec4 Tangent;
+    vec3 Tangent;
 } DTO;
 
 mat3 TBN;
@@ -75,9 +75,9 @@ vec4 CalculatePointLight(PointLight Light, vec3 Normal, vec3 FragmentPosition, v
 void main()
 {
     vec3 Normal = DTO.Normal;
-    vec3 Tangent = DTO.Tangent.xyz;
+    vec3 Tangent = DTO.Tangent;
     Tangent = (Tangent - dot(Tangent, Normal) * Normal);
-    vec3 Bitangent = cross(DTO.Normal, DTO.Tangent.xyz) * DTO.Tangent.w;
+    vec3 Bitangent = cross(DTO.Normal, DTO.Tangent);
     TBN = mat3(Tangent, Bitangent, Normal);
 
     // Update the normal to use a sample from the normal map.

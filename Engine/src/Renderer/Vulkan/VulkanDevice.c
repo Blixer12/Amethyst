@@ -380,6 +380,7 @@ Bool8 SelectPhysicalDevice(VulkanContext* Context)
     Bool8 DeviceFound = false;
 
     // Hard Requirements (Must be met, or the engine crashes/exits)
+    // TODO: Config driven requirements for these, so that the engine can run on lower-end hardware if desired.
     VulkanPhysicalDeviceRequirements Requirements = {0};
     Requirements.Graphics =          true;
     Requirements.Present =           true;
@@ -387,8 +388,8 @@ Bool8 SelectPhysicalDevice(VulkanContext* Context)
     Requirements.Transfer =          true;
     Requirements.SamplerAnisotropy = true;
 
-    Requirements.DynamicRendering  = true;
-    Requirements.Synchronization2  = true;
+    Requirements.DynamicRendering  = false; // Just for dynamic rendering
+    Requirements.Synchronization2  = false; // Just for dynamic rendering
 
     // Initializes extension dynamic array
     Requirements.DeviceExtensionNames = VectorCreate(const char*);

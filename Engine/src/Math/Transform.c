@@ -2,7 +2,7 @@
 
 #include "FMath.h"
 
-Transform TransformCreate(void) {
+Transform TransformCreate() {
     Transform TransformPtr = {0};
     TransformSetPositionRotationScale(&TransformPtr, Vec3Zero(), QuaternionIdentity(), Vec3One());
     TransformPtr.Local = Mat4Identity();

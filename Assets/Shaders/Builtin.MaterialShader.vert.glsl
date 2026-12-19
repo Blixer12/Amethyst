@@ -4,7 +4,8 @@ layout(location = 0) in vec3 InPosition;
 layout(location = 1) in vec3 InNormal;
 layout(location = 2) in vec2 TextureCoordinates;
 layout(location = 3) in vec4 InColor;
-layout(location = 4) in vec4 InTangent;
+layout(location = 4) in vec3 InTangent;
+layout(location = 5) in float Padding;
 
 layout(set = 0, binding = 0) uniform GlobalUniformObject {
     mat4 Projection;
@@ -28,7 +29,7 @@ layout(location = 1) out struct DataTransferObject {
     vec3 ViewPosition;
     vec3 FragmentPosition;
     vec4 Color;
-    vec4 Tangent;
+    vec3 Tangent;
 } OutDTO;
 
 void main()
@@ -39,7 +40,7 @@ void main()
     
     mat3 M3Model = mat3(PushConstant.Model);
     OutDTO.Normal = normalize(M3Model * InNormal);
-    OutDTO.Tangent = vec4(normalize(M3Model * InTangent.xyz), InTangent.w);
+    OutDTO.Tangent = normalize(M3Model * InTangent);
     OutDTO.Ambient = GlobalUBO.AmbientColor;
     OutDTO.ViewPosition = GlobalUBO.ViewPosition;
     gl_Position = GlobalUBO.Projection * GlobalUBO.View * PushConstant.Model * vec4(InPosition, 1.0);

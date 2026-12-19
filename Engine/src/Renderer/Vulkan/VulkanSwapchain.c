@@ -69,12 +69,10 @@ Bool8 VulkanSwapchainAcquireNextImageIndex(
 void VulkanSwapchainPresent(
     VulkanContext* Context,
     VulkanSwapchain* Swapchain,
-    VkQueue GraphicsQueue,
     VkQueue PresentQueue,
     VkSemaphore RenderCompleteSemaphore,
     UInt32 PresentImageIndex)
     {
-        (void)GraphicsQueue;
         VkPresentInfoKHR PresentInfo = {0};
         PresentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
         PresentInfo.waitSemaphoreCount = 1;

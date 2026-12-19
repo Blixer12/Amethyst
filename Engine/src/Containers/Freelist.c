@@ -11,7 +11,7 @@ typedef struct FreelistNode {
 
 typedef struct InternalState {
     UInt64 TotalSize;
-    UInt64 MaxEntries;
+    UInt32 MaxEntries;
     FreelistNode* Head;
     FreelistNode* Nodes;
 } InternalState;
@@ -35,10 +35,10 @@ void FreelistCreate(UInt64 TotalSize, UInt64* MemoryRequirement, void* Memory, F
         return;
     }
 
-    UInt64 MemMin = (sizeof(InternalState) + sizeof(FreelistNode)) * 8;
+    UInt64 MemMin = (sizeof(InternalState) + sizeof(FreelistNode)) * 2;
     if (TotalSize < MemMin) {
         FLWARN(
-            "Freelists are very inefficient with amounts of Memory less than %iB; it is recommended to not use this structure in this case.",
+            "Freelists are very inefficient with amounts of Memory less than %lluB; it is recommended to not use this structure in this case.",
             MemMin);
     }
 

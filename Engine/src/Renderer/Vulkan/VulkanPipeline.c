@@ -132,7 +132,7 @@ Bool8 VulkanGraphicsPipelineCreate(
     PipelineLayoutCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     
     // Push Constants
-    if (PushConstantRanges > 0)
+    if (PushConstantRanges && PushConstantRanges > 0)
     {
         if (PushConstantRangeCount > 32) {
             FLERROR("VulkanGraphicsPipelineCreate: cannot have more than 32 push constant ranges. Passed count: %i", PushConstantRangeCount);

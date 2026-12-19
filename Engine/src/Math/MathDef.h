@@ -116,7 +116,7 @@ typedef union Vec3U {
  */
 typedef union Vec4U {
     /** @brief An array of x, y, z, w components. */
-    alignas(16) Float32 Elements[4];
+    Float32 Elements[4];
 
 #ifdef DOXYGEN
     /** @brief The first element (X position). */
@@ -198,7 +198,6 @@ typedef struct Extents3D {
     Vec3 Max;
 } Extents3D;
 
-// kinda feels like they can be merged but maybe not
 /**
  * @brief Represents a single vertex in 3D space.
  */
@@ -212,7 +211,9 @@ typedef struct Vertex3D {
     /** @brief The color of the vertex. */
     Vec4 Color;
     /** @brief The tangent of the vertex. */
-    Vec4 Tangent;
+    Vec3 Tangent;
+    // padding becausse glsl aligns by 16 bytes, for some reason... (in UBOs)
+    Float32 Padding;
 } Vertex3D;
 
 /**

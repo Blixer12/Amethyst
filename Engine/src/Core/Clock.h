@@ -24,7 +24,7 @@ typedef struct Clock
     /** @brief The start time of the clock. If never started, this is 0. */
     Float64 StartTime;
     /** @brief The amount of time in seconds that have elapsed since this
-     * clock was started. Only accurate after a call to clock_update. 
+     * clock was started. Only accurate after a call to ClockUpdate. 
      */
     Float64 Elapsed;
 } Clock;

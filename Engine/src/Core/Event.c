@@ -1,6 +1,7 @@
 #include "Event.h"
 
 #include "Memory.h"
+#include "Logger.h"
 #include "Containers/Vector.h"
 
 constexpr UInt16 MaxMessageCodes = 16384;
@@ -50,7 +51,7 @@ void EventSystemShutdown(void* State)
     }
 }
 
-Bool8 EventRegister(UInt16 Code, void* Receiver, PFN_OnEvent Callback)
+Bool8 EventRegister(UInt16 Code, void* Receiver, PFN_OnEvent OnEvent)
 {
     if (!StatePtr)
     {
@@ -65,9 +66,8 @@ Bool8 EventRegister(UInt16 Code, void* Receiver, PFN_OnEvent Callback)
     UInt64 RegisteredCount = VectorSize(StatePtr->Registered[Code].Events);
     for(UInt64 i = 0; i < RegisteredCount; ++i)
     {
-        if (StatePtr->Registered[Code].Events[i].Receiver == Receiver)
-        {
-            // TODO: warn
+        if (StatePtr->Registered[Code].Events[i].Receiver == Receiver && StatePtr->Registered[Code].Events[i].Callback == OnEvent) {
+            FLWARN("Event has already been registered with the code %hu and the callback of %p", Code, OnEvent);
             return false;
         }
     }
@@ -75,13 +75,13 @@ Bool8 EventRegister(UInt16 Code, void* Receiver, PFN_OnEvent Callback)
     // If at this point, no duplicate was found. Proceed with registration.
     RegisteredEvent Event;
     Event.Receiver = Receiver;
-    Event.Callback = Callback;
+    Event.Callback = OnEvent;
     VectorAppend(StatePtr->Registered[Code].Events, Event);
 
     return true;
 }
 
-Bool8 EventUnregister(UInt16 Code, void* Receiver, PFN_OnEvent Callback) {
+Bool8 EventUnregister(UInt16 Code, void* Receiver, PFN_OnEvent OnEvent) {
     if (!StatePtr)
     {
         return false;
@@ -96,7 +96,7 @@ Bool8 EventUnregister(UInt16 Code, void* Receiver, PFN_OnEvent Callback) {
     UInt64 RegisteredCount = VectorSize(StatePtr->Registered[Code].Events);
     for(UInt64 i = 0; i < RegisteredCount; ++i) {
         RegisteredEvent Event = StatePtr->Registered[Code].Events[i];
-        if (Event.Receiver == Receiver && Event.Callback == Callback) {
+        if (Event.Receiver == Receiver && Event.Callback == OnEvent) {
             // Found one, remove it
             RegisteredEvent RemovedEvent;
             VectorRemoveAt(StatePtr->Registered[Code].Events, i, &RemovedEvent);

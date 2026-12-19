@@ -216,7 +216,7 @@ Bool8 PlatformPollEvents()
     Bool8 QuitFlagged = false;
 
     // Poll for events until null is returned.
-    while (Event == xcb_poll_for_event(StatePtr->Connection)) {
+    while ((Event = xcb_poll_for_event(StatePtr->Connection)) != NULL) {
     
         // Input events
         switch (Event->response_type & ~0x80)
@@ -347,7 +347,7 @@ void PlatformConsoleWriteError(const char* Message, UInt8 Color)
 Float64 PlatformGetAbsoluteTime()
 {
     struct timespec Current;
-    clock_gettime(CLOCK_MONOTONIC, &Current);
+    clock_gettime(CLOCK_MONOTONIC_RAW, &Current);
     return Current.tv_sec + Current.tv_nsec * 1e-9;
 }
 

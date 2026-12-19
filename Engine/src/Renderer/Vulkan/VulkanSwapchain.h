@@ -82,8 +82,6 @@ Bool8 VulkanSwapchainAcquireNextImageIndex(
  * 
  * @param Context A pointer to the Vulkan context.
  * @param Swapchain A pointer to the swapchain to present.
- * @param GraphicsQueue description The graphics queue used for presentation. 
- * TODO: remove because this is no longer needed. (Possibly)
  * @param PresentQueue The presentation queue used for presentation.
  * @param RenderCompleteSemaphore The semaphore that will be signaled when the presentation is complete.
  * @param PresentImageIndex The image index to present.
@@ -91,7 +89,6 @@ Bool8 VulkanSwapchainAcquireNextImageIndex(
 void VulkanSwapchainPresent(
     VulkanContext* Context,
     VulkanSwapchain* Swapchain,
-    VkQueue GraphicsQueue,
     VkQueue PresentQueue,
     VkSemaphore RenderCompleteSemaphore,
     UInt32 PresentImageIndex);

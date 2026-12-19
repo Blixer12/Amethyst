@@ -779,7 +779,7 @@ FINLINE Bool8 Vec4Compare(Vec4 Vector0, Vec4 Vector1, Float32 Tolerance) {
  *
  * @return The populated identity matrix.
  */
-FINLINE Mat4 Mat4Identity(void) {
+FINLINE Mat4 Mat4Identity() {
     Mat4 OutMatrix = { 0 };
     OutMatrix.Data[0] = 1.0f;
     OutMatrix.Data[5] = 1.0f;

@@ -6,8 +6,7 @@
 #include "Core/Logger.h"
 #include "Core/FString.h"
 #include "Core/Memory.h"
-#include "Defines.h"
-#include "Math/FMath.h"
+#include "Platform/Platform.h"
 
 #include "Renderer/CrystalDef.inl"
 #include "Resources/ResourceDef.h"
@@ -42,6 +41,8 @@ typedef struct CrystalState {
     Renderpass* UIRenderpass;
     // Indicates if the window is currently being resized.
     Bool8 Resizing;
+    // The amout of time in ms since the resize operation started.
+    Float64 ResizeElapsed;
     // The current number of frames since the last resize operation.'
     // Only set if resizing = true. Otherwise 0.
     UInt8 FramesSinceResize;
@@ -69,6 +70,7 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     StatePtr->FramebufferWidth = 1280;
     StatePtr->FramebufferHeight = 720;
     StatePtr->Resizing = false;
+    StatePtr->ResizeElapsed = 0.0;
     StatePtr->FramesSinceResize = 0;
 
     //TODO: Make this Configurable
@@ -202,6 +204,7 @@ void CrystalOnResize(UInt16 Width, UInt16 Height)
         StatePtr->FramebufferHeight = Height;
         // Also reset the frame count since the last  resize operation.
         StatePtr->FramesSinceResize = 0;
+        StatePtr->ResizeElapsed = 0.0;
     } else {
         FLWARN("The Crystal backend does not exist to accept resize: %i, %i", Width, Height);
     }
@@ -214,19 +217,29 @@ Bool8 CrystalDrawFrame(RenderPacket* Packet)
     // Make sure the window is not currently being resized by waiting a designated
     // number of frames after the last resize operation before performing the backend updates.
     if (StatePtr->Resizing) {
+        StatePtr->ResizeElapsed += Packet->DeltaTime;
         StatePtr->FramesSinceResize++;
 
         // If the required number of frames have passed since the resize, go ahead and perform the actual updates.
-        if (StatePtr->FramesSinceResize >= 30) {
+        if (StatePtr->ResizeElapsed >= 0.15) {
             Float32 Width = StatePtr->FramebufferWidth;
             Float32 Height = StatePtr->FramebufferHeight;
             RenderViewSystemOnWindowResize(Width, Height);
             StatePtr->Backend.Resized(&StatePtr->Backend, Width, Height);
 
+            StatePtr->ResizeElapsed = 0.0;
             StatePtr->FramesSinceResize = 0;
             StatePtr->Resizing = false;
         } else {
             // Skip rendering the frame and try again next time.
+            // NOTE: Simulates a frame being drawn so that the counter for frame number stays corerct and for proper timing
+            UInt64 FrameSleepMs = (Packet->DeltaTime > 0.0)
+                ? (UInt64)(Packet->DeltaTime * 1000.0)
+                : 1;
+            if (FrameSleepMs == 0) {
+                FrameSleepMs = 1;
+            }
+            PlatformSleep(FrameSleepMs);
             return true;
         }
     }
