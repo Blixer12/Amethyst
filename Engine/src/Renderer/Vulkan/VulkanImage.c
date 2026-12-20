@@ -21,6 +21,7 @@ void VulkanImageCreate(
         // Copy the width and height into the image structure for later use.
         Image->Width = Width;
         Image->Height = Height;
+        Image->MemoryFlags = MemoryFlags;
 
         // Creation info.
         VkImageCreateInfo ImageCreateInfo = {0};
@@ -49,10 +50,9 @@ void VulkanImageCreate(
 
         VK_CHECK(vkCreateImage(Context->Device.LogicalDevice, &ImageCreateInfo, Context->Allocator, &Image->Handle));
 
-        VkMemoryRequirements MemoryRequirements;
-        vkGetImageMemoryRequirements(Context->Device.LogicalDevice, Image->Handle, &MemoryRequirements);
+        vkGetImageMemoryRequirements(Context->Device.LogicalDevice, Image->Handle, &Image->MemoryRequirements);
 
-        Int32 MemoryType = Context->FindMemoryIndex(MemoryRequirements.memoryTypeBits, MemoryFlags);
+        Int32 MemoryType = Context->FindMemoryIndex(Image->MemoryRequirements.memoryTypeBits, MemoryFlags);
         if (MemoryType == -1)
         {
             FLERROR("Required Memory Types not found, Image is not Valid.");
@@ -60,11 +60,15 @@ void VulkanImageCreate(
 
         VkMemoryAllocateInfo MemoryAllocateInfo = {0};
         MemoryAllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        MemoryAllocateInfo.allocationSize = MemoryRequirements.size;
+        MemoryAllocateInfo.allocationSize = Image->MemoryRequirements.size;
         MemoryAllocateInfo.memoryTypeIndex = MemoryType;
         VK_CHECK(vkAllocateMemory(Context->Device.LogicalDevice, &MemoryAllocateInfo, Context->Allocator, &Image->Memory));
 
         VK_CHECK(vkBindImageMemory(Context->Device.LogicalDevice, Image->Handle, Image->Memory, 0)); // TODO: Configurable memory offset
+
+        // Report the memory as in-use.
+        Bool8 IsDeviceMemory = (Image->MemoryFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+        FMAllocateReport(Image->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
 
         if (CreateView)
         {
@@ -214,4 +218,9 @@ void VulkanImageDestroy(VulkanContext* Context, VulkanImage* Image)
         vkDestroyImage(Context->Device.LogicalDevice, Image->Handle, Context->Allocator);
         Image->Handle = 0;
     }
+
+    // Report the memory as no longer in-use.
+    Bool8 IsDeviceMemory = (Image->MemoryFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    FMFreeReport(Image->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
+    FMZeroMemory(&Image->MemoryRequirements, sizeof(VkMemoryRequirements));
 }

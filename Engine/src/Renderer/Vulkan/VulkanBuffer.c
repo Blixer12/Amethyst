@@ -49,9 +49,8 @@ Bool8 VulkanBufferCreate(
         VK_CHECK(vkCreateBuffer(Context->Device.LogicalDevice, &BufferInfo, Context->Allocator, &Buffer->Handle));
 
         // Gather memory Requirements.
-        VkMemoryRequirements Requirements;
-        vkGetBufferMemoryRequirements(Context->Device.LogicalDevice, Buffer->Handle, &Requirements);
-        Buffer->MemoryIndex = Context->FindMemoryIndex(Requirements.memoryTypeBits, Buffer->MemoryPropertyFlags);
+        vkGetBufferMemoryRequirements(Context->Device.LogicalDevice, Buffer->Handle, &Buffer->MemoryRequirements);
+        Buffer->MemoryIndex = Context->FindMemoryIndex(Buffer->MemoryRequirements.memoryTypeBits, Buffer->MemoryPropertyFlags);
         if (Buffer->MemoryIndex == -1) {
             FLERROR("Unable to create vulkan Buffer because the required memory type index was not found.");
 
@@ -62,7 +61,7 @@ Bool8 VulkanBufferCreate(
         // Allocate memory info
         VkMemoryAllocateInfo AllocateInfo = {0};
         AllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        AllocateInfo.allocationSize = Requirements.size;
+        AllocateInfo.allocationSize = Buffer->MemoryRequirements.size;
         AllocateInfo.memoryTypeIndex = (UInt32)Buffer->MemoryIndex;
 
         // Allocate the memory.
@@ -71,6 +70,12 @@ Bool8 VulkanBufferCreate(
             &AllocateInfo,
             Context->Allocator,
             &Buffer->Memory);
+
+        // Determine if memory is on a device heap.
+        Bool8 IsDeviceMemory = (Buffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+        // Report memory as in-use.
+        FMAllocateReport(Buffer->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
 
         if (Result != VK_SUCCESS) {
             FLERROR("Unable to create vulkan Buffer because the required memory allocation failed. Error: %i", Result);
@@ -101,6 +106,12 @@ void VulkanBufferDestroy(VulkanContext* Context, VulkanBuffer* Buffer)
         vkDestroyBuffer(Context->Device.LogicalDevice, Buffer->Handle, Context->Allocator);
         Buffer->Handle = 0;
     }
+
+    // Report the free memory.
+    Bool8 IsDeviceMemory = (Buffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    FMFreeReport(Buffer->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
+    FMZeroMemory(&Buffer->MemoryRequirements, sizeof(VkMemoryRequirements));
+
     Buffer->TotalSize = 0;
     Buffer->Usage = 0;
     Buffer->IsLocked = false;
@@ -184,6 +195,13 @@ Bool8 VulkanBufferResize(
             vkDestroyBuffer(Context->Device.LogicalDevice, Buffer->Handle, Context->Allocator);
             Buffer->Handle = 0;
         }
+
+        // Report free of the old, allocate of the new.
+        Bool8 IsDeviceMemory = (Buffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+        FMFreeReport(Buffer->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
+        Buffer->MemoryRequirements = Requirements;
+        FMAllocateReport(Buffer->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
 
         // Set new properties
         Buffer->TotalSize = NewSize;

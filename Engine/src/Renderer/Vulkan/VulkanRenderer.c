@@ -27,6 +27,16 @@
 #include "Systems/TextureSystem.h"
 #include "Systems/ResourceSystem.h"
 
+// NOTE: If wanting to trace allocations, uncomment this.
+// #ifndef FVULKAN_ALLOCATOR_TRACE
+// #define FVULKAN_ALLOCATOR_TRACE 1
+// #endif
+
+// NOTE: To disable the custom allocator, comment this out or set to 0.
+#ifndef FVULKAN_USE_CUSTOM_ALLOCATOR
+#define FVULKAN_USE_CUSTOM_ALLOCATOR 1
+#endif
+
 static VulkanContext Context;
 
 VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
@@ -41,6 +51,186 @@ Bool8 CreateBuffers(VulkanContext* Context);
 void CreateCommandBuffers(CrystalBackend* Backend);
 Bool8 RecreateSwapchain(CrystalBackend* Backend);
 Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanShaderStage* ShaderStage);
+
+#if FVULKAN_USE_CUSTOM_ALLOCATOR == 1
+/**
+- @brief Implementation of PFN_vkAllocationFunction.
+- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkAllocationFunction.html
+ *
+- @param UserData User data specified in the allocator by the application.
+- @param Size The size in bytes of the requested allocation.
+- @param Alignment The requested alignment of the allocation in bytes. Must be a power of two.
+- @param AllocationScope The allocation scope and lifetime.
+- @return A memory block if successful; otherwise 0.
+ */
+void* VulkanAllocatorAllocation(void* UserData, size_t Size, size_t Alignment, VkSystemAllocationScope AllocationScope) {
+    // Null MUST be returned if this fails.
+    (void)UserData;
+    (void)AllocationScope;
+    if (Size == 0) {
+        return 0;
+    }
+
+    void* Result = FMAllocateAligned(Size, (UInt16)Alignment, MEMORY_TAG_VULKAN);
+#ifdef FVULKAN_ALLOCATOR_TRACE
+    FLTRACE("Allocated block %p. Size=%llu, Alignment=%llu", Result, Size, Alignment);
+#endif
+    return Result;
+}
+
+/**
+- @brief Implementation of PFN_vkFreeFunction.
+- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkFreeFunction.html
+ *
+- @param UserData User data specified in the allocator by the application.
+- @param Memory The allocation to be freed.
+ */
+void VulkanAllocatorFree(void* UserData, void* Memory) {
+    (void)UserData;
+    if (!Memory) {
+#ifdef FVULKAN_ALLOCATOR_TRACE
+        FLTRACE("Block is null, nothing to free: %p", Memory);
+#endif
+        return;
+    }
+
+#ifdef FVULKAN_ALLOCATOR_TRACE
+    FLTRACE("Attempting to free block %p...", Memory);
+#endif
+    UInt64 Size;
+    UInt16 Alignment;
+    Bool8 Result = FMGetMemorySizeAlignment(Memory, &Size, &Alignment);
+    if (Result) {
+#ifdef FVULKAN_ALLOCATOR_TRACE
+        FLTRACE("Block %p found with size/alignment: %llu/%u. Freeing aligned block...", Memory, Size, Alignment);
+#endif
+        FMFreeAligned(Memory, Size, Alignment, MEMORY_TAG_VULKAN);
+    } else {
+        FLERROR("VulkanAllocatorFree failed to get alignment lookup for block %p.", Memory);
+    }
+}
+
+/**
+- @brief Implementation of PFN_vkReallocationFunction.
+- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkReallocationFunction.html
+ *
+- @param UserData User data specified in the allocator by the application.
+- @param Original Either NULL or a pointer previously returned by VulkanAllocatorAllocation.
+- @param Size The size in bytes of the requested allocation.
+- @param Alignment The requested alignment of the allocation in bytes. Must be a power of two.
+- @param AllocationScope The scope and lifetime of the allocation.
+- @return A memory block if successful; otherwise 0.
+ */
+void* VulkanAllocatorReallocation(void* UserData, void* Original, size_t Size, size_t Alignment, VkSystemAllocationScope AllocationScope) {
+    if (!Original) {
+        return VulkanAllocatorAllocation(UserData, Size, Alignment, AllocationScope);
+    }
+
+    if (Size == 0) {
+        return 0;
+    }
+
+    // NOTE: if pOriginal is not null, the same alignment must be used for the new allocation as Original.
+    UInt64 AllocSize;
+    UInt16 AllocAlignment;
+    Bool8 IsAligned = FMGetMemorySizeAlignment(Original, &AllocSize, &AllocAlignment);
+    if (!IsAligned) {
+        FLERROR("VulkanAllocatorReallocation of unaligned block %p", Original);
+        return 0;
+    }
+
+    if (AllocAlignment != Alignment) {
+        FLERROR("Attempted realloc using a different alignment of %llu than the original of %hu.", Alignment, AllocAlignment);
+        return 0;
+    }
+
+#ifdef FVULKAN_ALLOCATOR_TRACE
+    FLTRACE("Attempting to realloc block %p...", Original);
+#endif
+
+    void* Result = VulkanAllocatorAllocation(UserData, Size, AllocAlignment, AllocationScope);
+    if (Result) {
+#ifdef FVULKAN_ALLOCATOR_TRACE
+        FLTRACE("Block %p reallocated to %p, copying data...", Original, Result);
+#endif
+
+        // Copy over the original memory.
+        FMCopyMemory(Result, Original, Size);
+#ifdef FVULKAN_ALLOCATOR_TRACE
+        FLTRACE("Freeing original aligned block %p...", Original);
+#endif
+        // Free the original memory only if the new allocation was successful.
+        FMFreeAligned(Original, AllocSize, AllocAlignment, MEMORY_TAG_VULKAN);
+    } else {
+#ifdef FVULKAN_ALLOCATOR_TRACE
+        FLERROR("Failed to realloc %p.", Original);
+#endif
+    }
+
+    return Result;
+}
+
+/**
+- @brief Implementation of PFN_vkInternalAllocationNotification.
+- Purely informational, nothing can really be done with this except to track it.
+- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkInternalAllocationNotification.html
+ *
+- @param PUserData User data specified in the allocator by the application.
+- @param Size The size of the allocation in bytes.
+- @param AllocationType The type of internal allocation.
+- @param AllocationScope The scope and lifetime of the allocation.
+ */
+void VulkanAllocatorInternalAlloc(void* PUserData, size_t Size, VkInternalAllocationType AllocationType, VkSystemAllocationScope AllocationScope) {
+    (void)PUserData;
+    (void)AllocationType;
+    (void)AllocationScope;
+#ifdef FVULKAN_ALLOCATOR_TRACE
+    FLTRACE("External allocation of size: %llu", Size);
+#endif
+    FMAllocateReport((UInt64)Size, MEMORY_TAG_VULKAN_EXT);
+}
+
+/**
+- @brief Implementation of PFN_vkInternalFreeNotification.
+- Purely informational, nothing can really be done with this except to track it.
+- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkInternalFreeNotification.html
+ *
+- @param PUserData User data specified in the allocator by the application.
+- @param Size The size of the allocation to be freed in bytes.
+- @param AllocationType The type of internal allocation.
+- @param AllocationScope The scope and lifetime of the allocation.
+ */
+void VulkanAllocatorInternalFree(void* PUserData, size_t Size, VkInternalAllocationType AllocationType, VkSystemAllocationScope AllocationScope) {
+    (void)PUserData;
+    (void)AllocationType;
+    (void)AllocationScope;
+#ifdef FVULKAN_ALLOCATOR_TRACE
+    FLTRACE("External free of size: %llu", Size);
+#endif
+    FMFreeReport((UInt64)Size, MEMORY_TAG_VULKAN_EXT);
+}
+
+/**
+- @brief Create a vulkan allocator object, filling out the function pointers
+- in the provided struct.
+ *
+- @param Callbacks A pointer to the allocation callbacks structure to be filled out.
+- @return Bool8 True on success; otherwise false.
+ */
+Bool8 CreateVulkanAllocator(VkAllocationCallbacks* Callbacks) {
+    if (Callbacks) {
+        Callbacks->pfnAllocation = VulkanAllocatorAllocation;
+        Callbacks->pfnReallocation = VulkanAllocatorReallocation;
+        Callbacks->pfnFree = VulkanAllocatorFree;
+        Callbacks->pfnInternalAllocation = VulkanAllocatorInternalAlloc;
+        Callbacks->pfnInternalFree = VulkanAllocatorInternalFree;
+        Callbacks->pUserData = &Context;
+        return true;
+    }
+
+    return false;
+}
+#endif  // FVULKAN_USE_CUSTOM_ALLOCATOR == 1
 
 Bool8 UploadDataRange(VulkanContext* Context, VkCommandPool Pool, VkFence Fence, VkQueue Queue, VulkanBuffer* Buffer, UInt64* Offset, UInt64 Size, const void* Data)
 {
@@ -74,8 +264,18 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     // Function Pointers
     Context.FindMemoryIndex = FindMemoryIndex;
 
-    // TODO: custom allocator.
-    Context.Allocator = 0;
+    // NOTE: Custom allocator.
+    #if FVULKAN_USE_CUSTOM_ALLOCATOR == 1
+        Context.Allocator = FMAllocate(sizeof(VkAllocationCallbacks), MEMORY_TAG_RENDERER);
+        if (!CreateVulkanAllocator(Context.Allocator)) {
+            // If this fails, gracefully fall back to the default allocator.
+            FLFATAL("Failed to create custom Vulkan allocator. Continuing using the driver's default allocator.");
+            FMFree(Context.Allocator, sizeof(VkAllocationCallbacks), MEMORY_TAG_RENDERER);
+            Context.Allocator = 0;
+        }
+    #else
+        Context.Allocator = 0;
+    #endif
 
     Context.OnRenderTargetRefreshRequired = Config->OnRenderTargetRefreshRequired;
 
@@ -99,12 +299,34 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     VectorAppend(RequiredExtensions, &VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 
     FLDEBUG("Required Extensions:");
-    UInt32 Length = VectorSize(RequiredExtensions);
-    for (UInt32 i = 0; i < Length; ++i)
+    UInt32 RequiredExtensionCount = VectorSize(RequiredExtensions);
+    for (UInt32 i = 0; i < RequiredExtensionCount; ++i)
     {
         FLDEBUG(RequiredExtensions[i]);
     }
     #endif
+
+    UInt32 AvailableExtensionCount = 0;
+    vkEnumerateInstanceExtensionProperties(0, &AvailableExtensionCount, 0);
+    VkExtensionProperties* AvailableExtensions = VectorReserve(VkExtensionProperties, AvailableExtensionCount);
+    vkEnumerateInstanceExtensionProperties(0, &AvailableExtensionCount, AvailableExtensions);
+
+    // Verify required extensions are available.
+    for (UInt32 i = 0; i < RequiredExtensionCount; ++i) {
+        Bool8 Found = false;
+        for (UInt32 j = 0; j < AvailableExtensionCount; ++j) {
+            if (StringsEqual(RequiredExtensions[i], AvailableExtensions[j].extensionName)) {
+                Found = true;
+                FLINFO("Required exension found: %s...", RequiredExtensions[i]);
+                break;
+            }
+        }
+
+        if (!Found) {
+            FLFATAL("Required extension is missing: %s", RequiredExtensions[i]);
+            return false;
+        }
+    }
 
     const char** RequiredValidationLayers = 0;
     UInt32 RequiredValidationLayersCount = 0;
@@ -125,12 +347,11 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
 
     // Verify all required layers are available.
     for (UInt32 i = 0; i < RequiredValidationLayersCount; ++i) {
-        FLINFO("Searching for layer: %s...", RequiredValidationLayers[i]);
         Bool8 Found = false;
         for (UInt32 j = 0; j < AvailableLayerCount; ++j) {
             if (StringsEqual(RequiredValidationLayers[i], AvailableLayers[j].layerName)) {
                 Found = true;
-                FLINFO("Found.");
+                FLINFO("Found validation layer: %s...", RequiredValidationLayers[i]);
                 break;
             }
         }
@@ -140,6 +361,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
             VectorDestroy(RequiredExtensions);
             VectorDestroy(RequiredValidationLayers);
             VectorDestroy(AvailableLayers);
+            VectorDestroy(AvailableExtensions);
             return false;
         }
     }
@@ -173,22 +395,31 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         CreateInfo.pNext = &DebugCreateInfo;
     #endif
 
-        VK_CHECK(vkCreateInstance(&CreateInfo, Context.Allocator, &Context.Instance));
+        VkResult InstanceResult = vkCreateInstance(&CreateInfo, Context.Allocator, &Context.Instance);
+        if (!VulkanResultIsSuccess(InstanceResult)) {
+            const char* ResultString = VulkanResultString(InstanceResult, true);
+            FLFATAL("Vulkan instance creation failed with result: '%s'", ResultString);
+            return false;
+        }
         FLINFO("Vulkan Instance created");
 
         // TODO: implement multi-threading.
         Context.MultithreadingEnabled = false;
 
-        VectorDestroy(RequiredExtensions);
-
-    #if defined(_DEBUG)
         if (RequiredValidationLayers) {
             VectorDestroy(RequiredValidationLayers);
         }
         if (AvailableLayers) {
             VectorDestroy(AvailableLayers);
         }
+        if (RequiredExtensions) {
+            VectorDestroy(RequiredExtensions);
+        }
+        if (AvailableExtensions) {
+            VectorDestroy(AvailableExtensions);
+        }
 
+    #if defined(_DEBUG)
         // 3. Register the persistent messenger for all API calls AFTER instance creation
         PFN_vkCreateDebugUtilsMessengerEXT Function =
             (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(Context.Instance, "vkCreateDebugUtilsMessengerEXT");
@@ -382,6 +613,12 @@ void VulkanRendererShutdown(CrystalBackend* Backend)
 
     FLDEBUG("Destroying Instance...");
     vkDestroyInstance(Context.Instance, Context.Allocator);
+
+    // Destroy the allocator callbacks if set.
+    if (Context.Allocator) {
+        FMFree(Context.Allocator, sizeof(VkAllocationCallbacks), MEMORY_TAG_RENDERER);
+        Context.Allocator = 0;
+    }
 }
 
 void VulkanRendererOnResized(CrystalBackend* Backend, UInt16 Width, UInt16 Height)

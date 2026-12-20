@@ -98,7 +98,7 @@ void* DynamicAllocatorAllocateAligned(DynamicAllocator* Allocator, UInt64 Size, 
             void* Ptr = (void*)((UInt64)State->MemoryBlock + BaseOffset);
             // Start the alignment after enough space to hold a u32. This allows for the u32 to be stored
             // immediately before the user block, while maintaining alignment on said user block.
-            UInt64 AlignedBlockOffset = GetAligned((UInt64)Ptr + BaseOffset + FSIZE_STORAGE, Alignment);
+            UInt64 AlignedBlockOffset = GetAligned((UInt64)Ptr + FSIZE_STORAGE, Alignment);
             // Store the size just before the user data block
             UInt32* BlockSize = (UInt32*)(AlignedBlockOffset - FSIZE_STORAGE);
             *BlockSize = (UInt32)Size;

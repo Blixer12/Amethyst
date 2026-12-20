@@ -106,6 +106,8 @@ typedef struct VulkanBuffer {
     Bool8 IsLocked;
     /** @brief The memory used by the buffer. */
     VkDeviceMemory Memory;
+    /** @brief The memory requirements for this buffer. */
+    VkMemoryRequirements MemoryRequirements;
     /** @brief The index of the memory used by the buffer. */
     Int32 MemoryIndex;
     /** @brief The property flags for the memory used by the buffer. */
@@ -177,6 +179,10 @@ typedef struct VulkanImage {
     VkImage Handle;
     /** @brief The memory used by the image. */
     VkDeviceMemory Memory;
+    /** @brief The GPU memory requirements for this image. */
+    VkMemoryRequirements MemoryRequirements;
+    /** @brief Memory property flags */
+    VkMemoryPropertyFlags MemoryFlags;
     /** @brief The view for the image, which is used to access the image. */
     VkImageView View;
     /** @brief The image width. */
