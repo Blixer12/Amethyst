@@ -38,6 +38,26 @@ FAPI void StringFree(char* String);
  */
 FAPI UInt64 StringLength(const char* String);
 
+/**
+ * @brief Gets the length of a string in UTF-8 (potentially multibyte) characters.
+ * 
+ * @param String The string to examine.
+ * @return The UTF-8 length of the string.
+ */
+FAPI UInt32 StringUTF8Length(const char* String);
+
+/**
+ * @brief Obtains bytes needed from the byte array to form a UTF-8 codepoint,
+ * also providing how many bytes the current character is.
+ * 
+ * @param Bytes The byte array to choose from.
+ * @param Offset The offset in bytes to start from.
+ * @param OutCodepoint A pointer to hold the UTF-8 codepoint.
+ * @param OutAdvance A pointer to hold the advance, or how many bytes the codepoint takes.
+ * @return True on success; otherwise false for invalid/unsupported UTF-8.
+ */
+FAPI Bool8 BytesToCodepoint(const char* Bytes, UInt32 Offset, Int32* OutCodepoint, UInt8* OutAdvance);
+
 /** 
  * @brief Case-sensitive string comparison. 
  * @param String0 The first string to be compared.

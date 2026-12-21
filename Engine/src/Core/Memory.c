@@ -39,6 +39,8 @@ static const char* MemoryTagStrings[MEMORY_TAG_MAX_TAGS] = {
     "DIRECT3D        ",
     "OPENGL          ",
     "GPU_LOCAL       ",
+    "BITMAP_FONT     ",
+    "SYSTEM_FONT     ",
     "LINEAR_ALLOCATOR"};
 
 typedef struct MemoryState {

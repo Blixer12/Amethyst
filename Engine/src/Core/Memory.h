@@ -50,6 +50,10 @@ typedef enum MemoryTag {
     // Representation of GPU-local/vram
     MEMORY_TAG_GPU_LOCAL,
 
+    // Font rendering
+    MEMORY_TAG_BITMAP_FONT,
+    MEMORY_TAG_SYSTEM_FONT,
+
     // Allocators
     MEMORY_TAG_LINEAR_ALLOCATOR,
 

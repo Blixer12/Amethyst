@@ -1,5 +1,6 @@
 #include "FString.h"
 #include "Core/Memory.h"
+#include "Core/Logger.h"
 #include "Containers/Vector.h"
 
 #include <string.h>
@@ -14,6 +15,75 @@
 UInt64 StringLength(const char* String)
 {
     return strlen(String);
+}
+
+UInt32 StringUTF8Length(const char* String) {
+    UInt32 Length = 0;
+    for (UInt32 i = 0; i < __UINT32_MAX__; ++i, ++Length) {
+        Int32 Codepoint = (Int32)String[i];
+        if (Codepoint == 0) {
+            break;
+        }
+        if (Codepoint >= 0 && Codepoint < 127) {
+            // Normal ascii character, don't increment again.
+            // i += 0; // Basically doing this.
+        } else if ((Codepoint & 0xE0) == 0xC0) {
+            // Double-byte character, increment once more.
+            i += 1;
+        } else if ((Codepoint & 0xF0) == 0xE0) {
+            // Triple-byte character, increment twice more.
+            i += 2;
+        } else if ((Codepoint & 0xF8) == 0xF0) {
+            // 4-byte character, increment thrice more.
+            i += 3;
+        } else {
+            // NOTE: Not supporting 5 and 6-byte characters; return as invalid UTF-8.
+            FLERROR("FString StringUTF8Length() - Not supporting 5 and 6-byte characters; Invalid UTF-8.");
+            return 0;
+        }
+    }
+
+    return Length;
+}
+
+Bool8 BytesToCodepoint(const char* Bytes, UInt32 Offset, Int32* OutCodepoint, UInt8* OutAdvance) {
+    Int32 Codepoint = (Int32)Bytes[Offset];
+    if (Codepoint >= 0 && Codepoint < 0x7F) {
+        // Normal single-byte ascii character.
+        *OutAdvance = 1;
+        *OutCodepoint = Codepoint;
+        return true;
+    } else if ((Codepoint & 0xE0) == 0xC0) {
+        // Double-byte character
+        Codepoint = ((Bytes[Offset + 0] & 0b00011111) << 6) +
+                    (Bytes[Offset + 1] & 0b00111111);
+        *OutAdvance = 2;
+        *OutCodepoint = Codepoint;
+        return true;
+    } else if ((Codepoint & 0xF0) == 0xE0) {
+        // Triple-byte character
+        Codepoint = ((Bytes[Offset + 0] & 0b00001111) << 12) +
+                    ((Bytes[Offset + 1] & 0b00111111) << 6) +
+                    (Bytes[Offset + 2] & 0b00111111);
+        *OutAdvance = 3;
+        *OutCodepoint = Codepoint;
+        return true;
+    } else if ((Codepoint & 0xF8) == 0xF0) {
+        // 4-byte character
+        Codepoint = ((Bytes[Offset + 0] & 0b00000111) << 18) +
+                    ((Bytes[Offset + 1] & 0b00111111) << 12) +
+                    ((Bytes[Offset + 2] & 0b00111111) << 6) +
+                    (Bytes[Offset + 3] & 0b00111111);
+        *OutAdvance = 4;
+        *OutCodepoint = Codepoint;
+        return true;
+    } else {
+        // NOTE: Not supporting 5 and 6-byte characters; return as invalid UTF-8.
+        *OutAdvance = 0;
+        *OutCodepoint = 0;
+        FLERROR("FString BytesToCodepoint() - Not supporting 5 and 6-byte characters; Invalid UTF-8.");
+        return false;
+    }
 }
 
 char* StringDuplicate(const char* String)

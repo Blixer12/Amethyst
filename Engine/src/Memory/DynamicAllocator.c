@@ -78,7 +78,7 @@ void* DynamicAllocatorAllocate(DynamicAllocator* Allocator, UInt64 Size) {
 void* DynamicAllocatorAllocateAligned(DynamicAllocator* Allocator, UInt64 Size, UInt16 Alignment) {
     if (Allocator && Size && Alignment) {
         DynamicAllocatorState* State = Allocator->Memory;
-        // The size required is based on the requested size, plus the alignment, header and a u32 to hold
+        // The size required is based on the requested size, plus the alignment, header and a UInt32 to hold
         // the size for quick/easy lookups.
         UInt64 RequiredSize = Alignment + sizeof(AllocateHeader) + FSIZE_STORAGE + Size;
         // NOTE: This cast will really only be an issue on allocations over ~4GiB, so... don't do that.
@@ -89,14 +89,14 @@ void* DynamicAllocatorAllocateAligned(DynamicAllocator* Allocator, UInt64 Size, 
             /*
             Memory layout:
             x bytes/void padding
-            4 bytes/u32 user block size
+            4 bytes/UInt32 user block size
             x bytes/void user memory block
             alloc_header
 
             */
             // Get the base pointer, or the unaligned memory block.
             void* Ptr = (void*)((UInt64)State->MemoryBlock + BaseOffset);
-            // Start the alignment after enough space to hold a u32. This allows for the u32 to be stored
+            // Start the alignment after enough space to hold a UInt32. This allows for the UInt32 to be stored
             // immediately before the user block, while maintaining alignment on said user block.
             UInt64 AlignedBlockOffset = GetAligned((UInt64)Ptr + FSIZE_STORAGE, Alignment);
             // Store the size just before the user data block

@@ -6,7 +6,7 @@ Name = TestUIMaterial
 Shader = Shader.Builtin.UI
 
 [Properties]
-BaseColor = 1.0 1.0 1.0 1.0
+BaseColor = 0.9 0.7 1.0 1.0
 
 [Textures]
 BaseColorMapName = Amethyst

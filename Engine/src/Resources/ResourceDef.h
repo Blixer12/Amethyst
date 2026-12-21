@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "Defines.h"
 #include "Math/MathDef.h"
 
 /** @brief Pre-defined resource types. */
@@ -24,13 +25,32 @@ typedef enum ResourceType {
     RESOURCE_TYPE_IMAGE,
     /** @brief Material resource type. */
     RESOURCE_TYPE_MATERIAL,
-    /** @brief Static Mesh resource type. */
-    RESOURCE_TYPE_MESH,
     /** @brief Shader resource type (or more accurately shader config). */
     RESOURCE_TYPE_SHADER,
+    /** @brief Static Mesh resource type. */
+    RESOURCE_TYPE_MESH,
+    /** @brief Bitmap font resource type. */
+    RESOURCE_TYPE_BITMAP_FONT,
      /** @brief Custom resource type. Used by loaders outside the core engine. (e.g plugin data) */
     RESOURCE_TYPE_CUSTOM
 } ResourceType;
+
+/** @brief A magic number indicating the file as a Amethyst binary file. */
+#define RESOURCE_MAGIC 0xdecafbad // WE hate decaf
+
+/**
+ * @brief The header data for binary resource types.
+ */
+typedef struct ResourceHeader {
+    /** @brief A magic number indicating the file as a Amethyst binary file. */
+    UInt32 MagicNumber;
+    /** @brief The resource type. Maps to the enum ResourceType. */
+    UInt8 ResourceType;
+    /** @brief The format version this resource uses. */
+    UInt8 Version;
+    /** @brief Reserved for future header data.. */
+    UInt64 Reserved;
+} ResourceHeader;
 
 /**
  * @brief A generic structure for a resource. All resource loaders
@@ -187,6 +207,58 @@ typedef struct TextureMap {
     /** @brief A pointer to internal, render API-specific data. Typically the internal sampler. */
     void* InternalData;
 } TextureMap;
+
+typedef struct FontGlyph {
+    Int32 Codepoint;
+    UInt16 X;
+    UInt16 Y;
+    UInt16 Width;
+    UInt16 Height;
+    Int16 XOffset;
+    Int16 YOffset;
+    Int16 XAdvance;
+    UInt8 PageID;
+} FontGlyph;
+
+typedef struct FontKerning {
+    Int32 Codepoint0;
+    Int32 Codepoint1;
+    Int16 Amount;
+} FontKerning;
+
+typedef enum FontType {
+    FONT_TYPE_BITMAP,
+    FONT_TYPE_SYSTEM
+} FontType;
+
+typedef struct FontData {
+    FontType Type;
+    char Face[256];
+    UInt32 Size;
+    Int32 LineHeight;
+    Int32 Baseline;
+    Int32 AtlasSizeX;
+    Int32 AtlasSizeY;
+    TextureMap Atlas;
+    UInt32 GlyphCount;
+    FontGlyph* Glyphs;
+    UInt32 KerningCount;
+    FontKerning* Kernings;
+    Float32 TabXAdvance;
+    UInt32 InternalDataSize;
+    void* InternalData;
+} FontData;
+
+typedef struct BitmapFontPage {
+    Int8 ID;
+    char File[256];
+} BitmapFontPage;
+
+typedef struct BitmapFontResourceData {
+    FontData Font;
+    UInt32 PageCount;
+    BitmapFontPage* Pages;
+} BitmapFontResourceData;
 
 //-----------
 // Materials

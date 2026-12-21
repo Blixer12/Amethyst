@@ -35,6 +35,22 @@ typedef enum FileModes {
     FILE_MODE_UPDATE    = 0x8, 
 } FileModes;
 
+
+/**
+ * @brief If func returns false, closes the provided file handle and logs an error.
+ * Also returns false, so the calling function must return a boolean. Calling file
+ * must #include "Core/Logger.h".
+ * @param Function The function whose result is a boolean.
+ * @param Handle The file handle to be closed on a false function result.
+ * @returns False if the provided function fails.
+ */
+#define CloseIfFailed(Function, Handle)    \
+    if (!Function) {                       \
+        FLERROR("File operation failed."); \
+        FilesystemClose(Handle);           \
+        return false;                      \
+    }
+
 /**
  * @brief Checks if a file with the given path exists.
  * @param Path The path of the file to be checked.
