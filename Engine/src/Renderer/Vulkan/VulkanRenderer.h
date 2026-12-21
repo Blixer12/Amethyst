@@ -76,3 +76,16 @@ Texture* VulkanRendererWindowAttachmentGet(UInt8 Index);
 Texture* VulkanRendererDepthAttachmentGet();
 UInt8 VulkanRendererWindowAttachmentIndexGet();
 Bool8 VulkanRendererIsMultithreaded();
+
+Bool8 VulkanBufferCreateInternal(Renderbuffer* Buffer);
+void VulkanBufferDestroyInternal(Renderbuffer* Buffer);
+Bool8 VulkanBufferResize(Renderbuffer* Buffer, UInt64 NewSize);
+Bool8 VulkanBufferBind(Renderbuffer* Buffer, UInt64 Offset);
+Bool8 VulkanBufferUnbind(Renderbuffer* Buffer);
+void* VulkanBufferMapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+void VulkanBufferUnmapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+Bool8 VulkanBufferFlush(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+Bool8 VulkanBufferRead(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, void** OutMemory);
+Bool8 VulkanBufferLoadRange(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, const void* Data);
+Bool8 VulkanBufferCopyRange(Renderbuffer* Source, UInt64 SourceOffset, Renderbuffer* Dest, UInt64 DestOffset, UInt64 Size);
+Bool8 VulkanBufferDraw(Renderbuffer* Buffer, UInt64 Offset, UInt32 ElementCount, Bool8 BindOnly);

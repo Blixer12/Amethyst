@@ -369,7 +369,7 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    RenderViewSystemConfig RenderViewSysConfig = {};
+    RenderViewSystemConfig RenderViewSysConfig = {0};
     RenderViewSysConfig.MaxViewCount = 251;
     RenderViewSystemInitialize(&State->RendererViewSystemMemoryRequirement, 0, RenderViewSysConfig);
     State->RendererViewState = LinearAllocatorAllocate(&State->SystemAllocator, State->RendererViewSystemMemoryRequirement);
@@ -379,7 +379,7 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // Load render views
-    RenderViewConfig SkyboxConfig = {};
+    RenderViewConfig SkyboxConfig = {0};
     SkyboxConfig.Type = RENDERER_VIEW_KNOWN_TYPE_SKYBOX;
     SkyboxConfig.Width = 0;
     SkyboxConfig.Height = 0;
@@ -394,7 +394,7 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    RenderViewConfig OpaqueWorldConfig = {};
+    RenderViewConfig OpaqueWorldConfig = {0};
     OpaqueWorldConfig.Type = RENDERER_VIEW_KNOWN_TYPE_WORLD;
     OpaqueWorldConfig.Width = 0;
     OpaqueWorldConfig.Height = 0;
@@ -409,7 +409,7 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    RenderViewConfig UIViewConfig = {};
+    RenderViewConfig UIViewConfig = {0};
     UIViewConfig.Type = RENDERER_VIEW_KNOWN_TYPE_UI;
     UIViewConfig.Width = 0;
     UIViewConfig.Height = 0;
@@ -624,7 +624,7 @@ Bool8 AppRun()
                 TransformRotate(&State->Meshes[2].Transform, Rotation);
 
                 // TODO: refactor packet creation
-                RenderPacket Packet = {};
+                RenderPacket Packet = {0};
                 Packet.DeltaTime = DeltaTime;
                 
                 // TODO: Read from frame config.
@@ -634,7 +634,7 @@ Bool8 AppRun()
                 Packet.Views = Views;
 
                 // Skybox
-                SkyboxPacketData SkyboxData = {};
+                SkyboxPacketData SkyboxData = {0};
                 SkyboxData.Skybox = &State->Skybox;
                 if (!RenderViewSystemBuildPacket(RenderViewSystemGet("Skybox"), &SkyboxData, &Packet.Views[0])) {
                     FLERROR("Failed to build packet for view 'skybox'.");
@@ -642,7 +642,7 @@ Bool8 AppRun()
                 }
                 
                 // World
-                MeshPacketData WorldMeshData = {};
+                MeshPacketData WorldMeshData = {0};
 
                 UInt32 MeshCount = 0;
                 Mesh* Meshes[10];
@@ -663,7 +663,7 @@ Bool8 AppRun()
                 }
             
                 // UI
-                MeshPacketData UIMeshData = {};
+                MeshPacketData UIMeshData = {0};
                
                 UInt32 UIMeshCount = 0;
                 Mesh* UIMeshes[10];

@@ -5,6 +5,7 @@
 
 #include "Core/Logger.h"
 #include "Core/FString.h"
+#include "Containers/Freelist.h"
 #include "Core/Memory.h"
 #include "Platform/Platform.h"
 
@@ -77,7 +78,7 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
     CrystalBackendCreate(CRYSTAL_BACKEND_TYPE_VULKAN, &StatePtr->Backend);
     StatePtr->Backend.FrameNumber = 0;
 
-    RendererBackendConfig RendererConfig = {};
+    RendererBackendConfig RendererConfig = {0};
     RendererConfig.ApplicationName = AppName;
     RendererConfig.OnRenderTargetRefreshRequired = RegenerateRenderTargets;
 
@@ -439,4 +440,147 @@ void RegenerateRenderTargets() {
             StatePtr->FramebufferHeight,
             &StatePtr->UIRenderpass->Targets[i]);
     }
+}
+
+Bool8 CrystalRenderbufferCreate(RenderbufferType Type, UInt64 TotalSize, Bool8 UseFreelist, Renderbuffer* OutBuffer) {
+    if (!OutBuffer) {
+        FLERROR("CrystalRenderbufferCreate requires a valid pointer to hold the created buffer.");
+        return false;
+    }
+
+    FMZeroMemory(OutBuffer, sizeof(Renderbuffer));
+
+    OutBuffer->Type = Type;
+    OutBuffer->TotalSize = TotalSize;
+
+    // Create the freelist, if needed.
+    if (UseFreelist) {
+        FreelistCreate(TotalSize, &OutBuffer->FreelistMemoryRequirement, 0, 0);
+        OutBuffer->FreelistBlock = FMAllocate(OutBuffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
+        FreelistCreate(TotalSize, &OutBuffer->FreelistMemoryRequirement, OutBuffer->FreelistBlock, &OutBuffer->BufferFreelist);
+    }
+
+    // Create the internal buffer from the backend.
+    if (!StatePtr->Backend.RenderbufferCreateInternal(OutBuffer)) {
+        FLFATAL("Unable to create backing buffer for renderbuffer. Application cannot continue.");
+        return false;
+    }
+
+    return true;
+}
+
+void CrystalRenderbufferDestroy(Renderbuffer* Buffer) {
+    if (Buffer) {
+        if (Buffer->FreelistMemoryRequirement > 0) {
+            FreelistDestroy(&Buffer->BufferFreelist);
+            FMFree(Buffer->FreelistBlock, Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
+            Buffer->FreelistMemoryRequirement = 0;
+        }
+
+        // Free up the backend resources.
+        StatePtr->Backend.RenderbufferDestroyInternal(Buffer);
+        Buffer->InternalData = 0;
+    }
+}
+
+Bool8 CrystalRenderbufferBind(Renderbuffer* Buffer, UInt64 Offset) {
+    if (!Buffer) {
+        FLERROR("CrystalRenderbufferBind requires a valid pointer to a buffer.");
+        return false;
+    }
+
+    return StatePtr->Backend.RenderbufferBind(Buffer, Offset);
+}
+
+Bool8 CrystalRenderbufferUnbind(Renderbuffer* Buffer) {
+    return StatePtr->Backend.RenderbufferUnbind(Buffer);
+}
+
+void* CrystalRenderbufferMapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size) {
+    return StatePtr->Backend.RenderbufferMapMemory(Buffer, Offset, Size);
+}
+
+void CrystalRenderbufferUnmapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size) {
+    StatePtr->Backend.RenderbufferUnmapMemory(Buffer, Offset, Size);
+}
+
+Bool8 CrystalRenderbufferFlush(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size) {
+    return StatePtr->Backend.RenderbufferFlush(Buffer, Offset, Size);
+}
+
+Bool8 CrystalRenderbufferRead(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, void** OutMemory) {
+    return StatePtr->Backend.RenderbufferRead(Buffer, Offset, Size, OutMemory);
+}
+
+Bool8 CrystalRenderbufferResize(Renderbuffer* Buffer, UInt64 NewTotalSize) {
+    // Sanity check.
+    if (NewTotalSize <= Buffer->TotalSize) {
+        FLERROR("CrystalRenderbufferResize requires that new size be larger than the old. Not doing this could lead to data loss.");
+        return false;
+    }
+
+    if (Buffer->FreelistMemoryRequirement > 0) {
+        // Resize the freelist first, if used.
+        UInt64 NewMemoryRequirement = 0;
+        FreelistResize(&Buffer->BufferFreelist, &NewMemoryRequirement, 0, 0, 0);
+        void* NewBlock = FMAllocate(NewMemoryRequirement, MEMORY_TAG_RENDERER);
+        void* OldBlock = 0;
+        if (!FreelistResize(&Buffer->BufferFreelist, &NewMemoryRequirement, NewBlock, NewTotalSize, &OldBlock)) {
+            FLERROR("CrystalRenderbufferResize failed to resize internal free list.");
+            FMFree(NewBlock, NewMemoryRequirement, MEMORY_TAG_RENDERER);
+            return false;
+        }
+
+        // Clean up the old memory, then assign the new properties over.
+        FMFree(OldBlock, Buffer->FreelistMemoryRequirement, MEMORY_TAG_RENDERER);
+        Buffer->FreelistMemoryRequirement = NewMemoryRequirement;
+        Buffer->FreelistBlock = NewBlock;
+    }
+
+    Bool8 Result = StatePtr->Backend.RenderbufferResize(Buffer, NewTotalSize);
+    if (Result) {
+        Buffer->TotalSize = NewTotalSize;
+    } else {
+        FLERROR("Failed to resize internal renderbuffer resources.");
+    }
+    return Result;
+}
+
+Bool8 CrystalRenderbufferAllocate(Renderbuffer* Buffer, UInt64 Size, UInt64* OutOffset) {
+    if (!Buffer || !Size || !OutOffset) {
+        FLERROR("CrystalRenderbufferAllocate requires valid buffer, a nonzero size and valid pointer to hold offset.");
+        return false;
+    }
+
+    if (Buffer->FreelistMemoryRequirement == 0) {
+        FLWARN("CrystalRenderbufferAllocate called on a buffer not using freelists. Offset will not be valid. Call CrystalRenderbufferLoadRange instead.");
+        *OutOffset = 0;
+        return true;
+    }
+    return FreelistAllocateBlock(&Buffer->BufferFreelist, Size, OutOffset);
+}
+
+Bool8 CrystalRenderbufferFree(Renderbuffer* Buffer, UInt64 Size, UInt64 Offset) {
+    if (!Buffer || !Size) {
+        FLERROR("CrystalRenderbufferFree requires valid buffer and a nonzero size.");
+        return false;
+    }
+
+    if (Buffer->FreelistMemoryRequirement == 0) {
+        FLWARN("CrystalRenderbufferFree called on a buffer not using freelists. Nothing was done.");
+        return true;
+    }
+    return FreelistFreeBlock(&Buffer->BufferFreelist, Size, Offset);
+}
+
+Bool8 CrystalRenderbufferLoadRange(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, const void* Data) {
+    return StatePtr->Backend.RenderbufferLoadRange(Buffer, Offset, Size, Data);
+}
+
+Bool8 CrystalRenderbufferCopyRange(Renderbuffer* Source, UInt64 SourceOffset, Renderbuffer* Dest, UInt64 DestOffset, UInt64 Size) {
+    return StatePtr->Backend.RenderbufferCopyRange(Source, SourceOffset, Dest, DestOffset, Size);
+}
+
+Bool8 CrystalRenderbufferDraw(Renderbuffer* Buffer, UInt64 Offset, UInt32 ElementCount, Bool8 BindOnly) {
+    return StatePtr->Backend.RenderbufferDraw(Buffer, Offset, ElementCount, BindOnly);
 }

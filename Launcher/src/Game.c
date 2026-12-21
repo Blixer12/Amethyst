@@ -30,7 +30,7 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime)
     AllocationCount = GetMemoryAllocationCount();
     if (InputIsKeyUp('M') && InputWasKeyDown('M')) {
         char* Usage = GetMemoryUsageString();
-        FLINFO(Usage);
+        FLDEBUG(Usage);
         StringFree(Usage);
         FLDEBUG("Allocations: %llu (%llu this frame)", AllocationCount, AllocationCount - PreviousAllocationCount);
     }

@@ -62,6 +62,19 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
 
         Backend->IsMultithreaded = VulkanRendererIsMultithreaded;
 
+        Backend->RenderbufferCreateInternal = VulkanBufferCreateInternal;
+        Backend->RenderbufferDestroyInternal = VulkanBufferDestroyInternal;
+        Backend->RenderbufferBind = VulkanBufferBind;
+        Backend->RenderbufferUnbind = VulkanBufferUnbind;
+        Backend->RenderbufferMapMemory = VulkanBufferMapMemory;
+        Backend->RenderbufferUnmapMemory = VulkanBufferUnmapMemory;
+        Backend->RenderbufferFlush = VulkanBufferFlush;
+        Backend->RenderbufferRead = VulkanBufferRead;
+        Backend->RenderbufferResize = VulkanBufferResize;
+        Backend->RenderbufferLoadRange = VulkanBufferLoadRange;
+        Backend->RenderbufferCopyRange = VulkanBufferCopyRange;
+        Backend->RenderbufferDraw = VulkanBufferDraw;
+
         return true;
      }
 

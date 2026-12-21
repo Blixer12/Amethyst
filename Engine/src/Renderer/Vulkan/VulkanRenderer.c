@@ -7,7 +7,6 @@
 #include "VulkanSwapchain.h"
 #include "VulkanImage.h"
 #include "VulkanCommandBuffer.h"
-#include "VulkanBuffer.h"
 #include "VulkanUtils.h"
 #include "VulkanPipeline.h"
 
@@ -17,6 +16,8 @@
 #include "Core/Memory.h"
 
 #include "Math/MathDef.h"
+
+#include "Renderer/CrystalFrontend.h"
 
 #include "Containers/Vector.h"
 
@@ -28,6 +29,7 @@
 #include "Systems/ResourceSystem.h"
 
 // NOTE: If wanting to trace allocations, uncomment this.
+// NOTE: Super verbose and should only be used to know what went wrong
 // #ifndef FVULKAN_ALLOCATOR_TRACE
 // #define FVULKAN_ALLOCATOR_TRACE 1
 // #endif
@@ -46,29 +48,29 @@ VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
     void* UserData);
 
 Int32 FindMemoryIndex(UInt32 TypeFilter, UInt32 PropertyFlags);
-Bool8 CreateBuffers(VulkanContext* Context);
 
 void CreateCommandBuffers(CrystalBackend* Backend);
 Bool8 RecreateSwapchain(CrystalBackend* Backend);
 Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanShaderStage* ShaderStage);
+Bool8 VulkanBufferCopyRangeInternal(VkBuffer Source, UInt64 SourceOffset, VkBuffer Dest, UInt64 DestOffset, UInt64 Size);
 
 #if FVULKAN_USE_CUSTOM_ALLOCATOR == 1
 /**
-- @brief Implementation of PFN_vkAllocationFunction.
-- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkAllocationFunction.html
- *
-- @param UserData User data specified in the allocator by the application.
-- @param Size The size in bytes of the requested allocation.
-- @param Alignment The requested alignment of the allocation in bytes. Must be a power of two.
-- @param AllocationScope The allocation scope and lifetime.
-- @return A memory block if successful; otherwise 0.
+* @brief Implementation of PFN_vkAllocationFunction.
+* @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkAllocationFunction.html
+*
+* @param UserData User data specified in the allocator by the application.
+* @param Size The size in bytes of the requested allocation.
+* @param Alignment The requested alignment of the allocation in bytes. Must be a power of two.
+* @param AllocationScope The allocation scope and lifetime.
+* @return A memory block if successful; otherwise nullptr.
  */
 void* VulkanAllocatorAllocation(void* UserData, size_t Size, size_t Alignment, VkSystemAllocationScope AllocationScope) {
     // Null MUST be returned if this fails.
     (void)UserData;
     (void)AllocationScope;
     if (Size == 0) {
-        return 0;
+        return nullptr;
     }
 
     void* Result = FMAllocateAligned(Size, (UInt16)Alignment, MEMORY_TAG_VULKAN);
@@ -79,11 +81,11 @@ void* VulkanAllocatorAllocation(void* UserData, size_t Size, size_t Alignment, V
 }
 
 /**
-- @brief Implementation of PFN_vkFreeFunction.
-- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkFreeFunction.html
+ * @brief Implementation of PFN_vkFreeFunction.
+ * @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkFreeFunction.html
  *
-- @param UserData User data specified in the allocator by the application.
-- @param Memory The allocation to be freed.
+ * @param UserData User data specified in the allocator by the application.
+ * @param Memory The allocation to be freed.
  */
 void VulkanAllocatorFree(void* UserData, void* Memory) {
     (void)UserData;
@@ -111,15 +113,15 @@ void VulkanAllocatorFree(void* UserData, void* Memory) {
 }
 
 /**
-- @brief Implementation of PFN_vkReallocationFunction.
-- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkReallocationFunction.html
+ * @brief Implementation of PFN_vkReallocationFunction.
+ * @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkReallocationFunction.html
  *
-- @param UserData User data specified in the allocator by the application.
-- @param Original Either NULL or a pointer previously returned by VulkanAllocatorAllocation.
-- @param Size The size in bytes of the requested allocation.
-- @param Alignment The requested alignment of the allocation in bytes. Must be a power of two.
-- @param AllocationScope The scope and lifetime of the allocation.
-- @return A memory block if successful; otherwise 0.
+ * @param UserData User data specified in the allocator by the application.
+ * @param Original Either NULL or a pointer previously returned by VulkanAllocatorAllocation.
+ * @param Size The size in bytes of the requested allocation.
+ * @param Alignment The requested alignment of the allocation in bytes. Must be a power of two.
+ * @param AllocationScope The scope and lifetime of the allocation.
+ * @return A memory block if successful; otherwise nullptr.
  */
 void* VulkanAllocatorReallocation(void* UserData, void* Original, size_t Size, size_t Alignment, VkSystemAllocationScope AllocationScope) {
     if (!Original) {
@@ -127,40 +129,42 @@ void* VulkanAllocatorReallocation(void* UserData, void* Original, size_t Size, s
     }
 
     if (Size == 0) {
-        return 0;
+        VulkanAllocatorFree(UserData, Original);
+        return nullptr;
     }
 
     // NOTE: if pOriginal is not null, the same alignment must be used for the new allocation as Original.
-    UInt64 AllocSize;
-    UInt16 AllocAlignment;
-    Bool8 IsAligned = FMGetMemorySizeAlignment(Original, &AllocSize, &AllocAlignment);
+    UInt64 AllocationSize;
+    UInt16 AllocationAlignment;
+    Bool8 IsAligned = FMGetMemorySizeAlignment(Original, &AllocationSize, &AllocationAlignment);
     if (!IsAligned) {
         FLERROR("VulkanAllocatorReallocation of unaligned block %p", Original);
-        return 0;
+        return nullptr;
     }
 
-    if (AllocAlignment != Alignment) {
-        FLERROR("Attempted realloc using a different alignment of %llu than the original of %hu.", Alignment, AllocAlignment);
-        return 0;
+    if (AllocationAlignment != Alignment) {
+        FLERROR("Attempted realloc using a different alignment of %llu than the original of %hu.", Alignment, AllocationAlignment);
+        return nullptr;
     }
 
 #ifdef FVULKAN_ALLOCATOR_TRACE
     FLTRACE("Attempting to realloc block %p...", Original);
 #endif
 
-    void* Result = VulkanAllocatorAllocation(UserData, Size, AllocAlignment, AllocationScope);
+    void* Result = VulkanAllocatorAllocation(UserData, Size, AllocationAlignment, AllocationScope);
     if (Result) {
 #ifdef FVULKAN_ALLOCATOR_TRACE
         FLTRACE("Block %p reallocated to %p, copying data...", Original, Result);
 #endif
 
         // Copy over the original memory.
-        FMCopyMemory(Result, Original, Size);
+        UInt64 CopySize = (Size < AllocationSize) ? (UInt64)Size : AllocationSize;
+        FMCopyMemory(Result, Original, CopySize);
 #ifdef FVULKAN_ALLOCATOR_TRACE
         FLTRACE("Freeing original aligned block %p...", Original);
 #endif
         // Free the original memory only if the new allocation was successful.
-        FMFreeAligned(Original, AllocSize, AllocAlignment, MEMORY_TAG_VULKAN);
+        FMFreeAligned(Original, AllocationSize, AllocationAlignment, MEMORY_TAG_VULKAN);
     } else {
 #ifdef FVULKAN_ALLOCATOR_TRACE
         FLERROR("Failed to realloc %p.", Original);
@@ -171,16 +175,16 @@ void* VulkanAllocatorReallocation(void* UserData, void* Original, size_t Size, s
 }
 
 /**
-- @brief Implementation of PFN_vkInternalAllocationNotification.
-- Purely informational, nothing can really be done with this except to track it.
-- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkInternalAllocationNotification.html
+ * @brief Implementation of PFN_vkInternalAllocationNotification.
+ * Purely informational, nothing can really be done with this except to track it.
+ * @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkInternalAllocationNotification.html
  *
-- @param PUserData User data specified in the allocator by the application.
-- @param Size The size of the allocation in bytes.
-- @param AllocationType The type of internal allocation.
-- @param AllocationScope The scope and lifetime of the allocation.
+ * @param PUserData User data specified in the allocator by the application.
+ * @param Size The size of the allocation in bytes.
+ * @param AllocationType The type of internal allocation.
+ * @param AllocationScope The scope and lifetime of the allocation.
  */
-void VulkanAllocatorInternalAlloc(void* PUserData, size_t Size, VkInternalAllocationType AllocationType, VkSystemAllocationScope AllocationScope) {
+void VulkanAllocatorInternalAllocation(void* PUserData, size_t Size, VkInternalAllocationType AllocationType, VkSystemAllocationScope AllocationScope) {
     (void)PUserData;
     (void)AllocationType;
     (void)AllocationScope;
@@ -191,14 +195,14 @@ void VulkanAllocatorInternalAlloc(void* PUserData, size_t Size, VkInternalAlloca
 }
 
 /**
-- @brief Implementation of PFN_vkInternalFreeNotification.
-- Purely informational, nothing can really be done with this except to track it.
-- @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkInternalFreeNotification.html
+ * @brief Implementation of PFN_vkInternalFreeNotification.
+ * Purely informational, nothing can really be done with this except to track it.
+ * @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkInternalFreeNotification.html
  *
-- @param PUserData User data specified in the allocator by the application.
-- @param Size The size of the allocation to be freed in bytes.
-- @param AllocationType The type of internal allocation.
-- @param AllocationScope The scope and lifetime of the allocation.
+ * @param PUserData User data specified in the allocator by the application.
+ * @param Size The size of the allocation to be freed in bytes.
+ * @param AllocationType The type of internal allocation.
+ * @param AllocationScope The scope and lifetime of the allocation.
  */
 void VulkanAllocatorInternalFree(void* PUserData, size_t Size, VkInternalAllocationType AllocationType, VkSystemAllocationScope AllocationScope) {
     (void)PUserData;
@@ -211,18 +215,18 @@ void VulkanAllocatorInternalFree(void* PUserData, size_t Size, VkInternalAllocat
 }
 
 /**
-- @brief Create a vulkan allocator object, filling out the function pointers
-- in the provided struct.
+ * @brief Create a vulkan allocator object, filling out the function pointers
+ * in the provided struct.
  *
-- @param Callbacks A pointer to the allocation callbacks structure to be filled out.
-- @return Bool8 True on success; otherwise false.
+ * @param Callbacks A pointer to the allocation callbacks structure to be filled out.
+ * @return Bool8 True on success; otherwise false.
  */
 Bool8 CreateVulkanAllocator(VkAllocationCallbacks* Callbacks) {
     if (Callbacks) {
         Callbacks->pfnAllocation = VulkanAllocatorAllocation;
         Callbacks->pfnReallocation = VulkanAllocatorReallocation;
         Callbacks->pfnFree = VulkanAllocatorFree;
-        Callbacks->pfnInternalAllocation = VulkanAllocatorInternalAlloc;
+        Callbacks->pfnInternalAllocation = VulkanAllocatorInternalAllocation;
         Callbacks->pfnInternalFree = VulkanAllocatorInternalFree;
         Callbacks->pUserData = &Context;
         return true;
@@ -231,33 +235,6 @@ Bool8 CreateVulkanAllocator(VkAllocationCallbacks* Callbacks) {
     return false;
 }
 #endif  // FVULKAN_USE_CUSTOM_ALLOCATOR == 1
-
-Bool8 UploadDataRange(VulkanContext* Context, VkCommandPool Pool, VkFence Fence, VkQueue Queue, VulkanBuffer* Buffer, UInt64* Offset, UInt64 Size, const void* Data)
-{
-    if (!VulkanBufferAllocate(Buffer, Size, Offset)) {
-        FLERROR("UploadDataRange failed to allocate from the given buffer!");
-        return false;
-    }
-
-    VkBufferUsageFlags Flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    VulkanBuffer Staging;
-    VulkanBufferCreate(Context, Size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, Flags, true, false, &Staging);
-
-    VulkanBufferLoadData(Context, &Staging, 0, Size, 0, Data);
-
-    VulkanBufferCopyTo(Context, Pool, Fence, Queue, Staging.Handle, 0, Buffer->Handle, *Offset, Size);
-
-    VulkanBufferDestroy(Context, &Staging);
-
-    return true;
-}
-
-void FreeDataRange(VulkanBuffer* Buffer, UInt64 Offset, UInt64 Size)
-{
-     if (Buffer) {
-        VulkanBufferFree(Buffer, Size, Offset);
-    }
-}
 
 Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendConfig* Config, UInt8* WindowRenderTargetCount) 
 {
@@ -317,7 +294,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         for (UInt32 j = 0; j < AvailableExtensionCount; ++j) {
             if (StringsEqual(RequiredExtensions[i], AvailableExtensions[j].extensionName)) {
                 Found = true;
-                FLINFO("Required exension found: %s...", RequiredExtensions[i]);
+                FLDEBUG("Required exension found: %s...", RequiredExtensions[i]);
                 break;
             }
         }
@@ -332,7 +309,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     UInt32 RequiredValidationLayersCount = 0;
 
     #if defined(_DEBUG)
-    FLINFO("Validation layers enabled. Enumerating...");
+    FLDEBUG("Validation layers enabled. Enumerating...");
 
     // The list of validation layers required.
     RequiredValidationLayers = VectorCreate(const char*);
@@ -351,7 +328,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         for (UInt32 j = 0; j < AvailableLayerCount; ++j) {
             if (StringsEqual(RequiredValidationLayers[i], AvailableLayers[j].layerName)) {
                 Found = true;
-                FLINFO("Found validation layer: %s...", RequiredValidationLayers[i]);
+                FLDEBUG("Found validation layer: %s...", RequiredValidationLayers[i]);
                 break;
             }
         }
@@ -397,8 +374,8 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
 
         VkResult InstanceResult = vkCreateInstance(&CreateInfo, Context.Allocator, &Context.Instance);
         if (!VulkanResultIsSuccess(InstanceResult)) {
-            const char* ResultString = VulkanResultString(InstanceResult, true);
-            FLFATAL("Vulkan instance creation failed with result: '%s'", ResultString);
+            // const char* ResultString = VulkanResultString(InstanceResult, true);
+            FLFATAL("Vulkan instance creation failed with result: '%s'",  VulkanResultString(InstanceResult, true));
             return false;
         }
         FLINFO("Vulkan Instance created");
@@ -524,8 +501,25 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         Context.ImagesInFlight[i] = 0;
     }
 
-    CreateBuffers(&Context);
+    // Create buffers
 
+    // Geometry vertex buffer
+    const UInt64 VertexBufferSize = sizeof(Vertex3D) * 1024 * 1024;
+    if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_VERTEX, VertexBufferSize, true, &Context.ObjectVertexBuffer)) {
+        FLERROR("Error creating vertex buffer.");
+        return false;
+    }
+    CrystalRenderbufferBind(&Context.ObjectVertexBuffer, 0);
+
+    // Geometry index buffer
+    const UInt64 IndexBufferSize = sizeof(UInt32) * 1024 * 1024;
+    if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_INDEX, IndexBufferSize, true, &Context.ObjectIndexBuffer)) {
+        FLERROR("Error creating index buffer.");
+        return false;
+    }
+    CrystalRenderbufferBind(&Context.ObjectIndexBuffer, 0);
+
+    // Mark all geometries Invalid
     for (UInt32 i = 0; i < VulkanMaxGeometryCount; ++i)
     {
         Context.Geometries[i].ID = InvalidID;
@@ -541,8 +535,8 @@ void VulkanRendererShutdown(CrystalBackend* Backend)
     (void)Backend;
     vkDeviceWaitIdle(Context.Device.LogicalDevice);
 
-    VulkanBufferDestroy(&Context, &Context.ObjectVertexBuffer);
-    VulkanBufferDestroy(&Context, &Context.ObjectIndexBuffer);
+    CrystalRenderbufferDestroy(&Context.ObjectVertexBuffer);
+    CrystalRenderbufferDestroy(&Context.ObjectIndexBuffer);
    
     for (UInt32 i = 0; i < Context.Swapchain.MaxFramesInFlight; ++i) {
         if (Context.ImageAvailableSemaphores[i]) {
@@ -977,41 +971,6 @@ Bool8 RecreateSwapchain(CrystalBackend* Backend)
     return true;
 }
 
-Bool8 CreateBuffers(VulkanContext* Context)
-{
-    VkMemoryPropertyFlagBits MemoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-
-    // Geometry vertex buffer
-    const UInt64 VertexBufferSize = sizeof(Vertex3D) * 1024 * 1024;
-    if (!VulkanBufferCreate(
-            Context,
-            VertexBufferSize,
-            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-            MemoryPropertyFlags,
-            true,
-            true,
-            &Context->ObjectVertexBuffer)) {
-        FLERROR("Error creating vertex buffer.");
-        return false;
-    }
-
-    // Geometry index buffer
-    const UInt64 IndexBufferSize = sizeof(UInt32) * 1024 * 1024;
-    if (!VulkanBufferCreate(
-            Context,
-            IndexBufferSize,
-            VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-            MemoryPropertyFlags,
-            true,
-            true,
-            &Context->ObjectIndexBuffer)) {
-        FLERROR("Error creating index buffer.");
-        return false;
-    }
-
-    return true;
-}
-
 void VulkanRendererTextureCreate(const UInt8* Pixels, Texture* Texture)
 {
     // TODO: Allocator for this bro
@@ -1129,19 +1088,18 @@ void VulkanRendererTextureResize(Texture* Texture, UInt32 Width, UInt32 Height) 
 
 void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels) {
     (void)Offset;
-    (void)Size;
     VulkanImage* Image = (VulkanImage*)Texture->InternalData;
-    VkDeviceSize ImageSize = Texture->Width * Texture->Height * Texture->ChannelCount * (Texture->Type == TEXTURE_TYPE_CUBE ? 6 : 1);
 
     VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
 
-    // Create a staging buffer and load data into it.
-    VkBufferUsageFlags Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    VkMemoryPropertyFlags MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    VulkanBuffer Staging;
-    VulkanBufferCreate(&Context, ImageSize, Usage, MemoryPropertyFlags, true, false, &Staging);
+    Renderbuffer Staging;
+    if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_STAGING, Size, false, &Staging)) {
+        FLERROR("Failed to create staging buffer for texture write.");
+        return;
+    }
+    CrystalRenderbufferBind(&Staging, 0);
 
-    VulkanBufferLoadData(&Context, &Staging, 0, ImageSize, 0, Pixels);
+    VulkanBufferLoadRange(&Staging, 0, Size, Pixels);
 
     VulkanCommandBuffer TemporaryBuffer;
     VkCommandPool Pool = Context.Device.GraphicsCommandPool;
@@ -1159,7 +1117,7 @@ void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size
         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
     // Copy the data from the buffer.
-    VulkanImageCopyFromBuffer(&Context, Texture->Type, Image, Staging.Handle, &TemporaryBuffer);
+    VulkanImageCopyFromBuffer(&Context, Texture->Type, Image, ((VulkanBuffer*)Staging.InternalData)->Handle, &TemporaryBuffer);
 
     // Transition from optimal for data reciept to shader-read-only optimal layout.
     VulkanImageTransitionLayout(
@@ -1173,7 +1131,8 @@ void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size
 
     VulkanCommandBufferEndSingleUse(&Context, Pool, &TemporaryBuffer, Queue);
 
-    VulkanBufferDestroy(&Context, &Staging);
+    CrystalRenderbufferUnbind(&Staging);
+    CrystalRenderbufferDestroy(&Staging);
 
     Texture->Generation++;
 }
@@ -1190,22 +1149,16 @@ Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize,
     VulkanGeometryData OldRange;
 
     VulkanGeometryData* InternalData = 0;
-    if (IsReupload)
-    {
+    if (IsReupload) {
         InternalData = &Context.Geometries[Geometry->InternalID];
 
+        // Take a copy of the old range
         OldRange.IndexBufferOffset = InternalData->IndexBufferOffset;
         OldRange.IndexCount = InternalData->IndexCount;
         OldRange.IndexElementSize = InternalData->IndexElementSize;
         OldRange.VertexBufferOffset = InternalData->VertexBufferOffset;
         OldRange.VertexCount = InternalData->VertexCount;
         OldRange.VertexElementSize = InternalData->VertexElementSize;
-
-        FreeDataRange(&Context.ObjectVertexBuffer, OldRange.VertexBufferOffset, OldRange.VertexElementSize * OldRange.VertexCount);
-        if (OldRange.IndexElementSize > 0)
-        {
-            FreeDataRange(&Context.ObjectIndexBuffer, OldRange.IndexBufferOffset, OldRange.IndexElementSize * OldRange.IndexCount);
-        }
     } else {
         for (UInt32 i = 0; i < VulkanMaxGeometryCount; ++i)
         {
@@ -1225,15 +1178,18 @@ Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize,
         return false;
     }
 
-    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
-    VkQueue Queue = Context.Device.GraphicsQueue;
-
 
     InternalData->VertexCount = VertexCount;
     InternalData->VertexElementSize = VertexSize;
     UInt32 VertexTotalSize = VertexCount * VertexSize;
-    if (!UploadDataRange(&Context, Pool, 0, Queue, &Context.ObjectVertexBuffer, &InternalData->VertexBufferOffset, VertexTotalSize, Vertices))
-    {
+    // Allocate space in the buffer.
+    if (!CrystalRenderbufferAllocate(&Context.ObjectVertexBuffer, VertexTotalSize, &InternalData->VertexBufferOffset)) {
+        FLERROR("VulkanRendererCreateGeometry failed to allocate from the vertex buffer!");
+        return false;
+    }
+
+    // Load the data.
+    if (!CrystalRenderbufferLoadRange(&Context.ObjectVertexBuffer, InternalData->VertexBufferOffset, VertexTotalSize, Vertices)) {
         FLERROR("VulkanRendererCreateGeometry failed to upload to the vertex buffer!");
         return false;
     }
@@ -1243,8 +1199,12 @@ Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize,
         InternalData->IndexCount = IndexCount;
         InternalData->IndexElementSize = IndexSize;
         UInt32 IndexTotalSize = IndexCount * IndexSize;
-        if (!UploadDataRange(&Context, Pool, 0, Queue, &Context.ObjectIndexBuffer, &InternalData->IndexBufferOffset, IndexTotalSize, Indices))
-        {
+        if (!CrystalRenderbufferAllocate(&Context.ObjectIndexBuffer, IndexTotalSize, &InternalData->IndexBufferOffset)) {
+            FLERROR("VulkanRendererCreateGeometry failed to allocate from the index buffer!");
+            return false;
+        }
+
+        if (!CrystalRenderbufferLoadRange(&Context.ObjectIndexBuffer, InternalData->IndexBufferOffset, IndexTotalSize, Indices)) {
             FLERROR("VulkanRendererCreateGeometry failed to upload to the index buffer!");
             return false;
         }
@@ -1254,6 +1214,22 @@ Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize,
         InternalData->Generation = 0;
     } else {
         InternalData->Generation++;
+    }
+
+    if (IsReupload) {
+        // Free vertex data
+        if (!CrystalRenderbufferFree(&Context.ObjectVertexBuffer, OldRange.VertexElementSize * OldRange.VertexCount, OldRange.VertexBufferOffset)) {
+            FLERROR("VulkanRendererCreateGeometry free operation failed during reupload of vertex data.");
+            return false;
+        }
+
+        // Free index data, if applicable
+        if (OldRange.IndexElementSize > 0) {
+            if (!CrystalRenderbufferFree(&Context.ObjectIndexBuffer, OldRange.IndexElementSize * OldRange.IndexCount, OldRange.IndexBufferOffset)) {
+                FLERROR("VulkanRendererCreateGeometry free operation failed during reupload of index data.");
+                return false;
+            }
+        }
     }
 
     return true;
@@ -1266,11 +1242,17 @@ void VulkanRendererDestroyGeometry(struct Geometry* Geometry)
         vkDeviceWaitIdle(Context.Device.LogicalDevice);
         VulkanGeometryData* InternalData = &Context.Geometries[Geometry->InternalID];
 
-        FreeDataRange(&Context.ObjectVertexBuffer, InternalData->VertexBufferOffset, InternalData->VertexElementSize * InternalData->VertexCount);
+        // Free Vertex Data
+        if (!CrystalRenderbufferFree(&Context.ObjectVertexBuffer, InternalData->VertexElementSize * InternalData->VertexCount, InternalData->VertexBufferOffset)) {
+            FLERROR("VulkanRendererDestroyGeometry failed to free vertex buffer range.");
+        }
 
+        // Free Index Data if any
         if (InternalData->IndexElementSize > 0)
         {
-            FreeDataRange(&Context.ObjectIndexBuffer, InternalData->IndexBufferOffset, InternalData->IndexElementSize * InternalData->IndexCount);
+            if (!CrystalRenderbufferFree(&Context.ObjectIndexBuffer, InternalData->IndexElementSize * InternalData->IndexCount, InternalData->IndexBufferOffset)) {
+                FLERROR("VulkanRendererDestroyGeometry failed to free index buffer range.");
+            }
         }
 
         FMZeroMemory(InternalData, sizeof(VulkanGeometryData));
@@ -1284,19 +1266,18 @@ void VulkanRendererDrawGeometry(GeometryRenderData* Data)
     if (Data->Geometry && Data->Geometry->InternalID == InvalidID) return;
 
     VulkanGeometryData* BufferData = &Context.Geometries[Data->Geometry->InternalID];
-    VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
     
-    // Needs check
-    VkDeviceSize Offsets[1] = {BufferData->VertexBufferOffset};
-    vkCmdBindVertexBuffers(CommandBuffer->Handle, 0, 1, &Context.ObjectVertexBuffer.Handle, (VkDeviceSize*)Offsets);
+    Bool8 IncludesIndexData = BufferData->IndexCount > 0;
+    if (!VulkanBufferDraw(&Context.ObjectVertexBuffer, BufferData->VertexBufferOffset, BufferData->VertexCount, IncludesIndexData)) {
+        FLERROR("VulkanRendererDrawGeometry failed to draw vertex buffer;");
+        return;
+    }
 
-    if (BufferData->IndexCount > 0)
-    {
-    vkCmdBindIndexBuffer(CommandBuffer->Handle, Context.ObjectIndexBuffer.Handle, BufferData->IndexBufferOffset, VK_INDEX_TYPE_UINT32);
-
-    vkCmdDrawIndexed(CommandBuffer->Handle, BufferData->IndexCount, 1, 0, 0, 0);
-    } else {
-        vkCmdDraw(CommandBuffer->Handle, BufferData->VertexCount, 1, 0, 0);
+     if (IncludesIndexData) {
+        if (!VulkanBufferDraw(&Context.ObjectIndexBuffer, BufferData->IndexBufferOffset, BufferData->IndexCount, !IncludesIndexData)) {
+            FLERROR("VulkanRendererDrawGeometry failed to draw index buffer;");
+            return;
+        }
     }
 
 }
@@ -1517,9 +1498,9 @@ void VulkanRendererShaderDestroy(Shader* Shader)
         }
 
         // Uniform buffer.
-        VulkanBufferUnlockMemory(&Context, &ShaderData->UniformBuffer);
+        VulkanBufferUnmapMemory(&ShaderData->UniformBuffer, 0, VK_WHOLE_SIZE);
         ShaderData->MappedUniformBufferBlock = 0;
-        VulkanBufferDestroy(&Context, &ShaderData->UniformBuffer);
+        CrystalRenderbufferDestroy(&ShaderData->UniformBuffer);
 
         // Pipeline
         VulkanPipelineDestroy(&Context, &ShaderData->Pipeline);
@@ -1670,29 +1651,23 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
     Shader->UBOStride = GetAligned(Shader->UBOSize, Shader->RequiredUBOAlignment);
 
     // Uniform  buffer.
-    UInt32 DeviceLocalBits = Context.Device.SupportsDeviceLocalHostVisible ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : 0;
     // TODO: max count should be configurable, or perhaps long term support of buffer resizing.
     UInt64 TotalBufferSize = Shader->GlobalUBOStride + (Shader->UBOStride * VulkanMaxMaterialCount);  // global + (locals)
-    if (!VulkanBufferCreate(
-            &Context,
-            TotalBufferSize,
-            VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | DeviceLocalBits,
-            true,
-            true,
-            &ShaderData->UniformBuffer)) {
+    if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_UNIFORM, TotalBufferSize, true, &ShaderData->UniformBuffer)) {
         FLERROR("Vulkan buffer creation failed for object shader.");
         return false;
     }
 
+    CrystalRenderbufferBind(&ShaderData->UniformBuffer, 0);
+
     // Allocate space for the global UBO, whcih should occupy the _stride_ space, _not_ the actual size used.
-    if (!VulkanBufferAllocate(&ShaderData->UniformBuffer, Shader->GlobalUBOStride, &Shader->GlobalUBOOffset)) {
+    if (!CrystalRenderbufferAllocate(&ShaderData->UniformBuffer, Shader->GlobalUBOStride, &Shader->GlobalUBOOffset)) {
         FLERROR("Failed to allocate space for the uniform buffer!");
         return false;
     }
 
     // Map the entire buffer's memory.
-    ShaderData->MappedUniformBufferBlock = VulkanBufferLockMemory(&Context, &ShaderData->UniformBuffer, 0, VK_WHOLE_SIZE /*TotalBufferSize*/, 0);
+    ShaderData->MappedUniformBufferBlock = VulkanBufferMapMemory(&ShaderData->UniformBuffer, 0, VK_WHOLE_SIZE);
 
     // Allocate global descriptor sets, one per frame. Global is always the first set.
     VkDescriptorSetLayout GlobalLayouts[3] = {
@@ -1747,7 +1722,7 @@ Bool8 VulkanRendererShaderApplyGlobals(Shader* Shader) {
 
     // Apply UBO first
     VkDescriptorBufferInfo BufferInfo = {0};
-    BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
+    BufferInfo.buffer = ((VulkanBuffer*)ShaderData->UniformBuffer.InternalData)->Handle;
     BufferInfo.offset = Shader->GlobalUBOOffset;
     BufferInfo.range = Shader->GlobalUBOStride;
 
@@ -1810,7 +1785,7 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
             // TODO: determine if update is required.
             if (*InstanceUBOGeneration == InvalidIDUInt8 /*|| *global_ubo_generation != material->generation*/) {
 
-                BufferInfo.buffer = ShaderData->UniformBuffer.Handle;
+                BufferInfo.buffer = ((VulkanBuffer*)ShaderData->UniformBuffer.InternalData)->Handle;
                 BufferInfo.offset = ObjectState->Offset;
                 BufferInfo.range = Shader->UBOStride;
 
@@ -1961,6 +1936,8 @@ Bool8 VulkanRendererTextureMapAcquireResources(TextureMap* Map) {
 
 void VulkanRendererTextureMapReleaseResources(TextureMap* Map) {
     if (Map && (VkSampler)Map->InternalData != VK_NULL_HANDLE) {
+        // Make sure there's no way this is in use.
+        vkDeviceWaitIdle(Context.Device.LogicalDevice);
         vkDestroySampler(Context.Device.LogicalDevice, (VkSampler)Map->InternalData, Context.Allocator);
         Map->InternalData = 0;
     }
@@ -1998,11 +1975,9 @@ Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, TextureMap** 
     }
 
     // Allocate some space in the UBO - by the stride, not the size.
-    
     UInt64 Size = Shader->UBOStride;
-
     if (Size > 0) {
-        if (!VulkanBufferAllocate(&ShaderData->UniformBuffer, Size, &InstanceStates->Offset)) {
+        if (!CrystalRenderbufferAllocate(&ShaderData->UniformBuffer, Size, &InstanceStates->Offset)) {
             FLERROR("VulkanRendererShaderAcquireResources failed to acquire ubo space");
             return false;
         }
@@ -2068,7 +2043,7 @@ Bool8 VulkanRendererShaderReleaseInstanceResources(Shader* Shader, UInt32 Instan
         InstanceState->InstanceTextureMaps = 0;
     }
 
-    VulkanBufferFree(&ShaderData->UniformBuffer, Shader->UBOStride, InstanceState->Offset);
+    CrystalRenderbufferFree(&ShaderData->UniformBuffer, Shader->UBOStride, InstanceState->Offset);
     InstanceState->Offset = InvalidID;
     InstanceState->ID = InvalidID;
 
@@ -2320,4 +2295,401 @@ UInt8 VulkanRendererWindowAttachmentIndexGet() {
 
 Bool8 VulkanRendererIsMultithreaded() {
     return Context.MultithreadingEnabled;
+}
+
+// NOTE: Begin vulkan buffer.
+
+// Indicates if the provided buffer has device-local memory.
+Bool8 VulkanBufferIsDeviceLocal(VulkanBuffer* Buffer) {
+    return (Buffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+}
+
+// Indicates if the provided buffer has host-visible memory.
+Bool8 VulkanBufferIsHostVisible(VulkanBuffer* Buffer) {
+    return (Buffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) == VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
+}
+
+// Indicates if the provided buffer has host-coherent memory.
+Bool8 VulkanBufferIsHostCoherent(VulkanBuffer* Buffer) {
+    return (Buffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) == VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+}
+
+Bool8 VulkanBufferCreateInternal(Renderbuffer* Buffer) {
+    if (!Buffer) {
+        FLERROR("VulkanBufferCreateInternal requires a valid pointer to a buffer.");
+        return false;
+    }
+
+    VulkanBuffer InternalBuffer;
+
+    switch (Buffer->Type) {
+        case RENDERBUFFER_TYPE_VERTEX:
+            InternalBuffer.Usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+            InternalBuffer.MemoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+            break;
+        case RENDERBUFFER_TYPE_INDEX:
+            InternalBuffer.Usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+            InternalBuffer.MemoryPropertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+            break;
+        case RENDERBUFFER_TYPE_UNIFORM: {
+            UInt32 DeviceLocalBits = Context.Device.SupportsDeviceLocalHostVisible ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : 0;
+            InternalBuffer.Usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            InternalBuffer.MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | DeviceLocalBits;
+        } break;
+        case RENDERBUFFER_TYPE_STAGING:
+            InternalBuffer.Usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+            InternalBuffer.MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+            break;
+        case RENDERBUFFER_TYPE_READ:
+            InternalBuffer.Usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+            InternalBuffer.MemoryPropertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+            break;
+        case RENDERBUFFER_TYPE_STORAGE:
+            FLERROR("Storage buffer not yet supported.");
+            return false;
+        default:
+            FLERROR("Unsupported buffer type: %i", Buffer->Type);
+            return false;
+    }
+
+    VkBufferCreateInfo BufferInfo = {0};
+    BufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    BufferInfo.size = Buffer->TotalSize;
+    BufferInfo.usage = InternalBuffer.Usage;
+    BufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;  // NOTE: Only used in one queue.
+
+    VK_CHECK(vkCreateBuffer(Context.Device.LogicalDevice, &BufferInfo, Context.Allocator, &InternalBuffer.Handle));
+
+    // Gather memory requirements.
+    vkGetBufferMemoryRequirements(Context.Device.LogicalDevice, InternalBuffer.Handle, &InternalBuffer.MemoryRequirements);
+    InternalBuffer.MemoryIndex = Context.FindMemoryIndex(InternalBuffer.MemoryRequirements.memoryTypeBits, InternalBuffer.MemoryPropertyFlags);
+    if (InternalBuffer.MemoryIndex == -1) {
+        FLERROR("Unable to create vulkan buffer because the required memory type index was not found.");
+        return false;
+    }
+
+    // Allocate memory info
+    VkMemoryAllocateInfo AllocateInfo = {0};
+    AllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    AllocateInfo.allocationSize = InternalBuffer.MemoryRequirements.size;
+    AllocateInfo.memoryTypeIndex = (UInt32)InternalBuffer.MemoryIndex;
+
+    // Allocate the memory.
+    VkResult Result = vkAllocateMemory(Context.Device.LogicalDevice, &AllocateInfo, Context.Allocator, &InternalBuffer.Memory);
+
+    // Determine if memory is on a device heap.
+    Bool8 IsDeviceMemory = (InternalBuffer.MemoryPropertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+    // Report memory as in-use.
+    FMAllocateReport(InternalBuffer.MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
+
+    if (Result != VK_SUCCESS) {
+        FLERROR("Unable to create vulkan buffer because the required memory allocation failed. Error: %i", Result);
+        return false;
+    }
+
+    // Allocate the internal state block of memory at the end once we are sure everything was created successfully.
+    Buffer->InternalData = FMAllocate(sizeof(VulkanBuffer), MEMORY_TAG_VULKAN);
+    *((VulkanBuffer*)Buffer->InternalData) = InternalBuffer;
+
+    return true;
+}
+
+void VulkanBufferDestroyInternal(Renderbuffer* Buffer) {
+    if (Buffer) {
+        VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+        if (InternalBuffer) {
+            if (InternalBuffer->Memory) {
+                vkFreeMemory(Context.Device.LogicalDevice, InternalBuffer->Memory, Context.Allocator);
+                InternalBuffer->Memory = 0;
+            }
+            if (InternalBuffer->Handle) {
+                vkDestroyBuffer(Context.Device.LogicalDevice, InternalBuffer->Handle, Context.Allocator);
+                InternalBuffer->Handle = 0;
+            }
+
+            // Report the free memory.
+            Bool8 IsDeviceMemory = (InternalBuffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+            FMFreeReport(InternalBuffer->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
+            FMZeroMemory(&InternalBuffer->MemoryRequirements, sizeof(VkMemoryRequirements));
+
+            InternalBuffer->Usage = 0;
+            InternalBuffer->IsLocked = false;
+
+            // Free up the internal buffer.
+            FMFree(Buffer->InternalData, sizeof(VulkanBuffer), MEMORY_TAG_VULKAN);
+            Buffer->InternalData = 0;
+        }
+    }
+}
+
+Bool8 VulkanBufferResize(Renderbuffer* Buffer, UInt64 NewSize) {
+    if (!Buffer || !Buffer->InternalData) {
+        return false;
+    }
+
+    VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+
+    // Create new buffer.
+    VkBufferCreateInfo BufferInfo = {0};
+    BufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    BufferInfo.size = NewSize;
+    BufferInfo.usage = InternalBuffer->Usage;
+    BufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;  // NOTE: Only used in one queue.
+
+    VkBuffer NewBuffer;
+    VK_CHECK(vkCreateBuffer(Context.Device.LogicalDevice, &BufferInfo, Context.Allocator, &NewBuffer));
+
+    // Gather memory requirements.
+    VkMemoryRequirements Requirements;
+    vkGetBufferMemoryRequirements(Context.Device.LogicalDevice, NewBuffer, &Requirements);
+
+    // Allocate memory info
+    VkMemoryAllocateInfo AllocateInfo = {};
+    AllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    AllocateInfo.allocationSize = Requirements.size;
+    AllocateInfo.memoryTypeIndex = (UInt32)InternalBuffer->MemoryIndex;
+
+    // Allocate the memory.
+    VkDeviceMemory NewMemory;
+    VkResult Result = vkAllocateMemory(Context.Device.LogicalDevice, &AllocateInfo, Context.Allocator, &NewMemory);
+    if (Result != VK_SUCCESS) {
+        FLERROR("Unable to resize vulkan buffer because the required memory allocation failed. Error: %i", Result);
+        return false;
+    }
+
+    // Bind the new buffer's memory
+    VK_CHECK(vkBindBufferMemory(Context.Device.LogicalDevice, NewBuffer, NewMemory, 0));
+
+    // Copy over the data.
+    VulkanBufferCopyRangeInternal(InternalBuffer->Handle, 0, NewBuffer, 0, Buffer->TotalSize);
+
+    // Make sure anything potentially using these is finished.
+    // NOTE: We could use vkQueueWaitIdle here if we knew what queue this buffer would be used with...
+    vkDeviceWaitIdle(Context.Device.LogicalDevice);
+
+    // Destroy the old
+    if (InternalBuffer->Memory) {
+        vkFreeMemory(Context.Device.LogicalDevice, InternalBuffer->Memory, Context.Allocator);
+        InternalBuffer->Memory = 0;
+    }
+    if (InternalBuffer->Handle) {
+        vkDestroyBuffer(Context.Device.LogicalDevice, InternalBuffer->Handle, Context.Allocator);
+        InternalBuffer->Handle = 0;
+    }
+
+    // Report free of the old, allocate of the new.
+    Bool8 IsDeviceMemory = (InternalBuffer->MemoryPropertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
+    FMFreeReport(InternalBuffer->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
+    InternalBuffer->MemoryRequirements = Requirements;
+    FMAllocateReport(InternalBuffer->MemoryRequirements.size, IsDeviceMemory ? MEMORY_TAG_GPU_LOCAL : MEMORY_TAG_VULKAN);
+
+    // Set new properties
+    InternalBuffer->Memory = NewMemory;
+    InternalBuffer->Handle = NewBuffer;
+
+    return true;
+}
+
+Bool8 VulkanBufferBind(Renderbuffer* Buffer, UInt64 Offset) {
+    if (!Buffer || !Buffer->InternalData) {
+        FLERROR("VulkanBufferBind requires valid pointer to a buffer.");
+        return false;
+    }
+    VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+    VK_CHECK(vkBindBufferMemory(Context.Device.LogicalDevice, InternalBuffer->Handle, InternalBuffer->Memory, Offset));
+    return true;
+}
+
+Bool8 VulkanBufferUnbind(Renderbuffer* Buffer) {
+    if (!Buffer || !Buffer->InternalData) {
+        FLERROR("VulkanBufferUnbind requires valid pointer to a buffer.");
+        return false;
+    }
+
+    // NOTE: Does nothing, for now.
+    return true;
+}
+
+void* VulkanBufferMapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size) {
+    if (!Buffer || !Buffer->InternalData) {
+        FLERROR("VulkanBufferMapMemory requires a valid pointer to a buffer.");
+        return 0;
+    }
+    VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+    void* Data;
+    VK_CHECK(vkMapMemory(Context.Device.LogicalDevice, InternalBuffer->Memory, Offset, Size, 0, &Data));
+    return Data;
+}
+
+void VulkanBufferUnmapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size) {
+    (void)Offset;
+    (void)Size;
+    if (!Buffer || !Buffer->InternalData) {
+        FLERROR("VulkanBufferUnmapMemory requires a valid pointer to a buffer.");
+        return;
+    }
+    VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+    vkUnmapMemory(Context.Device.LogicalDevice, InternalBuffer->Memory);
+}
+
+Bool8 VulkanBufferFlush(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size) {
+    if (!Buffer || !Buffer->InternalData) {
+        FLERROR("VulkanBufferFlush requires a valid pointer to a buffer.");
+        return false;
+    }
+    // NOTE: If not host-coherent, flush the mapped memory range.
+    VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+    if (!VulkanBufferIsHostCoherent(InternalBuffer)) {
+        VkMappedMemoryRange Range = {};
+        Range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        Range.memory = InternalBuffer->Memory;
+        Range.offset = Offset;
+        Range.size = Size;
+        VK_CHECK(vkFlushMappedMemoryRanges(Context.Device.LogicalDevice, 1, &Range));
+    }
+
+    return true;
+}
+
+Bool8 VulkanBufferRead(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, void** OutMemory) {
+    if (!Buffer || !Buffer->InternalData || !OutMemory) {
+        FLERROR("VulkanBufferRead requires a valid pointer to a buffer and OutMemory, and the size must be nonzero.");
+        return false;
+    }
+
+    VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+    if (VulkanBufferIsDeviceLocal(InternalBuffer) && !VulkanBufferIsHostVisible(InternalBuffer)) {
+        // NOTE: If a read buffer is needed (i.e.) the target buffer's memory is not host visible but is device-local,
+        // create the read buffer, copy data to it, then read from that buffer.
+
+        // Create a host-visible staging buffer to copy to. Mark it as the destination of the transfer.
+        Renderbuffer Read;
+        if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_READ, Size, false, &Read)) {
+            FLERROR("VulkanBufferRead() - Failed to create read buffer.");
+            return false;
+        }
+        CrystalRenderbufferBind(&Read, 0);
+        VulkanBuffer* ReadInternal = (VulkanBuffer*)Read.InternalData;
+
+        // Perform the copy from device local to the read buffer.
+        VulkanBufferCopyRange(Buffer, Offset, &Read, 0, Size);
+
+        // Map/copy/unmap
+        void* MappedData;
+        VK_CHECK(vkMapMemory(Context.Device.LogicalDevice, ReadInternal->Memory, 0, Size, 0, &MappedData));
+        FMCopyMemory(*OutMemory, MappedData, Size);
+        vkUnmapMemory(Context.Device.LogicalDevice, ReadInternal->Memory);
+
+        // Clean up the read buffer.
+        CrystalRenderbufferUnbind(&Read);
+        CrystalRenderbufferDestroy(&Read);
+    } else {
+        // If no staging buffer is needed, map/copy/unmap.
+        void* DataPtr;
+        VK_CHECK(vkMapMemory(Context.Device.LogicalDevice, InternalBuffer->Memory, Offset, Size, 0, &DataPtr));
+        FMCopyMemory(*OutMemory, DataPtr, Size);
+        vkUnmapMemory(Context.Device.LogicalDevice, InternalBuffer->Memory);
+    }
+
+    return true;
+}
+
+Bool8 VulkanBufferLoadRange(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, const void* Data) {
+    if (!Buffer || !Buffer->InternalData || !Size || !Data) {
+        FLERROR("VulkanBufferLoadRange requires a valid pointer to a buffer, a nonzero size and a valid pointer to Data.");
+        return false;
+    }
+
+    VulkanBuffer* InternalBuffer = (VulkanBuffer*)Buffer->InternalData;
+    if (VulkanBufferIsDeviceLocal(InternalBuffer) && !VulkanBufferIsHostVisible(InternalBuffer)) {
+        // NOTE: If a staging buffer is needed (i.e.) the target buffer's memory is not host visible but is device-local,
+        // create a staging buffer to load the data into first. Then copy from it to the target buffer.
+
+        // Create a host-visible staging buffer to upload to. Mark it as the source of the transfer.
+        Renderbuffer Staging;
+        if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_STAGING, Size, false, &Staging)) {
+            FLERROR("VulkanBufferLoadRange() - Failed to create staging buffer.");
+            return false;
+        }
+        CrystalRenderbufferBind(&Staging, 0);
+
+        // Load the data into the staging buffer.
+        VulkanBufferLoadRange(&Staging, 0, Size, Data);
+
+        // Perform the copy from staging to the device local buffer.
+        VulkanBufferCopyRange(&Staging, 0, Buffer, Offset, Size);
+
+        // Clean up the staging buffer.
+        CrystalRenderbufferUnbind(&Staging);
+        CrystalRenderbufferDestroy(&Staging);
+    } else {
+        // If no staging buffer is needed, map/copy/unmap.
+        void* DataPtr;
+        VK_CHECK(vkMapMemory(Context.Device.LogicalDevice, InternalBuffer->Memory, Offset, Size, 0, &DataPtr));
+        FMCopyMemory(DataPtr, Data, Size);
+        vkUnmapMemory(Context.Device.LogicalDevice, InternalBuffer->Memory);
+    }
+
+    return true;
+}
+
+Bool8 VulkanBufferCopyRangeInternal(VkBuffer Source, UInt64 SourceOffset, VkBuffer Dest, UInt64 DestOffset, UInt64 Size) {
+    // TODO: Assuming queue and pool usage here. Might want dedicated queue.
+    VkQueue Queue = Context.Device.GraphicsQueue;
+    vkQueueWaitIdle(Queue);
+    // Create a one-time-use command buffer.
+    VulkanCommandBuffer TempCommandBuffer;
+    VulkanCommandBufferAllocateAndBeginSingleUse(&Context, Context.Device.GraphicsCommandPool, &TempCommandBuffer);
+
+    // Prepare the copy command and add it to the command buffer.
+    VkBufferCopy CopyRegion;
+    CopyRegion.srcOffset = SourceOffset;
+    CopyRegion.dstOffset = DestOffset;
+    CopyRegion.size = Size;
+    vkCmdCopyBuffer(TempCommandBuffer.Handle, Source, Dest, 1, &CopyRegion);
+
+    // Submit the buffer for execution and wait for it to complete.
+    VulkanCommandBufferEndSingleUse(&Context, Context.Device.GraphicsCommandPool, &TempCommandBuffer, Queue);
+
+    return true;
+}
+
+Bool8 VulkanBufferCopyRange(Renderbuffer* Source, UInt64 SourceOffset, Renderbuffer* Dest, UInt64 DestOffset, UInt64 Size) {
+    if (!Source || !Source->InternalData || !Dest || !Dest->InternalData || !Size) {
+        FLERROR("VulkanBufferCopyRange requires a valid pointers to source and destination buffers as well as a nonzero size.");
+        return false;
+    }
+
+    return VulkanBufferCopyRangeInternal(
+        ((VulkanBuffer*)Source->InternalData)->Handle,
+        SourceOffset,
+        ((VulkanBuffer*)Dest->InternalData)->Handle,
+        DestOffset,
+        Size);
+}
+
+Bool8 VulkanBufferDraw(Renderbuffer* Buffer, UInt64 Offset, UInt32 ElementCount, Bool8 BindOnly) {
+    VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
+
+    if (Buffer->Type == RENDERBUFFER_TYPE_VERTEX) {
+        // Bind vertex buffer at offset.
+        VkDeviceSize Offsets[1] = {Offset};
+        vkCmdBindVertexBuffers(CommandBuffer->Handle, 0, 1, &((VulkanBuffer*)Buffer->InternalData)->Handle, Offsets);
+        if (!BindOnly) {
+            vkCmdDraw(CommandBuffer->Handle, ElementCount, 1, 0, 0);
+        }
+        return true;
+    } else if (Buffer->Type == RENDERBUFFER_TYPE_INDEX) {
+        // Bind index buffer at offset.
+        vkCmdBindIndexBuffer(CommandBuffer->Handle, ((VulkanBuffer*)Buffer->InternalData)->Handle, Offset, VK_INDEX_TYPE_UINT32);
+        if (!BindOnly) {
+            vkCmdDrawIndexed(CommandBuffer->Handle, ElementCount, 1, 0, 0, 0);
+        }
+        return true;
+    } else {
+        FLERROR("Cannot draw buffer of type: %i", Buffer->Type);
+        return false;
+    }
 }

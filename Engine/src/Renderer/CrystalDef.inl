@@ -3,6 +3,7 @@
 #include "Defines.h"
 #include "Math/MathDef.h"
 #include "Resources/ResourceDef.h"
+#include "Containers/Freelist.h"
 
 constexpr char BuiltinShaderNameSkybox[] = "Shader.Builtin.Skybox";
 constexpr char BuiltinShaderNameMaterial[] = "Shader.Builtin.Material";
@@ -98,6 +99,38 @@ typedef struct Renderpass {
     /** @brief Internal renderpass data */
     void* InternalData;
 } Renderpass;
+
+typedef enum RenderbufferType {
+    /** @brief Buffer is use is unknown. Default, but usually invalid. */
+    RENDERBUFFER_TYPE_UNKNOWN,
+    /** @brief Buffer is used for vertex data. */
+    RENDERBUFFER_TYPE_VERTEX,
+    /** @brief Buffer is used for index data. */
+    RENDERBUFFER_TYPE_INDEX,
+    /** @brief Buffer is used for uniform data. */
+    RENDERBUFFER_TYPE_UNIFORM,
+    /** @brief Buffer is used for staging purposes (i.e. from host-visible to device-local memory) */
+    RENDERBUFFER_TYPE_STAGING,
+    /** @brief Buffer is used for reading purposes (i.e copy to from device local, then read) */
+    RENDERBUFFER_TYPE_READ,
+    /** @brief Buffer is used for data storage. */
+    RENDERBUFFER_TYPE_STORAGE
+} RenderbufferType;
+
+typedef struct Renderbuffer {
+    /** @brief The type of buffer, which typically determines its use. */
+    RenderbufferType Type;
+    /** @brief The total size of the buffer in bytes. */
+    UInt64 TotalSize;
+    /** @brief The amount of memory required to store the freelist. 0 if not used. */
+    UInt64 FreelistMemoryRequirement;
+    /** @brief The buffer freelist, if used. */
+    Freelist BufferFreelist;
+    /** @brief The freelist memory block, if needed. */
+    void* FreelistBlock;
+    /** @brief Contains internal data for the renderer-API-specific buffer. */
+    void* InternalData;
+} Renderbuffer;
 
 /** @brief The generic configuration for a renderer backend. */
 typedef struct RendererBackendConfig {
@@ -446,6 +479,122 @@ typedef struct CrystalBackend {
      * @brief Indicates if the renderer is capable of multi-threading.
      */
     Bool8 (*IsMultithreaded)();
+
+    /**
+     * @brief Creates and assigns the renderer-backend-specific buffer.
+     *
+     * @param Buffer A pointer to create the internal buffer for.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferCreateInternal)(Renderbuffer* Buffer);
+
+    /**
+     * @brief Destroys the given buffer.
+     *
+     * @param Buffer A pointer to the buffer to be destroyed.
+     */
+    void (*RenderbufferDestroyInternal)(Renderbuffer* Buffer);
+
+    /**
+     * @brief Binds the given buffer at the provided offset.
+     *
+     * @param Buffer A pointer to the buffer to bind.
+     * @param Offset The offset in bytes from the beginning of the buffer.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferBind)(Renderbuffer* Buffer, UInt64 Offset);
+
+    /**
+     * @brief Unbinds the given buffer.
+     *
+     * @param Buffer A pointer to the buffer to be unbound.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferUnbind)(Renderbuffer* Buffer);
+
+    /**
+     * @brief Maps memory from the given buffer in the provided range to a block of memory and returns it.
+     * This memory should be considered invalid once unmapped.
+     * @param Buffer A pointer to the buffer to map.
+     * @param Offset The number of bytes from the beginning of the buffer to map.
+     * @param Size The amount of memory in the buffer to map.
+     * @returns A mapped block of memory. Freed and invalid once unmapped.
+     */
+    void* (*RenderbufferMapMemory)(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+
+    /**
+     * @brief Unmaps memory from the given buffer in the provided range to a block of memory.
+     * This memory should be considered invalid once unmapped.
+     * @param Buffer A pointer to the buffer to unmap.
+     * @param Offset The number of bytes from the beginning of the buffer to unmap.
+     * @param Size The amount of memory in the buffer to unmap.
+     */
+    void (*RenderbufferUnmapMemory)(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+
+    /**
+     * @brief Flushes buffer memory at the given range. Should be done after a write.
+     * @param Buffer A pointer to the buffer to unmap.
+     * @param Offset The number of bytes from the beginning of the buffer to flush.
+     * @param Size The amount of memory in the buffer to flush.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferFlush)(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+
+    /**
+     * @brief Reads memory from the provided buffer at the given range to the output variable.
+     * @param Buffer A pointer to the buffer to read from.
+     * @param Offset The number of bytes from the beginning of the buffer to read.
+     * @param Size The amount of memory in the buffer to read.
+     * @param OutMemory A pointer to a block of memory to read to. Must be of appropriate size.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferRead)(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, void** OutMemory);
+
+    /**
+     * @brief Resizes the given buffer to NewTotalSize. NewTotalSize must be
+     * greater than the current buffer size. Data from the old internal buffer is copied
+     * over.
+     *
+     * @param Buffer A pointer to the buffer to be resized.
+     * @param NewTotalSize The new size in bytes. Must be larger than the current size.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferResize)(Renderbuffer* Buffer, UInt64 NewTotalSize);
+
+    /**
+     * @brief Loads provided data into the specified rage of the given buffer.
+     *
+     * @param Buffer A pointer to the buffer to load data into.
+     * @param Offset The offset in bytes from the beginning of the buffer.
+     * @param Size The size of the data in bytes to be loaded.
+     * @param Data The data to be loaded.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferLoadRange)(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, const void* Data);
+
+    /**
+     * @brief Copies data in the specified rage fron the source to the destination buffer.
+     *
+     * @param Source A pointer to the source buffer to copy data from.
+     * @param SourceOffset The offset in bytes from the beginning of the source buffer.
+     * @param Dest A pointer to the destination buffer to copy data to.
+     * @param DestOffset The offset in bytes from the beginning of the destination buffer.
+     * @param Size The size of the data in bytes to be copied.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferCopyRange)(Renderbuffer* Source, UInt64 SourceOffset, Renderbuffer* Dest, UInt64 DestOffset, UInt64 Size);
+
+    /**
+     * @brief Attempts to draw the contents of the provided buffer at the given offset
+     * and element count. Only meant for use with vertex and index buffers.
+     *
+     * @param Buffer A pointer to the buffer to be drawn.
+     * @param Offset The offset in bytes from the beginning of the buffer.
+     * @param ElementCount The number of elements to be drawn.
+     * @param BindOnly Only binds the buffer, but does not call draw.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*RenderbufferDraw)(Renderbuffer* Buffer, UInt64 Offset, UInt32 ElementCount, Bool8 BindOnly);
 
 } CrystalBackend;
 

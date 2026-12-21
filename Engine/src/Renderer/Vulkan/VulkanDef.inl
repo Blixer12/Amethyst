@@ -96,8 +96,6 @@ typedef struct VulkanSwapchainSupportInfo {
  * Used to load data onto the GPU.
  */
 typedef struct VulkanBuffer {
-    /** @brief The total size of the buffer. */
-    UInt64 TotalSize;
     /** @brief The handle to the internal buffer. */
     VkBuffer Handle;
     /** @brief The usage flags. */
@@ -112,13 +110,6 @@ typedef struct VulkanBuffer {
     Int32 MemoryIndex;
     /** @brief The property flags for the memory used by the buffer. */
     UInt32 MemoryPropertyFlags;
-    /** @brief The amount of memory required for the freelist. */
-    UInt64 FreelistMemoryRequirement;
-    /** @brief The memory block used by the internal freelist. */
-    void* FreelistBlock;
-    /** @brief A freelist to track allocations. */
-    Freelist BufferFreelist;
-    Bool8 HasFreelist;
 } VulkanBuffer;
 
 /**
@@ -507,7 +498,7 @@ typedef struct VulkanShader {
     /** @brief Global descriptor sets, one per frame. */
     VkDescriptorSet GlobalDescriptorSets[3];
     /** @brief The uniform buffer used by this shader. */
-    VulkanBuffer UniformBuffer;
+    Renderbuffer UniformBuffer;
 
     /** @brief The pipeline associated with this Shader. */
     VulkanPipeline Pipeline;
@@ -558,9 +549,9 @@ typedef struct VulkanContext {
     Renderpass RegisteredRenderpasses[VulkanMaxRegisteredRenderpasses];
 
     /** @brief The object vertex buffer. */
-    VulkanBuffer ObjectVertexBuffer;
+    Renderbuffer ObjectVertexBuffer;
     /** @brief The object index buffer. */
-    VulkanBuffer ObjectIndexBuffer;
+    Renderbuffer ObjectIndexBuffer;
 
     /** @brief The graphics command buffers, one per frame. */
     VulkanCommandBuffer* GraphicsCommandBuffers;

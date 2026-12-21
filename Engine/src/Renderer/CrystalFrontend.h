@@ -171,7 +171,7 @@ void CrystalShaderDestroy(struct Shader* Shader);
  * @brief Initializes a configured shader. Will be automatically destroyed if this step fails.
  * Must be done after vulkan_shader_create().
  *
- * @param ShaderID A pointer to the shader to be initialized.
+ * @param Shader A pointer to the shader to be initialized.
  * @return True on success; otherwise false.
  */
 Bool8 CrystalShaderInitialize(struct Shader* Shader);
@@ -180,7 +180,7 @@ Bool8 CrystalShaderInitialize(struct Shader* Shader);
  * @brief Uses the given shader, activating it for updates to attributes, uniforms and such,
  * and for use in draw calls.
  *
- * @param ShaderID A pointer to the shader to be used.
+ * @param Shader A pointer to the shader to be used.
  * @return True on success; otherwise false.
  */
 Bool8 CrystalShaderUse(struct Shader* Shader);
@@ -188,7 +188,7 @@ Bool8 CrystalShaderUse(struct Shader* Shader);
 /**
  * @brief Binds global resources for use and updating.
  *
- * @param ShaderID A pointer to the shader whose globals are to be bound.
+ * @param Shader A pointer to the shader whose globals are to be bound.
  * @return True on success; otherwise false.
  */
 Bool8 CrystalShaderBindGlobals(struct Shader* Shader);
@@ -196,7 +196,7 @@ Bool8 CrystalShaderBindGlobals(struct Shader* Shader);
 /**
  * @brief Binds instance resources for use and updating.
  *
- * @param ShaderID A pointer to the shader whose instance resources are to be bound.
+ * @param Shader A pointer to the shader whose instance resources are to be bound.
  * @param InstanceID The identifier of the instance to be bound.
  * @return True on success; otherwise false.
  */
@@ -205,7 +205,7 @@ Bool8 CrystalShaderBindInstance(struct Shader* Shader, UInt32 InstanceID);
 /**
  * @brief Applies global data to the uniform buffer.
  *
- * @param ShaderID A pointer to the shader to apply the global data for.
+ * @param Shader A pointer to the shader to apply the global data for.
  * @return True on success; otherwise false.
  */
 Bool8 CrystalShaderApplyGlobals(struct Shader* Shader);
@@ -213,7 +213,7 @@ Bool8 CrystalShaderApplyGlobals(struct Shader* Shader);
 /**
  * @brief Applies data for the currently bound instance.
  *
- * @param ShaderID A pointer to the shader to apply the instance data for.
+ * @param Shader A pointer to the shader to apply the instance data for.
  * @param NeedsUpdate Indicates Indicates if the shader uniforms need to be updated or just bound.
  * @return True on success; otherwise false.
  */
@@ -222,7 +222,7 @@ Bool8 CrystalShaderApplyInstance(struct Shader* Shader, Bool8 NeedsUpdate);
 /**
  * @brief Acquires internal instance-level resources and provides an instance id.
  *
- * @param ShaderID A pointer to the shader to acquire resources from.
+ * @param Shader A pointer to the shader to acquire resources from.
  * @param InstanceID A pointer to hold the new instance identifier.
  * @return True on success; otherwise false.
  */
@@ -231,7 +231,7 @@ Bool8 CrystalShaderAcquireInstanceResources(struct Shader* Shader, TextureMap** 
 /**
  * @brief Releases internal instance-level resources for the given instance id.
  *
- * @param ShaderID A pointer to the shader to release resources from.
+ * @param Shader A pointer to the shader to release resources from.
  * @param InstanceID The instance identifier whose resources are to be released.
  * @return True on success; otherwise false.
  */
@@ -305,3 +305,144 @@ void CrystalRenderpassDestroy(Renderpass* Renderpass);
  * @brief Indicates if the renderer is capable of multi-threading.
  */
 Bool8 CrystalIsMultithreaded();
+
+/**
+ * @brief Creates a new renderbuffer to hold data for a given purpose/use. Backed by a
+ * renderer-backend-specific buffer resource.
+ *
+ * @param Type The type of buffer, indicating it's use (i.e. vertex/index data, uniforms, etc.)
+ * @param Total_size The total size in bytes of the buffer.
+ * @param UseFreelist Indicates if the buffer should use a freelist to track allocations.
+ * @param OutBuffer A pointer to hold the newly created buffer.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferCreate(RenderbufferType Type, UInt64 TotalSize, Bool8 UseFreelist, Renderbuffer* OutBuffer);
+
+/**
+ * @brief Destroys the given renderbuffer.
+ *
+ * @param Buffer A pointer to the buffer to be destroyed.
+ */
+void CrystalRenderbufferDestroy(Renderbuffer* Buffer);
+
+/**
+ * @brief Binds the given buffer at the provided offset.
+ *
+ * @param Buffer A pointer to the buffer to bind.
+ * @param Offset The offset in bytes from the beginning of the buffer.
+ * @returns True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferBind(Renderbuffer* Buffer, UInt64 Offset);
+
+/**
+ * @brief Unbinds the given buffer.
+ *
+ * @param Buffer A pointer to the buffer to be unbound.
+ * @returns True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferUnbind(Renderbuffer* Buffer);
+
+/**
+ * @brief Maps memory from the given buffer in the provided range to a block of memory and returns it.
+ * This memory should be considered invalid once unmapped.
+ * @param Buffer A pointer to the buffer to map.
+ * @param Offset The number of bytes from the beginning of the buffer to map.
+ * @param Size The amount of memory in the buffer to map.
+ * @returns A mapped block of memory. Freed and invalid once unmapped.
+ */
+void* CrystalRenderbufferMapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+
+/**
+ * @brief Unmaps memory from the given buffer in the provided range to a block of memory.
+ * This memory should be considered invalid once unmapped.
+ * @param Buffer A pointer to the buffer to unmap.
+ * @param Offset The number of bytes from the beginning of the buffer to unmap.
+ * @param Size The amount of memory in the buffer to unmap.
+ */
+void CrystalRenderbufferUnmapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+
+/**
+ * @brief Flushes buffer memory at the given range. Should be done after a write.
+ * @param Buffer A pointer to the buffer to unmap.
+ * @param Offset The number of bytes from the beginning of the buffer to flush.
+ * @param Size The amount of memory in the buffer to flush.
+ * @returns True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferFlush(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size);
+
+/**
+ * @brief Reads memory from the provided buffer at the given range to the output variable.
+ * @param Buffer A pointer to the buffer to read from.
+ * @param Offset The number of bytes from the beginning of the buffer to read.
+ * @param Size The amount of memory in the buffer to read.
+ * @param OutMemory A pointer to a block of memory to read to. Must be of appropriate size.
+ * @returns True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferRead(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, void** OutMemory);
+
+/**
+ * @brief Resizes the given buffer to NewTotalSize. NewTotalSize must be
+ * greater than the current buffer size. Data from the old internal buffer is copied
+ * over.
+ *
+ * @param Buffer A pointer to the buffer to be resized.
+ * @param NewTotalSize The new size in bytes. Must be larger than the current size.
+ * @returns True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferResize(Renderbuffer* Buffer, UInt64 NewTotalSize);
+
+/**
+ * @brief Attempts to allocate memory from the given buffer. Should only be used on
+ * buffers that were created with UseFreelist = true.
+ *
+ * @param Buffer A pointer to the buffer to be allocated from.
+ * @param Size The size in bytes to allocate.
+ * @param OutOffset A pointer to hold the offset in bytes of the allocation from the beginning of the buffer.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferAllocate(Renderbuffer* Buffer, UInt64 Size, UInt64* OutOffset);
+
+/**
+ * @brief Frees memory from the given buffer.
+ *
+ * @param Buffer A pointer to the buffer to be freed from.
+ * @param Size The size in bytes to free.
+ * @param Offset The offset in bytes from the beginning of the buffer to free.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferFree(Renderbuffer* Buffer, UInt64 Size, UInt64 Offset);
+
+/**
+ * @brief Loads provided data into the specified rage of the given buffer.
+ *
+ * @param Buffer A pointer to the buffer to load data into.
+ * @param Offset The offset in bytes from the beginning of the buffer.
+ * @param Size The size of the data in bytes to be loaded.
+ * @param Data The data to be loaded.
+ * @returns True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferLoadRange(Renderbuffer* Buffer, UInt64 Offset, UInt64 Size, const void* Data);
+
+/**
+ * @brief Copies data in the specified rage fron the source to the destination buffer.
+ *
+ * @param Source A pointer to the source buffer to copy data from.
+ * @param SourceOffset The offset in bytes from the beginning of the source buffer.
+ * @param Dest A pointer to the destination buffer to copy data to.
+ * @param DestOffset The offset in bytes from the beginning of the destination buffer.
+ * @param Size The size of the data in bytes to be copied.
+ * @returns True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferCopyRange(Renderbuffer* Source, UInt64 SourceOffset, Renderbuffer* Dest, UInt64 DestOffset, UInt64 Size);
+
+/**
+ * @brief Attempts to draw the contents of the provided buffer at the given offset
+ * and element count. Only meant to be used with vertex and index buffers.
+ * 
+ * @param Buffer A pointer to the buffer to be drawn.
+ * @param Offset The offset in bytes from the beginning of the buffer.
+ * @param ElementCount The number of elements to be drawn.
+ * @param BindOnly Only bind the buffer, but don't draw.
+ * @return True on success; otherwise false.
+ */
+Bool8 CrystalRenderbufferDraw(Renderbuffer* Buffer, UInt64 Offset, UInt32 ElementCount, Bool8 BindOnly);

@@ -27,7 +27,7 @@ struct PointLight {
 // TODO: Feed from CPU
 DirectionalLight MainLight = {
     vec3(-0.57735, -0.57735, -0.57735),
-    vec4(0.6, 0.6, 0.6, 1.5)
+    vec4(0.6, 0.6, 0.6, 2.0)
     // vec4(0.4, 0.4, 0.2, 1.2)
 };
 

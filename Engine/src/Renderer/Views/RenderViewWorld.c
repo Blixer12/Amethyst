@@ -98,7 +98,7 @@ Bool8 RenderViewWorldOnCreate(struct RenderView* Self) {
         Data->WorldCamera = CameraSystemGetDefault();
 
         // TODO: Get from Scene
-        Data->AmbientColor = (Vec4){.r = 0.2f, .g = 0.2f, .b = 0.2f, .a = 1.0f};
+        Data->AmbientColor = (Vec4){.r = 0.4f, .g = 0.4f, .b = 0.4f, .a = 1.0f};
 
         // Listen for mode changes.
         if (!EventRegister(EVENT_SET_RENDER_MODE, Self, RenderViewOnEvent)) {
