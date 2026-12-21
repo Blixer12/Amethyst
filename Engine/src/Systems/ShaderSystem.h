@@ -232,7 +232,7 @@ FAPI Bool8 ShaderSystemUseByID(UInt32 ShaderID);
  * 
  * @param ShaderPtr A pointer to the shader to obtain the index from.
  * @param UniformName The name of the uniform to search for.
- * @return The uniform index, if found; otherwise INVALID_ID_U16.
+ * @return The uniform index, if found; otherwise InvalidIDUInt16.
  */
 FAPI UInt16 ShaderSystemUniformIndex(Shader* ShaderPtr, const char* UniformName);
 

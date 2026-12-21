@@ -25,12 +25,15 @@
 #include "Systems/CameraSystem.h"
 #include "Systems/RenderViewSystem.h"
 #include "Systems/JobSystem.h"
+#include "Systems/FontSystem.h"
 
 #include "Math/FMath.h"
 #include "Math/Transform.h"
 #include "Math/GeometryUtils.h"
 #include "Containers/Vector.h"
 #include "Resources/Mesh.h"
+
+#include "Resources/UIText.h"
 
 /** @brief The Application state while running. */
 typedef struct AppState {
@@ -41,7 +44,7 @@ typedef struct AppState {
     Int16 Height;
     Clock Clock;
     Float64 PreviousTime;
-    LinearAllocator SystemAllocator;
+    LinearAllocator SystemsAllocator;
 
     // Core
     UInt64 EventSystemMemoryRequirement;
@@ -85,6 +88,9 @@ typedef struct AppState {
     UInt64 CameraSystemMemoryRequirement;
     void* CameraState;
 
+    UInt64 FontSystemMemoryRequirement;
+    void* FontState;
+
     Skybox Skybox;
 
     Mesh Meshes[10];
@@ -93,6 +99,7 @@ typedef struct AppState {
     Bool8 ModelsLoaded;
 
     Mesh UIMeshes[10];
+    UIText TestText;
 } AppState;
 
 static AppState* State;
@@ -191,7 +198,7 @@ Bool8 AppCreate(Game* Instance)
     // TODO: end temp debug
 
     UInt64 SystemAllocatorTotalSize = 64 * 1024 * 1024; // 64MB
-    LinearAllocatorCreate(SystemAllocatorTotalSize, 0, &State->SystemAllocator);
+    LinearAllocatorCreate(SystemAllocatorTotalSize, 0, &State->SystemsAllocator);
         
     
 
@@ -199,12 +206,12 @@ Bool8 AppCreate(Game* Instance)
 
     // Events
     EventSystemInitialize(&State->EventSystemMemoryRequirement, 0);
-    State->EventState = LinearAllocatorAllocate(&State->SystemAllocator, State->EventSystemMemoryRequirement);
+    State->EventState = LinearAllocatorAllocate(&State->SystemsAllocator, State->EventSystemMemoryRequirement);
     EventSystemInitialize(&State->EventSystemMemoryRequirement, State->EventState);
 
     // Logging
     LogCreate(&State->LogSystemMemoryRequirement, 0);
-    State->LogState = LinearAllocatorAllocate(&State->SystemAllocator, State->LogSystemMemoryRequirement);
+    State->LogState = LinearAllocatorAllocate(&State->SystemsAllocator, State->LogSystemMemoryRequirement);
 
     if (!LogCreate(&State->LogSystemMemoryRequirement, State->LogState))
     {
@@ -213,7 +220,7 @@ Bool8 AppCreate(Game* Instance)
     }
 
     InputSystemInitialize(&State->InputSystemMemoryRequirement, 0);
-    State->InputState = LinearAllocatorAllocate(&State->SystemAllocator, State->InputSystemMemoryRequirement);
+    State->InputState = LinearAllocatorAllocate(&State->SystemsAllocator, State->InputSystemMemoryRequirement);
     InputSystemInitialize(&State->InputSystemMemoryRequirement, State->InputState);
 
     EventRegister(EVENT_APP_QUIT, 0, AppOnEvent);
@@ -230,7 +237,7 @@ Bool8 AppCreate(Game* Instance)
     EventRegister(EVENT_DEBUG1, 0, EventOnDebugEvent);
 
     PlatformSystemStartup(&State->PlatformSystemMemoryRequirement, 0, 0, 0, 0, 0, 0);
-    State->PlatformState = LinearAllocatorAllocate(&State->SystemAllocator, State->PlatformSystemMemoryRequirement);
+    State->PlatformState = LinearAllocatorAllocate(&State->SystemsAllocator, State->PlatformSystemMemoryRequirement);
     if (!PlatformSystemStartup(
         &State->PlatformSystemMemoryRequirement,
         State->PlatformState, 
@@ -249,7 +256,7 @@ Bool8 AppCreate(Game* Instance)
     ResourceSysConfig.MaxLoaderCount = 32;
 
     ResourceSystemInitialize(&State->ResourceSystemMemoryRequirement, 0, ResourceSysConfig);
-    State->ResourceState = LinearAllocatorAllocate(&State->SystemAllocator, State->ResourceSystemMemoryRequirement);
+    State->ResourceState = LinearAllocatorAllocate(&State->SystemsAllocator, State->ResourceSystemMemoryRequirement);
 
     if (!ResourceSystemInitialize(&State->ResourceSystemMemoryRequirement, State->ResourceState, ResourceSysConfig)) {
         FLFATAL("Failed to initialize Resource system. Application cannot continue.");
@@ -263,7 +270,7 @@ Bool8 AppCreate(Game* Instance)
     ShaderSysConfig.MaxGlobalTextures = 31;
     ShaderSysConfig.MaxInstanceTextures = 31;
     ShaderSystemInitialize(&State->ShaderSystemMemoryRequirement, 0, ShaderSysConfig);
-    State->ShaderState = LinearAllocatorAllocate(&State->SystemAllocator, State->ShaderSystemMemoryRequirement);
+    State->ShaderState = LinearAllocatorAllocate(&State->SystemsAllocator, State->ShaderSystemMemoryRequirement);
     if (!ShaderSystemInitialize(&State->ShaderSystemMemoryRequirement, State->ShaderState, ShaderSysConfig)) {
         FLFATAL("Failed to initialize shader system. Aborting application.");
         return false;
@@ -271,7 +278,7 @@ Bool8 AppCreate(Game* Instance)
     
     // Crystal system
     CrystalInitialize(&State->CrystalSystemMemoryRequirement, 0, 0);
-    State->CrystalState = LinearAllocatorAllocate(&State->SystemAllocator, State->CrystalSystemMemoryRequirement);
+    State->CrystalState = LinearAllocatorAllocate(&State->SystemsAllocator, State->CrystalSystemMemoryRequirement);
     if (!CrystalInitialize(&State->CrystalSystemMemoryRequirement, State->CrystalState, Instance->Config.Name)) {
         FLFATAL("Failed to initialize crystal system. Aborting application.");
         return false;
@@ -316,7 +323,7 @@ Bool8 AppCreate(Game* Instance)
     }
 
     JobSystemInitialize(&State->JobSystemMemoryRequirement, 0, 0, 0);
-    State->JobState = LinearAllocatorAllocate(&State->SystemAllocator, State->JobSystemMemoryRequirement);
+    State->JobState = LinearAllocatorAllocate(&State->SystemsAllocator, State->JobSystemMemoryRequirement);
     if (!JobSystemInitialize(&State->JobSystemMemoryRequirement, State->JobState, ThreadCount, JobThreadTypes)) {
         FLFATAL("Failed to initialize job system. Aborting application.");
         return false;
@@ -327,7 +334,7 @@ Bool8 AppCreate(Game* Instance)
     TextureSysConfig.MaxTextureCount = 65536;
 
     TextureSystemInitialize(&State->TextureSystemMemoryRequirement, 0, TextureSysConfig);
-    State->TextureState = LinearAllocatorAllocate(&State->SystemAllocator, State->TextureSystemMemoryRequirement);
+    State->TextureState = LinearAllocatorAllocate(&State->SystemsAllocator, State->TextureSystemMemoryRequirement);
 
     if (!TextureSystemInitialize(&State->TextureSystemMemoryRequirement, State->TextureState, TextureSysConfig)) {
         FLFATAL("Failed to initialize texture system. Application cannot continue.");
@@ -339,7 +346,7 @@ Bool8 AppCreate(Game* Instance)
     MaterialSysConfig.MaxMaterialCount = 4096;
 
     MaterialSystemInitialize(&State->MaterialSystemMemoryRequirement, 0, MaterialSysConfig);
-    State->MaterialState = LinearAllocatorAllocate(&State->SystemAllocator, State->MaterialSystemMemoryRequirement);
+    State->MaterialState = LinearAllocatorAllocate(&State->SystemsAllocator, State->MaterialSystemMemoryRequirement);
 
     if (!MaterialSystemInitialize(&State->MaterialSystemMemoryRequirement, State->MaterialState, MaterialSysConfig)) {
         FLFATAL("Failed to initialize material system. Application cannot continue.");
@@ -351,19 +358,41 @@ Bool8 AppCreate(Game* Instance)
     GeometrySysConfig.MaxGeometryCount = 4096;
 
     GeometrySystemInitialize(&State->GeometrySystemMemoryRequirement, 0, GeometrySysConfig);
-    State->GeometryState = LinearAllocatorAllocate(&State->SystemAllocator, State->GeometrySystemMemoryRequirement);
+    State->GeometryState = LinearAllocatorAllocate(&State->SystemsAllocator, State->GeometrySystemMemoryRequirement);
 
     if (!GeometrySystemInitialize(&State->GeometrySystemMemoryRequirement, State->GeometryState, GeometrySysConfig)) {
         FLFATAL("Failed to initialize geometry system. Application cannot continue.");
         return false;
     }
 
+    // Font system.
+    FontSystemConfig FontSysConfig;
+    FontSysConfig.AutoRelease = false;
+    FontSysConfig.DefaultBitmapFontCount = 1;
+
+    BitmapFontConfig BmpFontConfig = {};
+    // Inter48px NotoSans48px
+    BmpFontConfig.Name = "Inter 48px";
+    BmpFontConfig.ResourceName = "Inter48px";
+    BmpFontConfig.Size = 21;
+    FontSysConfig.BitmapFontConfigs = &BmpFontConfig;
+
+    FontSysConfig.DefaultSystemFontCount = 0;
+    FontSysConfig.SystemFontConfigs = 0;
+    FontSysConfig.MaxBitmapFontCount = 101;
+    FontSysConfig.MaxSystemFontCount = 101;
+    FontSystemInitialize(&State->FontSystemMemoryRequirement, 0, &FontSysConfig);
+    State->FontState = LinearAllocatorAllocate(&State->SystemsAllocator, State->FontSystemMemoryRequirement);
+    if (!FontSystemInitialize(&State->FontSystemMemoryRequirement, State->FontState, &FontSysConfig)) {
+        FLFATAL("Failed to initialize font system. Application cannot continue.");
+        return false;
+    }
 
     // Camera
     CameraSystemConfig CameraSysConfig;
     CameraSysConfig.MaxCameraCount = 64;
     CameraSystemInitialize(&State->CameraSystemMemoryRequirement, 0, CameraSysConfig);
-    State->CameraState = LinearAllocatorAllocate(&State->SystemAllocator, State->CameraSystemMemoryRequirement);
+    State->CameraState = LinearAllocatorAllocate(&State->SystemsAllocator, State->CameraSystemMemoryRequirement);
     if (!CameraSystemInitialize(&State->CameraSystemMemoryRequirement, State->CameraState, CameraSysConfig)) {
         FLFATAL("Failed to initialize camera system. Application cannot continue.");
         return false;
@@ -372,7 +401,7 @@ Bool8 AppCreate(Game* Instance)
     RenderViewSystemConfig RenderViewSysConfig = {0};
     RenderViewSysConfig.MaxViewCount = 251;
     RenderViewSystemInitialize(&State->RendererViewSystemMemoryRequirement, 0, RenderViewSysConfig);
-    State->RendererViewState = LinearAllocatorAllocate(&State->SystemAllocator, State->RendererViewSystemMemoryRequirement);
+    State->RendererViewState = LinearAllocatorAllocate(&State->SystemsAllocator, State->RendererViewSystemMemoryRequirement);
     if (!RenderViewSystemInitialize(&State->RendererViewSystemMemoryRequirement, State->RendererViewState, RenderViewSysConfig)) {
         FLFATAL("Failed to initialize render view system. Aborting application.");
         return false;
@@ -425,6 +454,14 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // TODO: temp
+
+    // Create test ui text objects
+    if (!UITextCreate(UI_TEXT_TYPE_BITMAP, "Inter 48px", 21, "Some test text 123,\n\tyo!", &State->TestText)) {
+        FLERROR("Failed to load basic ui bitmap text.");
+        return false;
+    }
+    UITextSetPosition(&State->TestText, Vec3Create(50, 100, 0));
+
     // Skybox
     TextureMap* CubeMap = &State->Skybox.CubeMap;
     CubeMap->FilterMagnify = CubeMap->FilterMinify = TEXTURE_FILTER_MODE_LINEAR;
@@ -663,7 +700,20 @@ Bool8 AppRun()
                 }
             
                 // UI
-                MeshPacketData UIMeshData = {0};
+                // Update the bitmap text with camera position. NOTE: just using the default camera for now.
+                Camera* WorldCamera = CameraSystemGetDefault();
+                Vec3 Position = CameraPositionGet(WorldCamera);
+                Vec3 EulerRotation = CameraRotationEulerGet(WorldCamera);
+
+                char TextBuffer[256];
+                StringFormat(
+                    TextBuffer,
+                    "Camera Position: [%.3f, %.3f, %.3f]\nCamera Rotation: [%.3f, %.3f, %.3f]",
+                    Position.x, Position.y, Position.z,
+                    RadiansToDegrees(EulerRotation.x), RadiansToDegrees(EulerRotation.y), RadiansToDegrees(EulerRotation.z));
+                UITextSetText(&State->TestText, TextBuffer);
+
+                UIPacketData UIPacket = {};
                
                 UInt32 UIMeshCount = 0;
                 Mesh* UIMeshes[10];
@@ -676,13 +726,17 @@ Bool8 AppRun()
                     }
                 }
 
-                UIMeshData.MeshCount = UIMeshCount;
-                UIMeshData.Meshes = UIMeshes;
-
-                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIMeshData, &Packet.Views[2])) {
+                UIPacket.MeshData.MeshCount = UIMeshCount;
+                UIPacket.MeshData.Meshes = UIMeshes;
+                UIPacket.TextCount = 1;
+                UIText* Texts[1];
+                Texts[0] = &State->TestText;
+                UIPacket.Texts = Texts;
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIPacket, &Packet.Views[2])) {
                     FLERROR("Failed to build packet for view 'UI'.");
                     return false;
                 }
+
                 // TODO: end temp
             
                 CrystalDrawFrame(&Packet);
@@ -726,6 +780,13 @@ Bool8 AppRun()
 
     State->IsRunning = false;
 
+    // TODO: Temp
+    // TODO: implement skybox destroy.
+    CrystalTextureMapReleaseResources(&State->Skybox.CubeMap);
+    // Destroy ui texts
+    UITextDestroy(&State->TestText);
+    // TODO: end temp
+
     EventUnregister(EVENT_APP_QUIT, 0, AppOnEvent);
 
     EventUnregister(EVENT_KEY_DOWN, 0, AppOnKeyEvent);
@@ -741,6 +802,8 @@ Bool8 AppRun()
 
     InputSystemShutdown(State->InputState);
 
+    FontSystemShutdown(State->FontState);
+
     GeometrySystemShutdown(State->GeometryState);
 
     MaterialSystemShutdown(State->MaterialState);
@@ -748,12 +811,6 @@ Bool8 AppRun()
     TextureSystemShutdown(State->TextureState);
 
     ShaderSystemShutdown(State->ShaderState);
-
-
-    // TODO: Temp
-    // TODO: implement skybox destroy.
-    CrystalTextureMapReleaseResources(&State->Skybox.CubeMap);
-    // TODO: end temp
 
     RenderViewSystemShutdown(State->RendererViewState);
 

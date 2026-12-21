@@ -399,7 +399,7 @@ typedef struct CrystalBackend {
      * @param Shader A pointer to the shader.
      * @param Uniform A constant pointer to the uniform.
      * @param Value A pointer to the value to be set.
-     * @return b8 True on success; otherwise false.
+     * @return Bool8 True on success; otherwise false.
      */
     Bool8 (*ShaderSetUniform)(struct Shader* Shader, struct ShaderUniform* Uniform, const void* Value);
 
@@ -766,6 +766,14 @@ typedef struct MeshPacketData {
     UInt32 MeshCount;
     Mesh** Meshes;
 } MeshPacketData;
+
+struct UIText;
+typedef struct UIPacketData {
+    MeshPacketData MeshData;
+    // TODO: temp
+    UInt32 TextCount;
+    struct UIText** Texts;
+} UIPacketData;
 
 typedef struct SkyboxPacketData {
     Skybox* Skybox;

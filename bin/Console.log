@@ -6,6 +6,7 @@
 [TRACE]: Loader registered
 [TRACE]: Loader registered
 [TRACE]: Loader registered
+[TRACE]: Loader registered
 [INFO]:  Resource system initialized with base path '../Assets'
 [DEBUG]: Required Extensions:
 [DEBUG]: VK_KHR_surface
@@ -62,51 +63,52 @@
 [DEBUG]: Graphics pipeline created
 [INFO]:  16 processor cores detected.
 [TRACE]: Available threads: 15
-[DEBUG]: Main thread id is: 0x87b0
+[DEBUG]: Main thread id is: 0x86fc
 [DEBUG]: Spawning 15 job threads.
-[DEBUG]: Starting process on thread id: 0x8378
-[DEBUG]: Starting process on thread id: 0x4d50
-[DEBUG]: Starting process on thread id: 0x38a0
-[DEBUG]: Starting process on thread id: 0x8738
-[TRACE]: Starting job thread #0 (id=0x8378, type=0xe).
-[DEBUG]: Starting process on thread id: 0x4a18
-[TRACE]: Starting job thread #1 (id=0x4d50, type=0x2).
-[DEBUG]: Starting process on thread id: 0x20c0
-[TRACE]: Starting job thread #2 (id=0x38a0, type=0x2).
-[DEBUG]: Starting process on thread id: 0x57c4
-[TRACE]: Starting job thread #3 (id=0x8738, type=0x2).
-[DEBUG]: Starting process on thread id: 0x8088
-[TRACE]: Starting job thread #4 (id=0x4a18, type=0x2).
-[TRACE]: Starting job thread #5 (id=0x20c0, type=0x2).
-[DEBUG]: Starting process on thread id: 0x45f0
-[DEBUG]: Starting process on thread id: 0x4f5c
-[TRACE]: Starting job thread #6 (id=0x57c4, type=0x2).
-[TRACE]: Starting job thread #7 (id=0x8088, type=0x2).
-[DEBUG]: Starting process on thread id: 0x7d5c
-[TRACE]: Starting job thread #8 (id=0x45f0, type=0x2).
-[DEBUG]: Starting process on thread id: 0x6e44
-[TRACE]: Starting job thread #10 (id=0x7d5c, type=0x2).
-[TRACE]: Starting job thread #9 (id=0x4f5c, type=0x2).
-[DEBUG]: Starting process on thread id: 0x8430
-[DEBUG]: Starting process on thread id: 0x2cbc
-[TRACE]: Starting job thread #11 (id=0x6e44, type=0x2).
-[DEBUG]: Starting process on thread id: 0x5570
-[TRACE]: Starting job thread #12 (id=0x8430, type=0x2).
-[TRACE]: Starting job thread #13 (id=0x2cbc, type=0x2).
-[TRACE]: Starting job thread #14 (id=0x5570, type=0x2).
+[DEBUG]: Starting process on thread id: 0x8710
+[DEBUG]: Starting process on thread id: 0x7408
+[DEBUG]: Starting process on thread id: 0x7460
+[TRACE]: Starting job thread #0 (id=0x8710, type=0xe).
+[DEBUG]: Starting process on thread id: 0x2618
+[TRACE]: Starting job thread #1 (id=0x7408, type=0x2).
+[DEBUG]: Starting process on thread id: 0xc8c
+[TRACE]: Starting job thread #2 (id=0x7460, type=0x2).
+[DEBUG]: Starting process on thread id: 0x5924
+[TRACE]: Starting job thread #3 (id=0x2618, type=0x2).
+[DEBUG]: Starting process on thread id: 0x7bfc
+[TRACE]: Starting job thread #4 (id=0xc8c, type=0x2).
+[DEBUG]: Starting process on thread id: 0x5200
+[TRACE]: Starting job thread #5 (id=0x5924, type=0x2).
+[DEBUG]: Starting process on thread id: 0x870c
+[TRACE]: Starting job thread #6 (id=0x7bfc, type=0x2).
+[DEBUG]: Starting process on thread id: 0x6eb0
+[TRACE]: Starting job thread #7 (id=0x5200, type=0x2).
+[DEBUG]: Starting process on thread id: 0x22bc
+[DEBUG]: Starting process on thread id: 0x7e40
+[TRACE]: Starting job thread #8 (id=0x870c, type=0x2).
+[TRACE]: Starting job thread #9 (id=0x6eb0, type=0x2).
+[DEBUG]: Starting process on thread id: 0x5fd0
+[DEBUG]: Starting process on thread id: 0x4840
+[TRACE]: Starting job thread #10 (id=0x22bc, type=0x2).
+[DEBUG]: Starting process on thread id: 0x2fd0
+[TRACE]: Starting job thread #11 (id=0x7e40, type=0x2).
+[TRACE]: Starting job thread #12 (id=0x5fd0, type=0x2).
+[TRACE]: Starting job thread #13 (id=0x4840, type=0x2).
+[TRACE]: Starting job thread #14 (id=0x2fd0, type=0x2).
+[TRACE]: Job queued.
 [TRACE]: Job queued.
 [DEBUG]: GameInitialized() called!
 [DEBUG]: System memory use (Tagged):
   UNKNOWN         : 0.00 Bytes
-  ARRAY           : 2.06 KiB
+  ARRAY           : 32.89 KiB
   VECTOR          : 1.77 KiB
   HASHTABLE       : 6.00 KiB
   DICT            : 0.00 Bytes
   RING_QUEUE      : 192.00 KiB
   BST             : 0.00 Bytes
-  STRING          : 545.00 Bytes
-  APPLICATION     : 3.02 KiB
-  JOB             : 704.00 Bytes
+  STRING          : 612.00 Bytes
+  APPLICATION     : 3.28 KiB
+  JOB             : 1.38 KiB
   TEXTURE         : 1.83 KiB
   SHADER          : 0.00 Bytes
   MATERIAL_INST   : 0.00 Bytes
@@ -116,55 +118,33 @@
   ENTITY          : 0.00 Bytes
   ENTITY_NODE     : 0.00 Bytes
   SCENE           : 0.00 Bytes
-  RESOURCE        : 0.00 Bytes
+  RESOURCE        : 384.00 Bytes
   VULKAN          : 19.25 MiB
   VULKAN_EXT      : 0.00 Bytes
   DIRECT3D        : 0.00 Bytes
   OPENGL          : 0.00 Bytes
-  GPU_LOCAL       : 105.58 MiB
+  GPU_LOCAL       : 105.59 MiB
   BITMAP_FONT     : 0.00 Bytes
   SYSTEM_FONT     : 0.00 Bytes
   LINEAR_ALLOCATOR: 64.00 MiB
-Total memory usage: 87.07MiB of 2.00GiB (0.04%)
+Total memory usage: 87.10MiB of 2.00GiB (0.04%)
 
 [TRACE]: Assigning job to thread: 0
+[TRACE]: Assigning job to thread: 1
 [TRACE]: Successfully loaded texture 'Amethyst'.
+[TRACE]: Successfully loaded texture 'Inter48px_0'.
 [DEBUG]: Elected depth attachment format: 126
 [DEBUG]: Swapchain created successfuly.
 [DEBUG]: Vulkan command buffers created successfully.
 [DEBUG]: Resized, booting...
-[DEBUG]: System memory use (Tagged):
-  UNKNOWN         : 0.00 Bytes
-  ARRAY           : 2.06 KiB
-  VECTOR          : 1.77 KiB
-  HASHTABLE       : 6.00 KiB
-  DICT            : 0.00 Bytes
-  RING_QUEUE      : 192.00 KiB
-  BST             : 0.00 Bytes
-  STRING          : 1.47 KiB
-  APPLICATION     : 3.02 KiB
-  JOB             : 0.00 Bytes
-  TEXTURE         : 2.20 KiB
-  SHADER          : 0.00 Bytes
-  MATERIAL_INST   : 0.00 Bytes
-  RENDERER        : 3.56 MiB
-  GAME            : 16.00 Bytes
-  TRANSFORM       : 0.00 Bytes
-  ENTITY          : 0.00 Bytes
-  ENTITY_NODE     : 0.00 Bytes
-  SCENE           : 0.00 Bytes
-  RESOURCE        : 0.00 Bytes
-  VULKAN          : 19.30 MiB
-  VULKAN_EXT      : 0.00 Bytes
-  DIRECT3D        : 0.00 Bytes
-  OPENGL          : 0.00 Bytes
-  GPU_LOCAL       : 106.08 MiB
-  BITMAP_FONT     : 0.00 Bytes
-  SYSTEM_FONT     : 0.00 Bytes
-  LINEAR_ALLOCATOR: 64.00 MiB
-Total memory usage: 87.12MiB of 2.00GiB (0.04)
-
-[DEBUG]: Allocations: 2006 (0 this frame)
+[DEBUG]: Elected depth attachment format: 126
+[DEBUG]: Swapchain created successfuly.
+[DEBUG]: Vulkan command buffers created successfully.
+[DEBUG]: Resized, booting...
+[DEBUG]: Elected depth attachment format: 126
+[DEBUG]: Swapchain created successfuly.
+[DEBUG]: Vulkan command buffers created successfully.
+[DEBUG]: Resized, booting...
 [DEBUG]: Event Code APP_QUIT Recieved, Shutting Down.
 [DEBUG]: Destroying Vulkan device
 [DEBUG]: Destroying command pools...

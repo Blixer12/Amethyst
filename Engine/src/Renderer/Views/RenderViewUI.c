@@ -6,16 +6,22 @@
 #include "Math/FMath.h"
 #include "Math/Transform.h"
 #include "Containers/Vector.h"
+#include "Renderer/CrystalDef.inl"
 #include "Systems/MaterialSystem.h"
 #include "Systems/ShaderSystem.h"
 #include "Renderer/CrystalFrontend.h"
+#include "Resources/UIText.h"
 
 typedef struct RenderViewUIInternalData {
     UInt32 ShaderID;
+    Shader* Shader;
     Float32 NearClip;
     Float32 FarClip;
     Mat4 ProjectionMatrix;
     Mat4 ViewMatrix;
+    UInt16 DiffuseMapLocation;
+    UInt16 DiffuseColorLocation;
+    UInt16 ModelLocation;
     // UInt32 RenderMode;
 } RenderViewUIInternalData;
 
@@ -27,7 +33,10 @@ Bool8 RenderViewUIOnCreate(struct RenderView* Self) {
         // Get either the custom shader override or the defined default.
         const char* ShaderName = Self->CustomShaderName ? Self->CustomShaderName : BuiltinShaderNameUI;
         Data->ShaderID = ShaderSystemGetID(ShaderName);
-
+        Data->Shader = ShaderSystemGetByID(Data->ShaderID);
+        Data->DiffuseMapLocation = ShaderSystemUniformIndex(Data->Shader, "DiffuseTexture");
+        Data->DiffuseColorLocation = ShaderSystemUniformIndex(Data->Shader, "DiffuseColor");
+        Data->ModelLocation = ShaderSystemUniformIndex(Data->Shader, "Model");
         // TODO: Set from configuration.
         Data->NearClip = -100.0f;
         Data->FarClip = 100.0f;
@@ -73,7 +82,7 @@ Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, void* Data, struc
         return false;
     }
 
-    MeshPacketData* MeshData = (MeshPacketData*)Data;
+    UIPacketData* PacketData = (UIPacketData*)Data;
     RenderViewUIInternalData* InternalData = (RenderViewUIInternalData*)Self->InternalData;
 
     // TODO: This needs to stop, prob should get somewhere else
@@ -84,10 +93,13 @@ Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, void* Data, struc
     Packet->ProjectionMatrix = InternalData->ProjectionMatrix;
     Packet->ViewMatrix = InternalData->ViewMatrix;
 
+    // TODO: temp set extended data to the test text objects for now.
+    Packet->ExtendedData = Data;
+
     // Obtain all geometries from the current scene.
     // Iterate all meshes and add them to the packet's geometries collection
-    for (UInt32 i = 0; i < MeshData->MeshCount; ++i) {
-        Mesh* MeshPtr = MeshData->Meshes[i];
+    for (UInt32 i = 0; i < PacketData->MeshData.MeshCount; ++i) {
+        Mesh* MeshPtr = PacketData->MeshData.Meshes[i];
         for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
             GeometryRenderData RenderData;
             RenderData.Geometry = MeshPtr->Geometries[j];
@@ -156,6 +168,38 @@ Bool8 RenderViewUIOnRender(const struct RenderView* Self, const struct RenderVie
 
             // Draw it.
             CrystalDrawGeometry(&Packet->Geometries[i]);
+        }
+
+        // Draw bitmap text
+        UIPacketData* PacketData = (UIPacketData*)Packet->ExtendedData;  // array of texts
+        for (UInt32 i = 0; i < PacketData->TextCount; ++i) {
+            UIText* Text = PacketData->Texts[i];
+            ShaderSystemBindInstance(Text->InstanceID);
+
+            if (!ShaderSystemUniformSetByIndex(Data->DiffuseMapLocation, &Text->Font->Atlas)) {
+                FLERROR("Failed to apply bitmap font diffuse map uniform.");
+                return false;
+            }
+
+            // TODO: font colour.
+            static Vec4 WhiteColor = (Vec4){.r = 1.0f, .g = 1.0f, .b = 1.0f, .a = 1.0f};  // white
+            if (!ShaderSystemUniformSetByIndex(Data->DiffuseColorLocation, &WhiteColor)) {
+                FLERROR("Failed to apply bitmap font diffuse colour uniform.");
+                return false;
+            }
+            Bool8 NeedsUpdate = Text->RenderFrameNumber != FrameNumber;
+            ShaderSystemApplyInstance(NeedsUpdate);
+
+            // Sync the frame number.
+            Text->RenderFrameNumber = FrameNumber;
+
+            // Apply the locals
+            Mat4 Model = TransformGetWorld(&Text->Transform);
+            if(!ShaderSystemUniformSetByIndex(Data->ModelLocation, &Model)) {
+                FLERROR("Failed to apply model matrix for text");
+            }
+
+            UITextDraw(Text);
         }
 
         if (!CrystalRenderpassEnd(Renderpass)) {

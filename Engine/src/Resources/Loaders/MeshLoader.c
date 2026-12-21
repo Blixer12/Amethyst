@@ -288,7 +288,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
     MeshGroupData* Groups = VectorReserve(MeshGroupData, 4);
 
     char MaterialFileName[512] = "";
-    // b8 hit_name = false;
+    // Bool8 hit_name = false;
 
     char Name[512];
     FMZeroMemory(Name, sizeof(char) * 512);

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Defines.h"
 #include "Renderer/CrystalDef.inl"
 
 Bool8 RenderViewUIOnCreate(struct RenderView* Self);

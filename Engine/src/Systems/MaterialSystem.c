@@ -5,7 +5,7 @@
 
 #include "Containers/Hashtable.h"
 
-#include "Defines.h"
+
 #include "Math/FMath.h"
 
 #include "Renderer/CrystalFrontend.h"
