@@ -135,13 +135,13 @@ typedef enum SystemEventCode {
 
     /** @brief Mouse button pressed.
      * Context usage:
-     * UInt16 Button = Data.Data.UIn16[0];
+     * UInt16 Button = Data.Data.UInt16[0];
      */
     EVENT_MOUSE_DOWN   = 0x04,
 
     /** @brief Mouse button released.
      * Context usage:
-     * UInt16 button = Data.Data.UIn16[0];
+     * UInt16 button = Data.Data.UInt16[0];
      */
     EVENT_MOUSE_UP     = 0x05,
 

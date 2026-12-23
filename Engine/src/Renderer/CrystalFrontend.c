@@ -283,7 +283,7 @@ void CrystalTextureCreateWriteable(Texture* Texture) {
     StatePtr->Backend.TextureCreateWriteable(Texture);
 }
 
-void CrystalTextureCreateWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels) {
+void CrystalTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels) {
     StatePtr->Backend.TextureWriteData(Texture, Offset, Size, Pixels);
 }
 

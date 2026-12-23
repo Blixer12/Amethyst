@@ -11,6 +11,7 @@
 #include "Resources/Loaders/ShaderLoader.h"
 #include "Resources/Loaders/MeshLoader.h"
 #include "Resources/Loaders/BitmapFontLoader.h"
+#include "Resources/Loaders/SystemFontLoader.h"
 
 typedef struct ResourceSystemState {
     ResourceSystemConfig Config;
@@ -54,6 +55,7 @@ Bool8 ResourceSystemInitialize(UInt64* MemoryRequirement, void* State, ResourceS
     ResourceSystemRegisterLoader(ShaderResourceLoaderCreate());
     ResourceSystemRegisterLoader(MeshResourceLoaderCreate());
     ResourceSystemRegisterLoader(BitmapFontResourceLoaderCreate());
+    ResourceSystemRegisterLoader(SystemFontResourceLoaderCreate());
     
     FLINFO("Resource system initialized with base path '%s'", Config.AssetBasePath);
 

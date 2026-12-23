@@ -296,7 +296,7 @@ FAPI Bool8 StringToBool(char* String, Bool8* Boolean);
 
 /**
  * @brief Splits the given string by the delimiter provided and stores in the
- * provided darray. Optionally trims each entry. NOTE: A string allocation
+ * provided vector. Optionally trims each entry. NOTE: A string allocation
  * occurs for each entry, and must be freed by the caller.
  *
  * @param String The string to be split.

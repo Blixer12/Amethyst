@@ -18,10 +18,20 @@
     "terminal.integrated.drawBoldTextInBrightColors": true,
 
     /* --- Debug Console Typography & Layout Tweaks --- */
-    "debug.console.fontFamily": "Consolas",
+    "debug.console.fontFamily": "'Roboto Mono', 'Noto Sans Mono', Consolas",
     "debug.console.fontSize": 14,
     "debug.console.lineHeight": 20,
     "debug.console.wordWrap": true,
+
+    /* Console Font */
+    "terminal.integrated.fontFamily": "'Roboto Mono', 'Noto Sans Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace",
+    "terminal.integrated.fontSize": 14,
+    "terminal.integrated.lineHeight": 1.15,
+
+    /* Editor Font */
+    "editor.fontFamily": "'Roboto Mono', 'Noto Sans Mono', 'Cascadia Mono', Consolas, monospace",
+    "editor.fontSize": 14,
+    "editor.fontLigatures": false,
 
     /* --- Debug Pipeline Behaviors --- */
     "debug.internalConsoleOptions": "neverOpen",
@@ -38,17 +48,17 @@
     "todohighlight.keywords": [
         {
             "text": "TODO:",
-            "color": "#00FFFF",
+            "color": "#5BFFFF",
             "backgroundColor": "rgba(0,0,0,0)"
         },
         {
             "text": "HACK:",
-            "color": "#ff5b5b",
+            "color": "#FF5B5B",
             "backgroundColor": "rgba(0,0,0,0)"
         },
         {
             "text": "NOTE:",
-            "color": "#00FF00",
+            "color": "#5BFF5B",
             "backgroundColor": "rgba(0,0,0,0)"
         }
     ],

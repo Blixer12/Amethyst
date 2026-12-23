@@ -255,6 +255,14 @@ Bool8 TextureSystemResize(Texture* Texture, UInt32 Width, UInt32 Height, Bool8 R
     return false;
 }
 
+Bool8 TextureSystemWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, void* Data) {
+    if (Texture) {
+        CrystalTextureWriteData(Texture, Offset, Size, Data);
+        return true;
+    }
+
+    return false;
+}
 
 #define ReturnTexturePtrOrNullptr(Texture, FunctionName)                                             \
     if (StatePtr) {                                                                                  \

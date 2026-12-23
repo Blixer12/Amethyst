@@ -100,6 +100,7 @@ typedef struct AppState {
 
     Mesh UIMeshes[10];
     UIText TestText;
+    UIText TestSysText;
 } AppState;
 
 static AppState* State;
@@ -377,8 +378,14 @@ Bool8 AppCreate(Game* Instance)
     BmpFontConfig.Size = 21;
     FontSysConfig.BitmapFontConfigs = &BmpFontConfig;
 
-    FontSysConfig.DefaultSystemFontCount = 0;
-    FontSysConfig.SystemFontConfigs = 0;
+    SystemFontConfig SysFontConfig;
+    SysFontConfig.DefaultSize = 20;
+    SysFontConfig.Name = "Noto Sans";
+    SysFontConfig.ResourceName = "NotoSansCJK";
+
+    FontSysConfig.DefaultSystemFontCount = 1;
+    FontSysConfig.SystemFontConfigs = &SysFontConfig;
+
     FontSysConfig.MaxBitmapFontCount = 101;
     FontSysConfig.MaxSystemFontCount = 101;
     FontSystemInitialize(&State->FontSystemMemoryRequirement, 0, &FontSysConfig);
@@ -456,11 +463,17 @@ Bool8 AppCreate(Game* Instance)
     // TODO: temp
 
     // Create test ui text objects
-    if (!UITextCreate(UI_TEXT_TYPE_BITMAP, "Inter 48px", 21, "Some test text 123,\n\tyo!", &State->TestText)) {
+    if (!UITextCreate(UI_TEXT_TYPE_BITMAP, "Inter 48px", 14, "Some test text 123,\n\tyo!", &State->TestText)) {
         FLERROR("Failed to load basic ui bitmap text.");
         return false;
     }
     UITextSetPosition(&State->TestText, Vec3Create(50, 100, 0));
+
+    if(!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 64, "Hello!\nこんにちは、", &State->TestSysText)) {
+        FLERROR("Failed to load basic ui system text.");
+        return false;
+    }
+    UITextSetPosition(&State->TestSysText, Vec3Create(50, 300, 0));
 
     // Skybox
     TextureMap* CubeMap = &State->Skybox.CubeMap;
@@ -728,9 +741,10 @@ Bool8 AppRun()
 
                 UIPacket.MeshData.MeshCount = UIMeshCount;
                 UIPacket.MeshData.Meshes = UIMeshes;
-                UIPacket.TextCount = 1;
-                UIText* Texts[1];
+                UIPacket.TextCount = 2;
+                UIText* Texts[2];
                 Texts[0] = &State->TestText;
+                Texts[1] = &State->TestSysText;
                 UIPacket.Texts = Texts;
                 if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIPacket, &Packet.Views[2])) {
                     FLERROR("Failed to build packet for view 'UI'.");
@@ -785,6 +799,7 @@ Bool8 AppRun()
     CrystalTextureMapReleaseResources(&State->Skybox.CubeMap);
     // Destroy ui texts
     UITextDestroy(&State->TestText);
+    UITextDestroy(&State->TestSysText);
     // TODO: end temp
 
     EventUnregister(EVENT_APP_QUIT, 0, AppOnEvent);

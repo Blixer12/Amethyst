@@ -508,7 +508,7 @@ void StringCleanupSplitArray(char** StringVector) {
             FMFree(StringVector[i], sizeof(char) * (Length + 1), MEMORY_TAG_STRING);
         }
 
-        // Clear the darray
+        // Clear the vector
         VectorClear(StringVector);
     }
 }

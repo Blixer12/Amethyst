@@ -28,8 +28,8 @@ static Bool8 ImportFntFile(FileHandle* FntFile, const char* OutABFFilename, Bitm
 static Bool8 ReadABFFile(FileHandle* ABFFile, BitmapFontResourceData* Data);
 static Bool8 WriteABFFile(const char* Path, BitmapFontResourceData* Data);
 
-Bool8 BitmapFontLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Params, Resource* OutResource) {
-    (void)Params;
+Bool8 BitmapFontLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* OutResource) {
+    (void)Parameters;
     if (!Self || !Name || !OutResource) {
         return false;
     }

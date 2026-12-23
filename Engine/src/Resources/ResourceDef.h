@@ -31,6 +31,8 @@ typedef enum ResourceType {
     RESOURCE_TYPE_MESH,
     /** @brief Bitmap font resource type. */
     RESOURCE_TYPE_BITMAP_FONT,
+    /** @brief System font resource type. */
+    RESOURCE_TYPE_SYSTEM_FONT,
      /** @brief Custom resource type. Used by loaders outside the core engine. (e.g plugin data) */
     RESOURCE_TYPE_CUSTOM
 } ResourceType;
@@ -259,6 +261,17 @@ typedef struct BitmapFontResourceData {
     UInt32 PageCount;
     BitmapFontPage* Pages;
 } BitmapFontResourceData;
+
+typedef struct SystemFontFace {
+    char Name[256];
+} SystemFontFace;
+
+typedef struct SystemFontResourceData {
+    // Vector
+    SystemFontFace* Fonts;
+    UInt64 BinarySize;
+    void* FontBinary;
+} SystemFontResourceData;
 
 //-----------
 // Materials

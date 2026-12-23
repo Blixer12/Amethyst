@@ -341,7 +341,7 @@ void PlatformConsoleWriteError(const char* Message, UInt8 Color)
 {
     // FATAL,ERROR,WARN,INFO,DEBUG,TRACE
     const char* ColorStrings[] = {"1;31", "0;31", "1;33", "1;37", "1;32", "1;36"};
-    printf("\033[%sm%s\033[0m", ColorStrings[Color], Message);
+    fprintf(stderr, "\033[%sm%s\033[0m", ColorStrings[Color], Message);
 }
 
 Float64 PlatformGetAbsoluteTime()

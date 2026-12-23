@@ -533,12 +533,12 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
         GConfig->Vertices = UniqueVertices;
         GConfig->VertexCount = NewVerticesCount;
 
-        // Take a copy of the indices as a normal, non-darray
+        // Take a copy of the indices as a normal, non-vector
         UInt32* Indices = FMAllocate(sizeof(UInt32) * GConfig->IndexCount, MEMORY_TAG_ARRAY);
         FMCopyMemory(Indices, GConfig->Indices, sizeof(UInt32) * GConfig->IndexCount);
-        // Destroy the darray
+        // Destroy the vector
         VectorDestroy(GConfig->Indices);
-        // Replace with the non-darray version.
+        // Replace with the non-vector version.
         GConfig->Indices = Indices;
         // Also generate tangents here, this way tangents are also stored in the output file.
         GeometryGenerateTangents(GConfig->VertexCount, GConfig->Vertices, GConfig->IndexCount, GConfig->Indices);

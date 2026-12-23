@@ -237,6 +237,7 @@ void RegenerateGeometry(UIText* Text) {
             Float32 TextureMaxX = (Float32)(Glyph->X + Glyph->Width) / Text->Font->AtlasSizeX;
             Float32 TextureMinY = (Float32)Glyph->Y / Text->Font->AtlasSizeY;
             Float32 TextureMaxY = (Float32)(Glyph->Y + Glyph->Height) / Text->Font->AtlasSizeY;
+            // Float32 TrackingOffset = -1.5f;
             // Flip the y axis for system text
             if (Text->Type == UI_TEXT_TYPE_SYSTEM) {
                 TextureMinY = 1.0f - TextureMinY;
@@ -276,7 +277,7 @@ void RegenerateGeometry(UIText* Text) {
                     }
                 }
             }
-            x += Glyph->XAdvance + Kerning;
+            x += (Glyph->XAdvance + Kerning); // + TrackingOffset;
 
         } else {
             FLERROR("Unable to find unknown codepoint. Skipping.");
