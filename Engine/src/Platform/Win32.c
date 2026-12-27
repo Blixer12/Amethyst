@@ -1,6 +1,6 @@
 #include "Platform.h"
 
-//Windows State
+// Windows State
 #if FPLATFORM_WINDOWS
 
     #include "Core/Logger.h"
@@ -460,7 +460,7 @@ LRESULT CALLBACK Win32ProcessMessage(HWND HWindow, UInt32 Message, WPARAM WordPa
             PostQuitMessage(0);
             return 0;
 
-            case WM_SIZE:
+            case WM_SIZE: // Also runs on window creation since you "resize" a window from 0, 0 to something like 1280/730
             {
                 RECT ClientRect;
                 GetClientRect(HWindow, &ClientRect);

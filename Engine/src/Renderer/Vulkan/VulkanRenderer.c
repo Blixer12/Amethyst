@@ -271,12 +271,13 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     const char** RequiredExtensions = VectorCreate(const char*);
     VectorAppend(RequiredExtensions, &VK_KHR_SURFACE_EXTENSION_NAME);
     PlatformGetRequiredExtensions(&RequiredExtensions);
+    UInt32 RequiredExtensionCount = VectorSize(RequiredExtensions);;
 
     #if defined(_DEBUG)
     VectorAppend(RequiredExtensions, &VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+    RequiredExtensionCount = VectorSize(RequiredExtensions);
 
     FLDEBUG("Required Extensions:");
-    UInt32 RequiredExtensionCount = VectorSize(RequiredExtensions);
     for (UInt32 i = 0; i < RequiredExtensionCount; ++i)
     {
         FLDEBUG(RequiredExtensions[i]);
@@ -367,6 +368,10 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         CreateInfo.enabledLayerCount = RequiredValidationLayersCount;
         CreateInfo.ppEnabledLayerNames = RequiredValidationLayers;
 
+    #if FPLATFORM_APPLE == 1
+        CreateInfo.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+    #endif
+
     #if defined(_DEBUG)
         // 2. Chain into pNext to catch errors DURING vkCreateInstance and vkDestroyInstance
         CreateInfo.pNext = &DebugCreateInfo;
@@ -386,9 +391,11 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         if (RequiredValidationLayers) {
             VectorDestroy(RequiredValidationLayers);
         }
+#ifdef _DEBUG
         if (AvailableLayers) {
             VectorDestroy(AvailableLayers);
         }
+#endif
         if (RequiredExtensions) {
             VectorDestroy(RequiredExtensions);
         }

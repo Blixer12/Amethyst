@@ -75,9 +75,9 @@ typedef enum Keys {
     /** @brief The spacebar key. */
     SpaceKey = 0x20,
     /** @brief The prior page/page up key. */
-    PriorKey = 0x21,
+    PageUpKey = 0x21,
     /** @brief The next page/page down key. */
-    NextKey = 0x22,
+    PageDownKey = 0x22,
     /** @brief The end key. */
     EndKey = 0x23,
     /** @brief The home key. */
@@ -97,7 +97,7 @@ typedef enum Keys {
     /** @brief The execute key. */
     ExecuteKey = 0x2B,
     /** @brief The snapshot key. */
-    SnapshotKey = 0x2C,
+    PrintScreenKey = 0x2C,
     /** @brief The insert key. */
     InsertKey = 0x2D,
     /** @brief The delete key. */
@@ -181,9 +181,9 @@ typedef enum Keys {
     ZKey = 0x5A,
 
     /** @brief The left Windows/Super key. */
-    LWinKey = 0x5B,
+    LSuperKey = 0x5B,
     /** @brief The right Windows/Super key. */
-    RWinKey = 0x5C,
+    RSuperKey = 0x5C,
     /** @brief The applications key. */
     AppsKey = 0x5D,
 
@@ -295,9 +295,14 @@ typedef enum Keys {
 
     // --- PUNCTUATION AND SYMBOLS ---
     /** @brief The semicolon key (; / :). */
-    SemicolonKey = 0xBA,
-    /** @brief The plus key (= / +). */
-    PlusKey = 0xBB,
+    SemicolonKey = 0x3B,
+    
+    /** @brief The apostrophe/single-quote key */
+    ApostropheKey = 0xDE,
+    /** @brief An alias for KEY_APOSTROPHE, apostrophe/single-quote key */
+    QuoteKey = ApostropheKey,
+    /** @brief The equal/plus key. */
+    EqualKey = 0xBB,
     /** @brief The comma key (, / <). */
     CommaKey = 0xBC,
     /** @brief The minus key (- / _). */
@@ -311,12 +316,12 @@ typedef enum Keys {
     
     /** @brief The left bracket key ([ / {). */
     LBracketKey = 0xDB,
+    /** @brief The pipe/backslash key */
+    PipeKey = 0xDC,
     /** @brief The backslash key (\ / |). */
-    BackslashKey = 0xDC,
+    BackslashKey = PipeKey,
     /** @brief The right bracket key (] / }). */
     RBracketKey = 0xDD,
-    /** @brief The quote key (' / "). */
-    QuoteKey = 0xDE,
 
     /** @brief Total count of available keys. */
     KeysCount
@@ -440,3 +445,11 @@ void InputProcessMouseMove(Int16 X, Int16 Y);
  * @param WheelDelta The amount of scrolling which occurred on the z axis (mouse wheel)
  */
 void InputProcessMouseWheel(Int8 WheelDelta);
+
+/**
+ * @brief Returns a string representation of the provided key. Ex. "tab" for the tab key.
+ *
+ * @param Key
+ * @return const char*
+ */
+FAPI const char* InputKeycodeString(Keys Key);

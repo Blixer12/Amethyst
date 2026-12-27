@@ -115,11 +115,7 @@ void* FMAllocate(UInt64 Size, MemoryTag Tag) {
 void* FMAllocateAligned(UInt64 Size, UInt16 Alignment, MemoryTag Tag) {
     if (Tag == MEMORY_TAG_UNKNOWN)
     {
-        #if FRELEASE == 1
-        FLFATAL("FMAllocateAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). In a Release build, Untracked allocations are strictly forbidden.");
-        #else
-        FLWARN("FMAllocateAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation");
-        #endif
+        FLWARN("FMAllocateAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). Re-class this allocation");
     }
 
     void* Block = nullptr;
@@ -172,13 +168,8 @@ void FMFree(void* Block, UInt64 Size, MemoryTag Tag) {
 void FMFreeAligned(void* Block, UInt64 Size, UInt16 Alignment, MemoryTag Tag)
 {
     (void)Alignment;
-    if (Tag == MEMORY_TAG_UNKNOWN)
-    {
-        #if FRELEASE == 1
-        FLFATAL("FMFreeAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). In a Release build, Untracked allocations are strictly forbidden.");
-        #else
-        FLWARN("FMFreeAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). We Recommend to Re-tag this allocation");
-        #endif
+    if (Tag == MEMORY_TAG_UNKNOWN) {   
+        FLWARN("FMFreeAligned called with an untracked tag (MEMORY_TAG_UNKNOWN). Re-class this allocation");
     }
 
     //TODO: Memory Allignment

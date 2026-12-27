@@ -1,7 +1,7 @@
 /**
  * @file MeshLoader.h
  * @author Blixer12 ()
- * @brief 
+ * @brief The loader for meshes (like OBJ files)
  * 
  * @version 1.0
  * @date 2026-12-13

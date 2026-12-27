@@ -9,8 +9,7 @@
         "Debug": {
             "preprocessor_definitions": [
                 "_DEBUG",
-                "FDEVELOPMENT=1",
-                "FRELEASE=0"
+                "FDEVELOPMENT=1"
             ],
             "compiler_flags": [
                 "/W4",
@@ -22,8 +21,7 @@
         "Release": {
             "preprocessor_definitions": [
                 "NDEBUG",
-                "FDEVELOPMENT=0",
-                "FRELEASE=1"
+                "FDEVELOPMENT=0"
             ],
             "compiler_flags": [
                 "/O2",

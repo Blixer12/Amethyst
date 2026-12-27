@@ -1,11 +1,12 @@
 #include "App.h"
 #include "GameInstance.h"
 
-#include "Logger.h"
-
 #include "Platform/Platform.h"
 
+#include "Version.h"
+
 #include "Core/Memory.h"
+#include "Core/Logger.h"
 #include "Core/Event.h"
 #include "Core/Input.h"
 #include "Core/Clock.h"
@@ -177,6 +178,9 @@ Bool8 AppCreate(Game* Instance)
         FLFATAL("AppCreate() function was called more than once");
         return false;
     }
+
+    // Report engine version
+    FLINFO("Amethyst Engine version %s Date: %s", FVERSION, FBUILD_DATE);
 
     MemorySystemConfig Config = {0};
     Config.TotalAllocationSize = GIBIBYTES((UInt64)2);
@@ -876,20 +880,12 @@ Bool8 AppOnKeyEvent(UInt16 Code, void* Sender, void* Reciever, EventContext Cont
             // Block anything else from processing this.
             return true;
         
-        } else if (KeyCode == AKey) {
-            // Example on checking for a key
-            // FLDEBUG("Explicit - A key pressed!");
         } else {
-            // FLTRACE("'%c' key pressed in window.", KeyCode);
+            // FLTRACE("'%s' key released in window.", InputKeycodeString(KeyCode));
         }
     } else if (Code == EVENT_KEY_UP) {
-        UInt16 KeyCode = Context.Data.UInt16[0];
-        if (KeyCode == BKey) {
-            // Example on checking for a key
-            // FLDEBUG("Explicit - B key released!");
-        } else {
-            // FLTRACE("'%c' key released in window.", KeyCode);
-        }
+        // UInt16 KeyCode = Context.Data.UInt16[0];
+        // FLTRACE("'%s' key released in window.", InputKeycodeString(KeyCode));
     }
     return false;
 }
@@ -953,5 +949,6 @@ Bool8 AppOnWindowResize(UInt16 Code, void* Sender, void* Reciever, EventContext 
         }
     }
 
+    // Event purposely not handled to allow other listeners to get this.
     return false;
 }

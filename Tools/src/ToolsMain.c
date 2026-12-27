@@ -97,15 +97,14 @@ Int32 ProcessShaders(Int32 ArgumentCount, char** ArgumentVector) {
         return -3;
     }
 
+    char* SdkPath = getenv("VULKAN_SDK");
+    if (!SdkPath) {
+        FLERROR("Environment variable VULKAN_SDK not found. Check your Vulkan installation.");
+        return -4;
+    }
+
     // Starting at third argument. One argument = 1 shader.
     for (UInt32 i = 2; i < (UInt32)ArgumentCount; ++i) {
-
-        char* SdkPath = getenv("VULKAN_SDK");
-        if (!SdkPath) {
-            FLERROR("Environment variable VULKAN_SDK not found. Check your Vulkan installation.");
-            return -4;
-        }
-
         char EndPath[10];
         Int32 Length = StringLength(ArgumentVector[i]);
         StringNcopy(EndPath, ArgumentVector[i] + Length - 9, 9);
@@ -132,7 +131,13 @@ Int32 ProcessShaders(Int32 ArgumentCount, char** ArgumentVector) {
         FLINFO("Processing %s -> %s...", ArgumentVector[i], OutFilename);
 
         char Command[4096];
-        StringFormat(Command, "%s/bin/glslc -fshader-stage=%s %s -o %s", SdkPath, Stage, ArgumentVector[i], OutFilename);
+#ifdef FPLATFORM_WINDOWS
+        StringFormat(Command, "\"\"%s\\bin\\glslc.exe\" -fshader-stage=%s \"%s\" -o \"%s\"\"",
+                     SdkPath, Stage, ArgumentVector[i], OutFilename);
+#else
+        StringFormat(Command, "\"%s/bin/glslc\" -fshader-stage=%s \"%s\" -o \"%s\"",
+                     SdkPath, Stage, ArgumentVector[i], OutFilename);
+#endif
         Int32 RetCode = system(Command);
         if (RetCode != 0) {
             FLERROR("Error compiling shader. See logs. Aborting process.");

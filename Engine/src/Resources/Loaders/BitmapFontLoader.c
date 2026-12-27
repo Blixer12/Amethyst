@@ -24,9 +24,9 @@ typedef struct SupportedBitmapFontFiletype {
     Bool8 IsBinary;
 } SupportedBitmapFontFiletype;
 
-static Bool8 ImportFntFile(FileHandle* FntFile, const char* OutABFFilename, BitmapFontResourceData* OutData);
-static Bool8 ReadABFFile(FileHandle* ABFFile, BitmapFontResourceData* Data);
-static Bool8 WriteABFFile(const char* Path, BitmapFontResourceData* Data);
+static Bool8 ImportFntFile(FileHandle* FntFile, const char* OutAbfFilename, BitmapFontResourceData* OutData);
+static Bool8 ReadAbfFile(FileHandle* AbfFile, BitmapFontResourceData* Data);
+static Bool8 WriteAbfFile(const char* Path, BitmapFontResourceData* Data);
 
 Bool8 BitmapFontLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Parameters, Resource* OutResource) {
     (void)Parameters;
@@ -75,13 +75,13 @@ Bool8 BitmapFontLoaderLoad(struct ResourceLoader* Self, const char* Name, void* 
     switch (Type) {
         case BITMAP_FONT_FILE_TYPE_FNT: {
             // Generate the KBF filename.
-            char ABFFileName[512];
-            StringFormat(ABFFileName, "%s/%s/%s%s", ResourceSystemBasePath(), Self->TypePath, Name, ".abf");
-            Result = ImportFntFile(&File, ABFFileName, &ResourceData);
+            char AbfFileName[512];
+            StringFormat(AbfFileName, "%s/%s/%s%s", ResourceSystemBasePath(), Self->TypePath, Name, ".abf");
+            Result = ImportFntFile(&File, AbfFileName, &ResourceData);
             break;
         }
         case BITMAP_FONT_FILE_TYPE_ABF:
-            Result = ReadABFFile(&File, &ResourceData);
+            Result = ReadAbfFile(&File, &ResourceData);
             break;
         case BITMAP_FONT_FILE_TYPE_NOT_FOUND:
             FLERROR("Unable to find bitmap font of supported type called '%s'.", Name);
@@ -145,7 +145,7 @@ void BitmapFontLoaderUnload(struct ResourceLoader* Self, Resource* Resource) {
         return false;                                                                                                                            \
     }
 
-static Bool8 ImportFntFile(FileHandle* FntFile, const char* OutABFFilename, BitmapFontResourceData* OutData) {
+static Bool8 ImportFntFile(FileHandle* FntFile, const char* OutAbfFilename, BitmapFontResourceData* OutData) {
     FMZeroMemory(OutData, sizeof(BitmapFontResourceData));
     char LineBuffer[512] = "";
     char* Ptr = &LineBuffer[0];
@@ -294,10 +294,10 @@ static Bool8 ImportFntFile(FileHandle* FntFile, const char* OutABFFilename, Bitm
         }
     }
 
-    return WriteABFFile(OutABFFilename, OutData);
+    return WriteAbfFile(OutAbfFilename, OutData);
 }
 
-static Bool8 ReadABFFile(FileHandle* File, BitmapFontResourceData* Data) {
+static Bool8 ReadAbfFile(FileHandle* File, BitmapFontResourceData* Data) {
     FMZeroMemory(Data, sizeof(BitmapFontResourceData));
 
     UInt64 BytesRead = 0;
@@ -310,7 +310,7 @@ static Bool8 ReadABFFile(FileHandle* File, BitmapFontResourceData* Data) {
 
     // Verify header contents.
     if (Header.MagicNumber != RESOURCE_MAGIC && Header.ResourceType == RESOURCE_TYPE_BITMAP_FONT) {
-        FLERROR("ABF file header is invalid and cannot be read.");
+        FLERROR("Abf file header is invalid and cannot be read.");
         FilesystemClose(File);
         return false;
     }
@@ -405,7 +405,7 @@ static Bool8 ReadABFFile(FileHandle* File, BitmapFontResourceData* Data) {
     return true;
 }
 
-static Bool8 WriteABFFile(const char* Path, BitmapFontResourceData* Data) {
+static Bool8 WriteAbfFile(const char* Path, BitmapFontResourceData* Data) {
     // Header info first
     FileHandle File;
     if (!FilesystemOpen(Path, FILE_MODE_WRITE, true, &File)) {

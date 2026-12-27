@@ -404,7 +404,7 @@ Bool8 FThreadCreate(PFNThreadStart StartFunctionPtr, void* Params, Bool8 AutoDet
         *(UInt64*)OutThread->InternalData = OutThread->ThreadId;
     } else {
         // If immediately detaching, make sure the operation is a success.
-        Result = pthread_detach(OutThread->ThreadId);
+        Result = pthread_detach((pthread_t)OutThread->ThreadId);
         if (Result != 0) {
             switch (Result) {
                 case EINVAL:
@@ -624,8 +624,8 @@ Keys TranslateKeyCode(xkb_keysym_t XKeycode)
         case XKB_KEY_Pause:       return PauseKey;
         case XKB_KEY_Caps_Lock:   return CapitalKey;
         case XKB_KEY_space:       return SpaceKey;
-        case XKB_KEY_Page_Up:     return PriorKey;
-        case XKB_KEY_Page_Down:   return NextKey;
+        case XKB_KEY_Page_Up:     return PageUpKey;
+        case XKB_KEY_Page_Down:   return PageDownKey;
         case XKB_KEY_End:         return EndKey;
         case XKB_KEY_Home:        return HomeKey;
         case XKB_KEY_Left:        return LeftKey;
@@ -646,8 +646,8 @@ Keys TranslateKeyCode(xkb_keysym_t XKeycode)
         case XKB_KEY_Control_R:   return RControlKey;
         case XKB_KEY_Alt_L:       return LAltKey;
         case XKB_KEY_Alt_R:       return RAltKey;
-        case XKB_KEY_Super_L:     return LWinKey;
-        case XKB_KEY_Super_R:     return RWinKey;
+        case XKB_KEY_Super_L:     return LSuperKey;
+        case XKB_KEY_Super_R:     return RSuperKey;
         case XKB_KEY_Menu:        return AppsKey;
         case XKB_KEY_XF86Sleep:   return SleepKey;
 
@@ -746,7 +746,7 @@ Keys TranslateKeyCode(xkb_keysym_t XKeycode)
 
         // --- PUNCTUATION AND SYMBOLS ---
         case XKB_KEY_semicolon: case XKB_KEY_colon:     return SemicolonKey;
-        case XKB_KEY_plus:      case XKB_KEY_equal:     return PlusKey;
+        case XKB_KEY_plus:      case XKB_KEY_equal:     return EqualKey;
         case XKB_KEY_comma:     case XKB_KEY_less:      return CommaKey;
         case XKB_KEY_minus:     case XKB_KEY_underscore: return MinusKey;
         case XKB_KEY_period:    case XKB_KEY_greater:   return PeriodKey;

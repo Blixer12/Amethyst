@@ -1,45 +1,62 @@
 #!/bin/bash
+# Build script for cleaning and/or building everything
+PLATFORM="$1"
+ACTION="$2"
+TARGET="$3"
 
-# Exit immediately if any command fails
-set -e
+set echo off
 
-echo "Building everything..."
+if [ $ACTION = "All" ] || [ $ACTION = "Build" ]
+then
+   ACTION="All"
+   ACTION_STR="Building"
+   ACTION_STR_PAST="built"
+   DO_VERSION="Yes"
+elif [ $ACTION = "Clean" ]
+then
+   ACTION="Clean"
+   ACTION_STR="Cleaning"
+   ACTION_STR_PAST="cleaned"
+   DO_VERSION="No"
+else
+   echo "Unknown action $ACTION. Aborting" && exit
+fi
 
-# 1. Build the Engine
-echo "----------------------------------------"
-make -f Makefile.Engine.Linux.mak
+echo "$ACTION_STR everything on $PLATFORM ($TARGET)..."
+
+make -f Makefile.Executable.mak $ACTION TARGET=$TARGET ASSEMBLY=VersionGen
 ERRORLEVEL=$?
 if [ $ERRORLEVEL -ne 0 ]
 then
 echo "Error:"$ERRORLEVEL && exit
 fi
 
-# 2. Build the Launcher
-echo "----------------------------------------"
-make -f Makefile.Launcher.Linux.mak
+make -f Makefile.Engine.mak $ACTION TARGET=$TARGET VER_MAJOR=0 VER_MINOR=1 VER_PATCH=0 DO_VERSION=$DO_VERSION
 ERRORLEVEL=$?
 if [ $ERRORLEVEL -ne 0 ]
 then
 echo "Error:"$ERRORLEVEL && exit
 fi
 
-# 3. Build the Tests
-echo "----------------------------------------"
-make -f Makefile.Tests.Linux.mak
+make -f Makefile.Executable.mak $ACTION TARGET=$TARGET ASSEMBLY=Launcher
 ERRORLEVEL=$?
 if [ $ERRORLEVEL -ne 0 ]
 then
 echo "Error:"$ERRORLEVEL && exit
 fi
 
-# 4. Build the Tools
-echo "----------------------------------------"
-make -f Makefile.Tools.Linux.mak all
+make -f Makefile.Executable.mak $ACTION TARGET=$TARGET ASSEMBLY=Tests
 ERRORLEVEL=$?
 if [ $ERRORLEVEL -ne 0 ]
 then
 echo "Error:"$ERRORLEVEL && exit
 fi
 
-echo "----------------------------------------"
-echo "All assemblies built successfully."
+make -f Makefile.Executable.mak $ACTION TARGET=$TARGET ASSEMBLY=Tools
+ERRORLEVEL=$?
+if [ $ERRORLEVEL -ne 0 ]
+then
+echo "Error:"$ERRORLEVEL && exit
+fi
+
+echo "All assemblies $ACTION_STR_PAST successfully on $PLATFORM ($TARGET)."
