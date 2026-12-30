@@ -80,7 +80,9 @@ void* DynamicAllocatorAllocateAligned(DynamicAllocator* Allocator, UInt64 Size, 
         DynamicAllocatorState* State = Allocator->Memory;
         // The size required is based on the requested size, plus the alignment, header and a UInt32 to hold
         // the size for quick/easy lookups.
-        UInt64 RequiredSize = Alignment + sizeof(AllocateHeader) + FSIZE_STORAGE + Size;
+        UInt64 HeaderSize = sizeof(AllocateHeader);
+        UInt64 StorageSize = FSIZE_STORAGE;
+        UInt64 RequiredSize = Alignment + HeaderSize + StorageSize + Size;
         // NOTE: This cast will really only be an issue on allocations over ~4GiB, so... don't do that.
         FASSERT_MSG(RequiredSize < 4294967295U, "DynamicAllocatorAllocateAligned called with required size > 4 GiB. Don't do that, just dont.");
 
@@ -91,7 +93,7 @@ void* DynamicAllocatorAllocateAligned(DynamicAllocator* Allocator, UInt64 Size, 
             x bytes/void padding
             4 bytes/UInt32 user block size
             x bytes/void user memory block
-            alloc_header
+            AllocateHeader
 
             */
             // Get the base pointer, or the unaligned memory block.
@@ -169,4 +171,9 @@ UInt64 DynamicAllocatorFreeSpace(DynamicAllocator* Allocator) {
 UInt64 DynamicAllocatorTotalSpace(DynamicAllocator* Allocator) {
     DynamicAllocatorState* State = Allocator->Memory;
     return State->TotalSize;
+}
+
+UInt64 DynamicAllocatorHeaderSize() {
+    // Enough space for a header and size storage.
+    return sizeof(AllocateHeader) + FSIZE_STORAGE;
 }

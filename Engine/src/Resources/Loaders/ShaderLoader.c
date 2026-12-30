@@ -40,7 +40,6 @@ Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Para
     ResourceData->CullMode = FACE_CULL_MODE_BACK;
     ResourceData->StageCount = 0;
     ResourceData->StageNames = VectorCreate(char*);
-    ResourceData->RenderpassName = 0;
     
     ResourceData->Name = 0;
 
@@ -126,10 +125,21 @@ Bool8 ShaderLoaderLoad(struct ResourceLoader* Self, const char* Name, void* Para
             }
             ResourceData->Name = StringDuplicate(TrimmedValue);
         } else if (StringsEqualI(TrimmedVariableName, "Renderpass")) {
+            // if (CurrentSection != SHADER_SECTION_INFO && CurrentSection != SHADER_SECTION_UNKNOWN) {
+            //     FLWARN("Property 'Renderpass' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            // }
+            // ResourceData->RenderpassName = StringDuplicate(TrimmedValue);
+            // Ignore this now
+        } else if (StringsEqualI(TrimmedVariableName, "DepthTest")) {
             if (CurrentSection != SHADER_SECTION_INFO && CurrentSection != SHADER_SECTION_UNKNOWN) {
-                FLWARN("Property 'Renderpass' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+                FLWARN("Property 'DepthTest' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
             }
-            ResourceData->RenderpassName = StringDuplicate(TrimmedValue);
+            StringToBool(TrimmedValue, &ResourceData->DepthTest);
+        } else if (StringsEqualI(TrimmedVariableName, "DepthWrite")) {
+            if (CurrentSection != SHADER_SECTION_INFO && CurrentSection != SHADER_SECTION_UNKNOWN) {
+                FLWARN("Property 'DepthWrite' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
+            }
+            StringToBool(TrimmedValue, &ResourceData->DepthWrite); 
         } else if (StringsEqualI(TrimmedVariableName, "Stages")) {
             if (CurrentSection != SHADER_SECTION_INFO && CurrentSection != SHADER_SECTION_UNKNOWN) {
                 FLWARN("Property 'Stages' is outside the [Info] section in file '%s' at line %ui", FullFilePath, LineNumber);
@@ -369,7 +379,6 @@ void ShaderLoaderUnload(struct ResourceLoader* Self, Resource* Resource) {
     }
     VectorDestroy(Data->Uniforms);
 
-    FMFree(Data->RenderpassName, sizeof(char) * (StringLength(Data->RenderpassName) + 1), MEMORY_TAG_STRING);
     FMFree(Data->Name, sizeof(char) * (StringLength(Data->Name) + 1), MEMORY_TAG_STRING);
 
     FMZeroMemory(Data, sizeof(ShaderConfig));

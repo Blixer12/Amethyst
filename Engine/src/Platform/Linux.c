@@ -36,7 +36,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define VK_USE_PLATFORM_XCB_KHR
+#define VK_USE_PLATFORM_XCB_KHR // TODO: Wayland instead?
 #include <vulkan/vulkan.h>
 #include "Renderer/Vulkan/VulkanDef.inl"
 

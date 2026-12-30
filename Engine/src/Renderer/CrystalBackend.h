@@ -14,8 +14,6 @@
 
 #include "CrystalDef.inl"
 
-struct PlatformState;
-
 /**
  * @brief Creates a new renderer backend of the given type.
  * 

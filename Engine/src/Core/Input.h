@@ -324,7 +324,7 @@ typedef enum Keys {
     RBracketKey = 0xDD,
 
     /** @brief Total count of available keys. */
-    KeysCount
+    KeysCount = 0xFF
 } Keys;
 
 /**

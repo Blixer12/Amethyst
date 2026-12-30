@@ -12,6 +12,7 @@ typedef enum UITextType {
 } UITextType;
 
 typedef struct UIText {
+    UInt32 UniqueID;
     UITextType Type;
     struct FontData* Font;
     Renderbuffer VertexBuffer;

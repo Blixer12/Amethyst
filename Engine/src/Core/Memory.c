@@ -134,7 +134,7 @@ void* FMAllocateAligned(UInt64 Size, UInt16 Alignment, MemoryTag Tag) {
         Block = DynamicAllocatorAllocateAligned(&StatePtr->Allocator, Size, Alignment);
         FMutexUnlock(&StatePtr->AllocationMutex);
     } else {
-        FLWARN("FMAllocateAligned called befire system init!");
+        FLWARN("FMAllocateAligned called before system init!");
         Block = PlatformAllocate(Size, false);
     }
     

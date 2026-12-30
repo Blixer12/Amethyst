@@ -3,13 +3,12 @@
 #include "Core/Logger.h"
 #include "Core/Memory.h"
 #include "Core/FString.h"
-#include "Defines.h"
+#include "Core/Identifier.h"
 #include "Math/FMath.h"
 #include "Math/Transform.h"
 #include "Renderer/CrystalDef.inl"
 #include "Renderer/CrystalFrontend.h"
 
-#include "ResourceDef.h"
 #include "Systems/FontSystem.h"
 #include "Systems/ShaderSystem.h"
 
@@ -29,7 +28,7 @@ Bool8 UITextCreate(UITextType Type, const char* FontName, UInt16 FontSize, const
     // Acquire the font of the correct type and assign its internal data.
     // This also gets the atlas texture.
     if (!FontSystemAcquire(FontName, FontSize, OutText)) {
-        FLERROR("Unable to acquire font: '%s'. ui_text cannot be created.", FontName);
+        FLERROR("Unable to acquire font: '%s'. UIText cannot be created.", FontName);
         return false;
     }
 
@@ -48,7 +47,7 @@ Bool8 UITextCreate(UITextType Type, const char* FontName, UInt16 FontSize, const
     }
 
     // Acquire resources for font texture map.
-    Shader* UIShader = ShaderSystemGet(BuiltinShaderNameUI);  // TODO: text shader.
+    Shader* UIShader = ShaderSystemGet("Shader.Builtin.UI");  // TODO: text shader.
     TextureMap* FontMaps[1] = {&OutText->Font->Atlas};
     if (!CrystalShaderAcquireInstanceResources(UIShader, FontMaps, &OutText->InstanceID)) {
         FLFATAL("Unable to acquire shader resources for font texture map.");
@@ -85,11 +84,14 @@ Bool8 UITextCreate(UITextType Type, const char* FontName, UInt16 FontSize, const
     // Generate geometry.
     RegenerateGeometry(OutText);
 
+    OutText->UniqueID = IdentifierAcquireNewID(OutText);
+
     return true;
 }
 
 void UITextDestroy(UIText* Text) {
     if (Text) {
+        IdentifierReleaseID(Text->UniqueID);
         if (Text->Text) {
             UInt32 TextLength = StringLength(Text->Text);
             FMFree(Text->Text, sizeof(char) * TextLength, MEMORY_TAG_STRING);
@@ -101,7 +103,7 @@ void UITextDestroy(UIText* Text) {
         CrystalRenderbufferDestroy(&Text->IndexBuffer);
 
         // Release resources for font texture map.
-        Shader* UIShader = ShaderSystemGet(BuiltinShaderNameUI);  // TODO: text shader.
+        Shader* UIShader = ShaderSystemGet("Shader.Builtin.UI");  // TODO: text shader.
         if (!CrystalShaderReleaseInstanceResources(UIShader, Text->InstanceID)) {
             FLFATAL("Unable to release shader resources for font texture map.");
         }

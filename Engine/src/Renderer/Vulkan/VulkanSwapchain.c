@@ -38,9 +38,6 @@ void VulkanSwapchainDestroy(
     VulkanSwapchain* Swapchain)
     {
         Destroy(Context, Swapchain);
-        for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
-            FMFree(Swapchain->RenderTextures[i]->InternalData, sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
-        }
     }
 
 Bool8 VulkanSwapchainAcquireNextImageIndex(
@@ -261,7 +258,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
 
     VK_CHECK(vkGetSwapchainImagesKHR(Context->Device.LogicalDevice, Swapchain->Handle, &Swapchain->ImageCount, 0));
     if (!Swapchain->RenderTextures) {
-        Swapchain->RenderTextures = (Texture**)FMAllocate(sizeof(Texture*) * Swapchain->ImageCount, MEMORY_TAG_RENDERER);
+        Swapchain->RenderTextures = (Texture*)FMAllocate(sizeof(Texture) * Swapchain->ImageCount, MEMORY_TAG_RENDERER);
         // If creating the array, then the internal texture objects aren't created yet either.
         for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
             void* InternalData = FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
@@ -269,7 +266,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
             char TextureName[35] = "__InternalVulkanSwapchainImage0__";
             TextureName[30] = '0' + (char)i;
 
-            Swapchain->RenderTextures[i] = TextureSystemWrapInternal(
+            TextureSystemWrapInternal(
                 TextureName,
                 SwapchainExtent.width,
                 SwapchainExtent.height,
@@ -277,8 +274,9 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
                 false,
                 true,
                 false,
-                InternalData);
-            if (!Swapchain->RenderTextures[i]) {
+                InternalData,
+                &Swapchain->RenderTextures[i]);
+            if (!Swapchain->RenderTextures[i].InternalData) {
                 FLFATAL("Failed to generate new swapchain image texture!");
                 return;
             }
@@ -286,7 +284,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
     } else {
         for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
             // Just update the dimensions.
-            TextureSystemResize(Swapchain->RenderTextures[i], SwapchainExtent.width, SwapchainExtent.height, false);
+            TextureSystemResize(&Swapchain->RenderTextures[i], SwapchainExtent.width, SwapchainExtent.height, false);
         }
     }
 
@@ -294,7 +292,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
     VK_CHECK(vkGetSwapchainImagesKHR(Context->Device.LogicalDevice, Swapchain->Handle, &Swapchain->ImageCount, SwapchainImages));
     for (UInt32 i = 0; i < Swapchain->ImageCount; ++i) {
         // Update the internal image for each.
-        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i]->InternalData;
+        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i].InternalData;
         Image->Handle = SwapchainImages[i];
         Image->Width = SwapchainExtent.width;
         Image->Height = SwapchainExtent.height;
@@ -302,7 +300,7 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
 
     for (UInt32 i = 0; i < Swapchain->ImageCount; ++i)
     {
-        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i]->InternalData;
+        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i].InternalData;
         VkImageViewCreateInfo ViewInfo = {0};
         ViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
         ViewInfo.image = Image->Handle;
@@ -325,29 +323,37 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
 
     FLDEBUG("Elected depth attachment format: %d", Context->Device.DepthFormat);
 
-    VulkanImage* Image = FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
-    VulkanImageCreate(
-        Context,
-        TEXTURE_TYPE_2D,
-        SwapchainExtent.width,
-        SwapchainExtent.height,
-        Context->Device.DepthFormat,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-        true,
-        VK_IMAGE_ASPECT_DEPTH_BIT,
-        Image);
+    if (!Swapchain->DepthTextures) {
+        Swapchain->DepthTextures = (Texture*)FMAllocate(sizeof(Texture) * Swapchain->ImageCount, MEMORY_TAG_RENDERER);
+    }
 
-    Context->Swapchain.DepthTexture = TextureSystemWrapInternal(
-        "__AmethystDefaultDepthTexture__",
-        SwapchainExtent.width, 
-        SwapchainExtent.height,
-        Context->Device.DepthChannelCount,
-        false,
-        true,
-        false,
-        Image);
+    for (UInt32 i = 0; i < Context->Swapchain.ImageCount; ++i) {
+        // Create Depth image and its view
+        VulkanImage* Image = FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
+        VulkanImageCreate(
+            Context,
+            TEXTURE_TYPE_2D,
+            SwapchainExtent.width,
+            SwapchainExtent.height,
+            Context->Device.DepthFormat,
+            VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            true,
+            VK_IMAGE_ASPECT_DEPTH_BIT,
+            Image);
+
+        TextureSystemWrapInternal(
+            "__AmethystDefaultDepthTexture__",
+            SwapchainExtent.width, 
+            SwapchainExtent.height,
+            Context->Device.DepthChannelCount,
+            false,
+            true,
+            false,
+            Image,
+            &Context->Swapchain.DepthTextures[i]);
+    }
 
     FLDEBUG("Swapchain created successfuly.");
 
@@ -357,13 +363,14 @@ void Destroy(VulkanContext* Context, VulkanSwapchain* Swapchain)
 {
     vkDeviceWaitIdle(Context->Device.LogicalDevice);
 
-    VulkanImageDestroy(Context, (VulkanImage*)Swapchain->DepthTexture->InternalData);
-    FMFree(Swapchain->DepthTexture->InternalData, sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
-    Swapchain->DepthTexture->InternalData = 0;
+    for (UInt32 i = 0; i < Context->Swapchain.ImageCount; ++i) {
+        VulkanImageDestroy(Context, (VulkanImage*)Swapchain->DepthTextures[i].InternalData);
+        Swapchain->DepthTextures[i].InternalData = 0;
+    }
     
     for (UInt32 i = 0; i < Swapchain->ImageCount; ++i)
     {
-        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i]->InternalData;
+        VulkanImage* Image = (VulkanImage*)Swapchain->RenderTextures[i].InternalData;
         vkDestroyImageView(Context->Device.LogicalDevice, Image->View, Context->Allocator);
     }
 

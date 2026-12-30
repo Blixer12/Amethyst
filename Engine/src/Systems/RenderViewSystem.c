@@ -40,11 +40,11 @@ Bool8 RenderViewSystemInitialize(UInt64* MemoryRequirement, void* State, RenderV
     StatePtr->MaxViewCount = Config.MaxViewCount;
 
     // The hashtable block is after the state. Already allocated, so just set the pointer.
-    UInt64* BasePtr = (UInt64*)State;
-    StatePtr->TableBlock = BasePtr + StructRequirement;
+    UInt64 Address = (UInt64)State;
+    StatePtr->TableBlock = (void*)((UInt64)Address + StructRequirement);
 
     // Array block is after hashtable.
-    StatePtr->RegisteredViews = (RenderView*)((UInt8*)StatePtr->TableBlock + HashtableRequirement);
+    StatePtr->RegisteredViews = (void*)((UInt64)StatePtr->TableBlock + HashtableRequirement);
 
     // Create a hashtable for view lookups.
     HashtableCreate(sizeof(UInt16), StatePtr->MaxViewCount, StatePtr->TableBlock, false, &StatePtr->Lookup);
@@ -62,6 +62,23 @@ Bool8 RenderViewSystemInitialize(UInt64* MemoryRequirement, void* State, RenderV
 
 void RenderViewSystemShutdown(void* State) {
     (void)State;
+    // Destroy all views in the system.
+    for (UInt32 i = 0; i < StatePtr->MaxViewCount; ++i) {
+        RenderView* View = &StatePtr->RegisteredViews[i];
+        if (View->ID != InvalidIDUInt16) {
+
+            // Call its destroy routine first.
+            View->OnDestroy(View);
+
+            // Destroy its renderpasses.
+            for (UInt32 p = 0; p < View->RenderpassCount; ++p) {
+                CrystalRenderpassDestroy(&View->Renderpasses[p]);
+            }
+
+            View->ID = InvalidIDUInt16;
+        }
+    }
+
     StatePtr = 0;
 }
 
@@ -112,12 +129,11 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
     View->Height = Config->Height;
     View->CustomShaderName = Config->CustomShaderName;
     View->RenderpassCount = Config->RenderpassCount;
-    View->Renderpasses = FMAllocate(sizeof(Renderpass*) * View->RenderpassCount, MEMORY_TAG_ARRAY);
+    View->Renderpasses = FMAllocate(sizeof(Renderpass) * View->RenderpassCount, MEMORY_TAG_ARRAY);
 
     for (UInt32 i = 0; i < View->RenderpassCount; ++i) {
-        View->Renderpasses[i] = CrystalRenderpassGet(Config->Renderpasses[i].Name);
-        if (!View->Renderpasses[i]) {
-            FLFATAL("RenderViewSystemCreate - renderpass not found: '%s'.", Config->Renderpasses[i].Name);
+        if (!CrystalRenderpassCreate(&Config->Renderpasses[i], &View->Renderpasses[i])) {
+            FLERROR("RenderViewSystemCreate - Failed to create renderpass '%s'", Config->Renderpasses[i].Name);
             return false;
         }
     }
@@ -131,6 +147,7 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
         View->OnCreate = RenderViewWorldOnCreate;
         View->OnDestroy = RenderViewWorldOnDestroy;
         View->OnResize = RenderViewWorldOnResize;
+        View->RegenerateAttachmentTarget = 0;
     } else if (Config->Type == RENDERER_VIEW_KNOWN_TYPE_UI) {
         View->OnBuildPacket = RenderViewUIOnBuildPacket;      // For building the packet
         View->OnDestroyPacket = RenderViewUIOnDestroyPacket;  // For destroying the packet
@@ -138,6 +155,7 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
         View->OnCreate = RenderViewUIOnCreate;
         View->OnDestroy = RenderViewUIOnDestroy;
         View->OnResize = RenderViewUIOnResize;
+        View->RegenerateAttachmentTarget = 0;
     } else if (Config->Type == RENDERER_VIEW_KNOWN_TYPE_SKYBOX) {
         View->OnBuildPacket = RenderViewSkyboxOnBuildPacket;      // For building the packet
         View->OnDestroyPacket = RenderViewSkyboxOnDestroyPacket;  // For destroying the packet
@@ -145,16 +163,19 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
         View->OnCreate = RenderViewSkyboxOnCreate;
         View->OnDestroy = RenderViewSkyboxOnDestroy;
         View->OnResize = RenderViewSkyboxOnResize;
+        View->RegenerateAttachmentTarget = 0;
     }
 
     // Call the on create
     if (!View->OnCreate(View)) {
         FLERROR("Failed to create view.");
-        FMFree(View->Renderpasses, sizeof(Renderpass*) * View->RenderpassCount, MEMORY_TAG_ARRAY);
+        FMFree(View->Renderpasses, sizeof(Renderpass) * View->RenderpassCount, MEMORY_TAG_ARRAY);
         FMZeroMemory(&StatePtr->RegisteredViews[ID], sizeof(RenderView));
         StatePtr->RegisteredViews[ID].ID = InvalidIDUInt16;
         return false;
     }
+
+    RenderViewSystemRegenerateRenderTargets(View);
 
     // Update the hashtable entry.
     HashtableSet(&StatePtr->Lookup, Config->Name, &ID);
@@ -198,4 +219,52 @@ Bool8 RenderViewSystemOnRender(const RenderView* View, const RenderViewPacket* P
 
     FLERROR("RenderViewSystemOnRender requires a valid pointer to the data.");
     return false;
+}
+
+void RenderViewSystemRegenerateRenderTargets(RenderView* View) {
+    // Create render targets for each. TODO: Should be configurable.
+
+    for (UInt64 r = 0; r < View->RenderpassCount; ++r) {
+        Renderpass* Renderpass = &View->Renderpasses[r];
+
+         for (UInt8 i = 0; i < Renderpass->RenderTargetCount; ++i) {
+            RenderTarget* Target = &Renderpass->Targets[i];
+            // Destroy the old first if it exists.
+            // TODO: check if a resize is actually needed for this target.
+            CrystalRenderTargetDestroy(Target, false);
+
+             for (UInt32 a = 0; a < Target->AttachmentCount; ++a) {
+                RenderTargetAttachment* Attachment = &Target->Attachments[a];
+                if (Attachment->Source == RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT) {
+                    if (Attachment->Type == RENDER_TARGET_ATTACHMENT_TYPE_COLOR) {
+                        Attachment->Texture = CrystalWindowAttachmentGet(i);
+                    } else if (Attachment->Type == RENDER_TARGET_ATTACHMENT_TYPE_DEPTH) {
+                        Attachment->Texture = CrystalDepthAttachmentGet(i);
+                    } else {
+                        FLFATAL("Unsupported attachment type: 0x%x", Attachment->Type);
+                        continue;
+                    }
+                } else if (Attachment->Source == RENDER_TARGET_ATTACHMENT_SOURCE_VIEW) {
+                    if (!View->RegenerateAttachmentTarget) {
+                        FLFATAL("RENDER_TARGET_ATTACHMENT_SOURCE_VIEW configured for an attachment whose view does not support this operation.");
+                        continue;
+                    } else {
+                        if (!View->RegenerateAttachmentTarget(View, r, Attachment)) {
+                            FLERROR("View failed to regenerate attachment target for attachment type: 0x%x", Attachment->Type);
+                        }
+                    }
+                }
+            }
+
+            // Create the render target.
+            CrystalRenderTargetCreate(
+                Target->AttachmentCount,
+                Target->Attachments,
+                Renderpass,
+                // NOTE: just going off the first attachment size here, but should be enough for most cases.
+                Target->Attachments[0].Texture->Width,
+                Target->Attachments[0].Texture->Height,
+                &Renderpass->Targets[i]);
+        }
+    }
 }

@@ -3,7 +3,6 @@
 #include "Core/Logger.h"
 #include "Core/FString.h"
 #include "Containers/Hashtable.h"
-#include "Defines.h"
 #include "Renderer/Camera.h"
 
 typedef struct CameraLookup {

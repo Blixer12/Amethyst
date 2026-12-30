@@ -220,8 +220,8 @@ void PlatformConsoleWrite(const char* Message, UInt8 Color)
     }
 
     UInt64 Length = strlen(Message);
-    LPDWORD BytesWritten = 0;
-    WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), Message, (DWORD)Length, BytesWritten, 0);
+    DWORD BytesWritten = 0;
+    WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), Message, (DWORD)Length, &BytesWritten, 0);
 }
 
 void PlatformConsoleWriteError(const char* Message, UInt8 Color)
@@ -261,8 +261,8 @@ void PlatformConsoleWriteError(const char* Message, UInt8 Color)
     }
 
     UInt64 Length = strlen(Message);
-    LPDWORD BytesWritten = 0;
-    WriteConsoleA(GetStdHandle(STD_ERROR_HANDLE), Message, (DWORD)Length, BytesWritten, 0);
+    DWORD BytesWritten = 0;
+    WriteConsoleA(GetStdHandle(STD_ERROR_HANDLE), Message, (DWORD)Length, &BytesWritten, 0);
 }
 
 Float64 PlatformGetAbsoluteTime()

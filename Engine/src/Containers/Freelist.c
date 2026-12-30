@@ -128,7 +128,8 @@ Bool8 FreelistFreeBlock(Freelist* List, UInt64 Size, UInt64 Offset) {
         return true;
     } else {
         while (Node) {
-            if (Node->Offset == Offset) {
+            if (Node->Offset + Node->Size == Offset) {
+                // Can be appendede to the right of this node
                 Node->Size += Size;
 
                 if (Node->Next && Node->Next->Offset == Node->Offset + Node->Size) {
@@ -138,6 +139,11 @@ Bool8 FreelistFreeBlock(Freelist* List, UInt64 Size, UInt64 Offset) {
                     ReturnNode(List, Next);
                 }
                 return true;
+            } else if (Node->Offset == Offset) {
+                // If there is an exact match, this means the exact block of memory
+                // that is already free is being freed again.
+                FLFATAL("Attempting to free already-freed block of memory at offset %llu", Node->Offset);
+                return false;
             } else if (Node->Offset > Offset) {
                 FreelistNode* NewNode = GetNode(List);
                 NewNode->Offset = Offset;
@@ -165,6 +171,18 @@ Bool8 FreelistFreeBlock(Freelist* List, UInt64 Size, UInt64 Offset) {
                     ReturnNode(List, Rubbish);
                 }
 
+                return true;
+            }
+
+            // If on the last node and the last node's offset + size < the free offset,
+            // a new node is required.
+            if (!Node->Next && Node->Offset + Node->Size < Offset) {
+                FreelistNode* NewNode = GetNode(List);
+                NewNode->Offset = Offset;
+                NewNode->Size = Size;
+                NewNode->Next = 0;
+                Node->Next = NewNode;
+                
                 return true;
             }
 

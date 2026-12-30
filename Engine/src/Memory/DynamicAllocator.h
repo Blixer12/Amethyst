@@ -110,3 +110,6 @@ FAPI UInt64 DynamicAllocatorFreeSpace(DynamicAllocator* Allocator);
  * @return The total amount of space originally available in bytes.
  */
 FAPI UInt64 DynamicAllocatorTotalSpace(DynamicAllocator* Allocator);
+
+/** @brief Obtains the size of the internal allocation header. This is really only used for unit testing purposes. */
+FAPI UInt64 DynamicAllocatorHeaderSize();

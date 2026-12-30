@@ -17,7 +17,7 @@ struct PointLight {
     // Alpha is used as Intensity
     vec4 Color;
     // Usually 1, make sure denominator never gets smaller than 1
-    float Constant;
+    float ConstantValue;
     // Reduces light intensity linearly
     float Linear;
     // Makes the light fall off slower at longer distances.
@@ -35,7 +35,7 @@ DirectionalLight MainLight = {
 PointLight PointLight0 = {
     vec3(-5.5, 0.0, -5.5),
     vec4(0.0, 1.0, 0.0, 10.0),
-    1.0, // Constant
+    1.0, // ConstantValue
     0.35, // Linear
     0.44  // Quadratic
 };
@@ -44,7 +44,7 @@ PointLight PointLight0 = {
 PointLight PointLight1 = {
     vec3(5.5, 0.0, -5.5),
     vec4(1.0, 0.0, 0.0, 10.0),
-    1.0, // Constant
+    1.0, // ConstantValue
     0.35, // Linear
     0.44  // Quadratic
 };
@@ -133,7 +133,7 @@ vec4 CalculatePointLight(PointLight Light, vec3 Normal, vec3 FragmentPosition, v
     vec3 ReflectDirection = reflect(-LightDirection, Normal);
     float SpecularFactor = pow(max(dot(ViewDirection, ReflectDirection), 0.0), max(ObjectUBO.Shininess, 1.0));
 
-    float Denom = max(Light.Constant + Light.Linear * Distance + Light.Quadratic * Distance * Distance, 0.0001);
+    float Denom = max(Light.ConstantValue + Light.Linear * Distance + Light.Quadratic * Distance * Distance, 0.0001);
     float Attenuation = 1.0 / Denom;
 
     vec3 LightRGB = Light.Color.rgb * Light.Color.a * Attenuation;

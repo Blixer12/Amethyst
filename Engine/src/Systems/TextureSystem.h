@@ -121,9 +121,9 @@ Texture* TextureSystemAcquireWriteable(const char* Name, UInt32 Width, UInt32 He
  * @param IsWriteable Indicates if the texture is writeable.
  * @param InternalData A pointer to the internal data to be set on the texture.
  * @param RegisterTexture Indicates if the texture should be registered with the system.
- * @return A pointer to the wrapped texture.
+ * @param OutTexture An optional pointer to hold the wrapped texture. If null, a new pointer is allocated and returned instead.
  */
-Texture* TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency, Bool8 IsWriteable, Bool8 RegisterTexture, void* InternalData);
+void TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency, Bool8 IsWriteable, Bool8 RegisterTexture, void* InternalData, Texture* OutTexture);
 
 /**
  * @brief Sets the internal data of a texture. Useful for replacing internal data from within the

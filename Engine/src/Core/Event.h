@@ -187,6 +187,18 @@ typedef enum SystemEventCode {
     /** @brief Special-purpose debugging event. Context will vary over time. */
     EVENT_DEBUG4       = 0x14,
 
+    /** @brief The hovered-over Object ID, if there is one.
+     * Context usage:
+     * Int32 ID = Context.Data.UInt32[0]; - will be INVALID ID if nothing is hovered over.
+     */
+    EVENT_OBJECT_HOVER_ID_CHANGED = 0x15,
+
+    /** 
+     * @brief An event fired by the renderer backend to indicate when any render targets
+     * associated with the default window resources need to be refreshed (i.e. a window resize)
+     */
+    EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED = 0x16,
+
     /** @brief The maximum event code that can be used internally. */
     MAX_EVENT_CODE     = 0xFF
 } SystemEventCode;

@@ -7,8 +7,8 @@ Name = Shader.Builtin.Skybox
 Renderpass = Renderpass.Builtin.Skybox
 Stages = Vertex, Fragment
 StageFiles = Shaders/Builtin.SkyboxShader.vert.spv, Shaders/Builtin.SkyboxShader.frag.spv
-UseInstance = True
-UseLocal = False
+DepthTest = False
+DepthWrite = False
 
 # Attributes: Type, Name
 [Attributes]

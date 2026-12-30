@@ -6,15 +6,15 @@
 #include "Math/FMath.h"
 #include "Math/Transform.h"
 #include "Containers/Vector.h"
-#include "Renderer/CrystalDef.inl"
-#include "Resources/ResourceDef.h"
+#include "Systems/ResourceSystem.h"
 #include "Systems/MaterialSystem.h"
+#include "Systems/RenderViewSystem.h"
 #include "Systems/ShaderSystem.h"
 #include "Systems/CameraSystem.h"
 #include "Renderer/CrystalFrontend.h"
 
 typedef struct RenderViewWorldInternalData {
-    UInt32 ShaderID;
+    Shader* Shader;
     Float32 FOV;
     Float32 NearClip;
     Float32 FarClip;
@@ -42,7 +42,7 @@ typedef struct GeometryDistance {
  */
 static void QuickSort(GeometryDistance Array[], Int32 LowIndex, Int32 HighIndex, Bool8 Ascending);
 
-Bool8 RenderViewOnEvent(UInt16 Code, void* Sender, void* ReceiverInst, EventContext Context) {
+static Bool8 RenderViewOnEvent(UInt16 Code, void* Sender, void* ReceiverInst, EventContext Context) {
     (void)Sender;
     RenderView* Self = (RenderView*)ReceiverInst;
     if (!Self) {
@@ -73,6 +73,11 @@ Bool8 RenderViewOnEvent(UInt16 Code, void* Sender, void* ReceiverInst, EventCont
             }
             return true;
         }
+
+        case EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED:
+            RenderViewSystemRegenerateRenderTargets(Self);
+            // This needs to be consumed by other views, so consider it _not_ handled.
+            return false;
     }
 
     // Event purposely not handled to allow other listeners to get this.
@@ -84,9 +89,24 @@ Bool8 RenderViewWorldOnCreate(struct RenderView* Self) {
         Self->InternalData = FMAllocate(sizeof(RenderViewWorldInternalData), MEMORY_TAG_RENDERER);
         RenderViewWorldInternalData* Data = (RenderViewWorldInternalData*)Self->InternalData;
 
+        // TODO: move to material system and get a reference here instead.
+        // Builtin material shader.
+        const char* ShaderName = "Shader.Builtin.Material";
+        Resource ConfigResource;
+        if (!ResourceSystemLoad(ShaderName, RESOURCE_TYPE_SHADER, 0, &ConfigResource)) {
+            FLERROR("Failed to load builtin material shader.");
+            return false;
+        }
+        ShaderConfig* Config = (ShaderConfig*)ConfigResource.Data;
+        // NOTE: Assuming the first pass since that's all this view has.
+        if (!ShaderSystemCreate(&Self->Renderpasses[0], Config)) {
+            FLERROR("Failed to load builtin material shader.");
+            return false;
+        }
+        ResourceSystemUnload(&ConfigResource);
+
         // Get either the custom shader override or the defined default.
-        const char* ShaderName = Self->CustomShaderName ? Self->CustomShaderName : BuiltinShaderNameMaterial;
-        Data->ShaderID = ShaderSystemGetID(ShaderName);
+        Data->Shader = ShaderSystemGet(Self->CustomShaderName ? Self->CustomShaderName : ShaderName);
 
         // TODO: Set from configuration.
         Data->NearClip = 0.001f;
@@ -106,6 +126,11 @@ Bool8 RenderViewWorldOnCreate(struct RenderView* Self) {
             return false;
         }
 
+        if (!EventRegister(EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED, Self, RenderViewOnEvent)) {
+            FLERROR("Unable to listen for refresh required event, creation failed.");
+            return false;
+        }
+
         return true;
     }
     FLERROR("RenderViewWorldOnCreate - Requires a valid pointer to a view.");
@@ -115,6 +140,10 @@ Bool8 RenderViewWorldOnCreate(struct RenderView* Self) {
 void RenderViewWorldOnDestroy(struct RenderView* Self) {
     if (Self && Self->InternalData) {
         EventUnregister(EVENT_SET_RENDER_MODE, Self, RenderViewOnEvent);
+
+        // Unregister from the event
+        EventUnregister(EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED, Self, RenderViewOnEvent);
+
         FMFree(Self->InternalData, sizeof(RenderViewWorldInternalData), MEMORY_TAG_RENDERER);
         Self->InternalData = 0;
     }
@@ -131,10 +160,10 @@ void RenderViewWorldOnResize(struct RenderView* Self, UInt32 Width, UInt32 Heigh
         Data->ProjectionMatrix = Mat4Perspective(Data->FOV, Aspect, Data->NearClip, Data->FarClip);
 
         for (UInt32 i = 0; i < Self->RenderpassCount; ++i) {
-            Self->Renderpasses[i]->RenderArea.x = 0;
-            Self->Renderpasses[i]->RenderArea.y = 0;
-            Self->Renderpasses[i]->RenderArea.z = Width;
-            Self->Renderpasses[i]->RenderArea.w = Height;
+            Self->Renderpasses[i].RenderArea.x = 0;
+            Self->Renderpasses[i].RenderArea.y = 0;
+            Self->Renderpasses[i].RenderArea.z = Width;
+            Self->Renderpasses[i].RenderArea.w = Height;
         }
     }
 }
@@ -215,10 +244,10 @@ void RenderViewWorldOnDestroyPacket(const struct RenderView* Self, struct Render
 
 Bool8 RenderViewWorldOnRender(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex) {
     RenderViewWorldInternalData* Data = (RenderViewWorldInternalData*)Self->InternalData;
-    UInt32 ShaderID = Data->ShaderID;
+    UInt32 ShaderID = Data->Shader->ID;
 
     for (UInt32 p = 0; p < Self->RenderpassCount; ++p) {
-        Renderpass* Pass = Self->Renderpasses[p];
+        Renderpass* Pass = &Self->Renderpasses[p];
         if (!CrystalRenderpassBegin(Pass, &Pass->Targets[RenderTargetIndex])) {
             FLERROR("RenderViewWorldOnRender pass index %u failed to start.", p);
             return false;

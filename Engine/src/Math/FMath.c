@@ -53,3 +53,7 @@ Float32 FloatFRandom() {
 Float32 FloatFRandomInRange(Float32 min, Float32 max) {
     return min + ((float)FRandom() / ((Float32)RAND_MAX / (max - min)));
 }
+
+Float32 Fmod(Float32 Value, Float32 Mod) {
+ return fmodf(Value, Mod);
+}

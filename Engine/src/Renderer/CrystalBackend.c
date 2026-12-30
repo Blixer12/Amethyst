@@ -5,8 +5,7 @@
 
 Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
 {
-    if (Type == CRYSTAL_BACKEND_TYPE_VULKAN)
-    {
+    if (Type == CRYSTAL_BACKEND_TYPE_VULKAN) {
         Backend->Initialize = VulkanRendererInitialize;
         Backend->Shutdown = VulkanRendererShutdown;
 
@@ -14,6 +13,11 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         Backend->EndFrame = VulkanRendererEndFrame;
 
         Backend->Resized = VulkanRendererOnResized;
+
+        Backend->ViewportSet = VulkanRendererViewportSet;
+        Backend->ViewportReset = VulkanRendererViewportReset;
+        Backend->ScissorSet = VulkanRendererScissorSet;
+        Backend->ScissorReset = VulkanRendererScissorReset;
         
         Backend->DrawGeometry = VulkanRendererDrawGeometry;
 
@@ -26,6 +30,8 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
         Backend->TextureCreateWriteable = VulkanRendererTextureCreateWriteable;
         Backend->TextureResize = VulkanRendererTextureResize;
         Backend->TextureWriteData = VulkanRendererTextureWriteData;
+        Backend->TextureReadData = VulkanRendererTextureReadData;
+        Backend->TextureReadPixel = VulkanRendererTextureReadPixel;
 
         Backend->CreateGeometry = VulkanRendererCreateGeometry;
         Backend->DestroyGeometry = VulkanRendererDestroyGeometry;
@@ -55,24 +61,30 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
 
         Backend->RenderpassCreate = VulkanRenderpassCreate;
         Backend->RenderpassDestroy = VulkanRenderpassDestroy;
-        Backend->RenderpassGet = VulkanRendererRenderpassGet;
         Backend->WindowAttachmentGet = VulkanRendererWindowAttachmentGet;
         Backend->DepthAttachmentGet = VulkanRendererDepthAttachmentGet;
         Backend->WindowAttachmentIndexGet = VulkanRendererWindowAttachmentIndexGet;
+        Backend->WindowAttachmentCountGet = VulkanRendererWindowAttachmentCountGet;
 
         Backend->IsMultithreaded = VulkanRendererIsMultithreaded;
 
         Backend->RenderbufferCreateInternal = VulkanBufferCreateInternal;
         Backend->RenderbufferDestroyInternal = VulkanBufferDestroyInternal;
+
         Backend->RenderbufferBind = VulkanBufferBind;
         Backend->RenderbufferUnbind = VulkanBufferUnbind;
+
         Backend->RenderbufferMapMemory = VulkanBufferMapMemory;
         Backend->RenderbufferUnmapMemory = VulkanBufferUnmapMemory;
+
         Backend->RenderbufferFlush = VulkanBufferFlush;
         Backend->RenderbufferRead = VulkanBufferRead;
+
         Backend->RenderbufferResize = VulkanBufferResize;
+
         Backend->RenderbufferLoadRange = VulkanBufferLoadRange;
         Backend->RenderbufferCopyRange = VulkanBufferCopyRange;
+        
         Backend->RenderbufferDraw = VulkanBufferDraw;
 
         return true;

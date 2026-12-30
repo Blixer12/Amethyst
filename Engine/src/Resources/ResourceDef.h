@@ -87,6 +87,8 @@ typedef enum TextureFlag {
     TEXTURE_FLAG_IS_WRITEABLE = 0x2,
     /** @brief Indicates if the texture was created via wrapping vs traditional creation. */
     TEXTURE_FLAG_IS_WRAPPED = 0x4,
+    /** @brief Indicates the texture is a depth texture. */
+    TEXTURE_FLAG_DEPTH = 0x8
 } TextureFlag;
 
 /** @brief Holds bit flags for textures.. */
@@ -365,6 +367,7 @@ typedef struct Geometry {
 } Geometry;
 
 typedef struct Mesh {
+    UInt32 UniqueID;
     UInt8 Generation;
     UInt16 GeometryCount;
     Geometry** Geometries;
@@ -486,9 +489,6 @@ typedef struct ShaderConfig {
     /** @brief The collection of uniforms. Vector. */
     ShaderUniformConfig* Uniforms;
 
-    /** @brief The name of the renderpass used by this shader. */
-    char* RenderpassName;
-
     /** @brief The number of stages present in the shader. */
     UInt8 StageCount;
     /** @brief The collection of stages. Vector. */
@@ -497,4 +497,13 @@ typedef struct ShaderConfig {
     char** StageNames;
     /** @brief The collection of stage file names to be loaded (one per stage). Must align with stages array. Vector. */
     char** StageFilenames;
+
+    // TODO: Convert these bools to flags.
+    /** @brief Indicates if depth testing should be done. */
+    Bool8 DepthTest;
+    /**
+     * @brief Indicates if the results of depth testing should be written to the depth buffer.
+     * NOTE: This is ignored if DepthTest is false.
+     */
+    Bool8 DepthWrite;
 } ShaderConfig;

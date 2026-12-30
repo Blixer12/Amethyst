@@ -12,7 +12,6 @@
 
  #pragma once
 
-#include "Defines.h"
 #include "Math/MathDef.h"
 #include "Renderer/CrystalDef.inl"
 
@@ -85,3 +84,5 @@ Bool8 RenderViewSystemBuildPacket(const RenderView* View, void* Data, struct Ren
  * @return True on success; otherwise false.
  */
 Bool8 RenderViewSystemOnRender(const RenderView* View, const RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex);
+
+void RenderViewSystemRegenerateRenderTargets(RenderView* View);

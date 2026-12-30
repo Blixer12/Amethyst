@@ -285,10 +285,137 @@ UInt8 FreelistShouldAllocateToFullAndFailToAllocateMore() {
     return true;
 }
 
+typedef struct AllocateData {
+    UInt64 Size;
+    UInt64 Offset;
+} AllocateData;
+
+UInt8 UtilFreelistAllocate(Freelist* List, AllocateData* Data, UInt64* CurrentlyAllocated, UInt64 TotalListSize) {
+    // Allocate some space.
+    Data->Offset = InvalidID;  // Start with invalid id, which is a good default since it should never happen.
+    Bool8 Result = FreelistAllocateBlock(List, Data->Size, &Data->Offset);
+    // Verify that result is true.
+    ExpectToBeTrue(Result);
+    ExpectShouldNotBe(Data->Offset, InvalidID);
+
+    // Track it.
+    *CurrentlyAllocated += Data->Size;
+
+    // Verify free space.
+    UInt64 FreeSpace = FreelistFreeSpace(List);
+    ExpectShouldBe(FreeSpace, TotalListSize - *CurrentlyAllocated);
+
+    return true;
+}
+
+UInt8 UtilFreelistFree(Freelist* List, AllocateData* Data, UInt64* CurrentlyAllocated, UInt64 TotalListSize) {
+    // Free the block and verify space.
+    Bool8 Result = FreelistFreeBlock(List, Data->Size, Data->Offset);
+    ExpectToBeTrue(Result);
+
+    // Track it.
+    *CurrentlyAllocated -= Data->Size;
+
+    // Verify free space.
+    UInt64 FreeSpace = FreelistFreeSpace(List);
+    ExpectShouldBe(FreeSpace, TotalListSize - *CurrentlyAllocated);
+
+    // Reset the data.
+    Data->Offset = InvalidID;
+
+    return true;
+}
+
+UInt8 FreelistMultipleAllocateAndFreeRandom() {
+    Freelist List;
+
+    // Pick random sizes.
+    const UInt32 AllocDataCount = 65556;
+    AllocateData AllocateDatas[65556] = {0};
+    for (UInt32 i = 0; i < AllocDataCount; ++i) {
+        AllocateDatas[i].Size = (UInt64)FRandomInRange(1, 65536);
+        // InvalidID means the data isn't allocated.
+        AllocateDatas[i].Offset = InvalidID;
+    }
+
+    // Total size needed for the list.
+    UInt64 TotalSize = 0;
+    for (UInt32 i = 0; i < AllocDataCount; ++i) {
+        TotalSize += AllocateDatas[i].Size;
+    }
+
+    // Get the memory requirement.
+    UInt64 MemoryRequirement = 0;
+    FreelistCreate(TotalSize, &MemoryRequirement, 0, 0);
+
+    // Allocate and create the freelist.
+    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FreelistCreate(TotalSize, &MemoryRequirement, Block, &List);
+
+    // Verify free space.
+    UInt64 FreeSpace = FreelistFreeSpace(&List);
+    ExpectShouldBe(TotalSize, FreeSpace);
+
+    // Perform a bunch of random ops against the list, verifying each one along the way.
+    UInt64 CurrentlyAllocated = 0;
+    UInt32 OpCount = 0;
+    const UInt32 MaxOpCount = 100000;
+    UInt32 AllocCount = 0;
+    while (OpCount < MaxOpCount) {
+        // If there are no allocations, or we "roll" high, allocate. Otherwise deallocate.
+        if (AllocCount == 0 || FRandomInRange(0, 99) > 50) {
+            while (true) {
+                UInt32 Index = (UInt32)FRandomInRange(0, AllocDataCount - 1);
+                // Look for an un-allocated block.
+                if (AllocateDatas[Index].Offset == InvalidID) {
+                    if (!UtilFreelistAllocate(&List, &AllocateDatas[Index], &CurrentlyAllocated, TotalSize)) {
+                        FLERROR("UtilFreelistAllocate failed on index: %u.", Index);
+                        return false;
+                    }
+                    AllocCount++;
+                    break;
+                }
+            }
+            OpCount++;
+        } else {
+            while (true) {
+                UInt32 Index = (UInt32)FRandomInRange(0, AllocDataCount - 1);
+                // Look for an allocated block.
+                if (AllocateDatas[Index].Offset != InvalidID) {
+                    if (!UtilFreelistFree(&List, &AllocateDatas[Index], &CurrentlyAllocated, TotalSize)) {
+                        FLERROR("UtilFreelistFree failed on index: %u.", Index);
+                        return false;
+                    }
+                    AllocCount--;
+                    break;
+                }
+            }
+            OpCount++;
+        }
+    }
+
+    FLTRACE("Max op count of %u reached. Freeing remaining allocations.", MaxOpCount);
+    for (UInt32 i = 0; i < AllocDataCount; ++i) {
+        if (AllocateDatas[i].Offset != InvalidID) {
+            if (!UtilFreelistFree(&List, &AllocateDatas[i], &CurrentlyAllocated, TotalSize)) {
+                FLERROR("UtilFreelistFree failed on index: %u.", i);
+                return false;
+            }
+        }
+    }
+
+    // Destroy and verify that the memory was unassigned.
+    FreelistDestroy(&List);
+    ExpectShouldBe(0, List.Memory);
+    FMFree(Block, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    return true;
+}
+
 void FreelistRegisterTests() {
     TestManagerRegisterTest(FreelistShouldCreateAndDestroy, "Freelist should create and destroy");
     TestManagerRegisterTest(FreelistShouldAllocateOneAndFreeOne, "Freelist allocate and free one entry.");
     TestManagerRegisterTest(FreelistShouldAllocateOneAndFreeMulti, "Freelist allocate and free multiple entries.");
     TestManagerRegisterTest(FreelistShouldAllocateOneAndFreeMultiVaryingSizes, "Freelist allocate and free multiple entries of varying sizes.");
     TestManagerRegisterTest(FreelistShouldAllocateToFullAndFailToAllocateMore, "Freelist allocate to full and fail when trying to allocate more.");
+    TestManagerRegisterTest(FreelistMultipleAllocateAndFreeRandom, "Freelist should randomly allocate and free.");
 }

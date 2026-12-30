@@ -1,7 +1,5 @@
 #include "VulkanImage.h"
 
-#include "VulkanDevice.h"
-
 #include "Core/Memory.h"
 #include "Core/Logger.h"
 
@@ -154,6 +152,25 @@ void VulkanImageTransitionLayout(
             SourceStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
 
             DestinationStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        } else if (OldLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL && NewLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+            // Transitioning from a transfer source layout to a shader-readonly layout.
+            Barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+            Barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+            // From a copying stage to...
+            SourceStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+
+            // The fragment stage.
+            DestinationStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        } else if (OldLayout == VK_IMAGE_LAYOUT_UNDEFINED && NewLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
+            Barrier.srcAccessMask = 0;
+            Barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+
+            // Don't care what stage the pipeline is in at the start.
+            SourceStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+
+            // Used for copying
+            DestinationStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
         } else {
             FLERROR("Unsupported Image Layout Transition");
             return;
@@ -203,6 +220,68 @@ void VulkanImageCopyFromBuffer(
             &Region);
 
     }
+
+void VulkanImageCopyToBuffer(
+    VulkanContext* Context,
+    TextureType Type,
+    VulkanImage* Image,
+    VkBuffer Buffer,
+    VulkanCommandBuffer* CommandBuffer) {
+    VkBufferImageCopy Region = {};
+    Region.bufferOffset = 0;
+    Region.bufferRowLength = 0;
+    Region.bufferImageHeight = 0;
+
+    Region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    Region.imageSubresource.mipLevel = 0;
+    Region.imageSubresource.baseArrayLayer = 0;
+    Region.imageSubresource.layerCount = Type == TEXTURE_TYPE_CUBE ? 6 : 1;
+
+    Region.imageExtent.width = Image->Width;
+    Region.imageExtent.height = Image->Height;
+    Region.imageExtent.depth = 1;
+
+    vkCmdCopyImageToBuffer(
+        CommandBuffer->Handle,
+        Image->Handle,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        Buffer,
+        1,
+        &Region);
+}
+
+void VulkanImageCopyPixelToBuffer(
+    VulkanContext* Context,
+    TextureType Type,
+    VulkanImage* Image,
+    VkBuffer Buffer,
+    UInt32 x,
+    UInt32 y,
+    VulkanCommandBuffer* CommandBuffer) {
+    VkBufferImageCopy Region = {};
+    Region.bufferOffset = 0;
+    Region.bufferRowLength = 0;
+    Region.bufferImageHeight = 0;
+
+    Region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    Region.imageSubresource.mipLevel = 0;
+    Region.imageSubresource.baseArrayLayer = 0;
+    Region.imageSubresource.layerCount = Type == TEXTURE_TYPE_CUBE ? 6 : 1;
+
+    Region.imageOffset.x = x;
+    Region.imageOffset.y = y;
+    Region.imageExtent.width = 1;
+    Region.imageExtent.height = 1;
+    Region.imageExtent.depth = 1;
+
+    vkCmdCopyImageToBuffer(
+        CommandBuffer->Handle,
+        Image->Handle,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        Buffer,
+        1,
+        &Region);
+}
 
 void VulkanImageDestroy(VulkanContext* Context, VulkanImage* Image)
 {

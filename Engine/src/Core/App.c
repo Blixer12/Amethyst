@@ -12,6 +12,9 @@
 #include "Core/Clock.h"
 #include "Core/FString.h"
 
+#include "Core/Identifier.h"
+#include "Core/UUID.h"
+
 #include "Memory/LinearAllocator.h"
 
 #include "Renderer/CrystalFrontend.h"
@@ -92,6 +95,7 @@ typedef struct AppState {
     UInt64 FontSystemMemoryRequirement;
     void* FontState;
 
+    // TODO: Temp
     Skybox Skybox;
 
     Mesh Meshes[10];
@@ -102,6 +106,11 @@ typedef struct AppState {
     Mesh UIMeshes[10];
     UIText TestText;
     UIText TestSysText;
+
+    // The unique identifier of the hovered object
+    UInt32 HoveredObjectID;
+    // TODO: End temp
+
 } AppState;
 
 static AppState* State;
@@ -190,6 +199,11 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
+    // Seed the uuid generator.
+    // TODO: A better seed here.
+    UUIDSeed(131071);
+
+    // Allocate the game state.
     Instance->State = FMAllocate(Instance->StateMemoryRequirement, MEMORY_TAG_GAME);
 
     Instance->AppState = FMAllocate(sizeof(AppState), MEMORY_TAG_APPLICATION);
@@ -237,6 +251,8 @@ Bool8 AppCreate(Game* Instance)
     EventRegister(EVENT_MOUSE_UP, 0, AppOnMouseButtonEvent);
 
     EventRegister(EVENT_RESIZED, 0, AppOnWindowResize);
+
+    EventRegister(EVENT_OBJECT_HOVER_ID_CHANGED, 0, AppOnEvent);
 
     EventRegister(EVENT_DEBUG0, 0, EventOnDebugEvent);
     EventRegister(EVENT_DEBUG1, 0, EventOnDebugEvent);
@@ -346,30 +362,6 @@ Bool8 AppCreate(Game* Instance)
         return false;
     }
 
-    // Material system
-    MaterialSystemConfig MaterialSysConfig;
-    MaterialSysConfig.MaxMaterialCount = 4096;
-
-    MaterialSystemInitialize(&State->MaterialSystemMemoryRequirement, 0, MaterialSysConfig);
-    State->MaterialState = LinearAllocatorAllocate(&State->SystemsAllocator, State->MaterialSystemMemoryRequirement);
-
-    if (!MaterialSystemInitialize(&State->MaterialSystemMemoryRequirement, State->MaterialState, MaterialSysConfig)) {
-        FLFATAL("Failed to initialize material system. Application cannot continue.");
-        return false;
-    }
-
-    // Geometry system
-    GeometrySystemConfig GeometrySysConfig;
-    GeometrySysConfig.MaxGeometryCount = 4096;
-
-    GeometrySystemInitialize(&State->GeometrySystemMemoryRequirement, 0, GeometrySysConfig);
-    State->GeometryState = LinearAllocatorAllocate(&State->SystemsAllocator, State->GeometrySystemMemoryRequirement);
-
-    if (!GeometrySystemInitialize(&State->GeometrySystemMemoryRequirement, State->GeometryState, GeometrySysConfig)) {
-        FLFATAL("Failed to initialize geometry system. Application cannot continue.");
-        return false;
-    }
-
     // Font system.
     FontSystemConfig FontSysConfig;
     FontSysConfig.AutoRelease = false;
@@ -379,11 +371,11 @@ Bool8 AppCreate(Game* Instance)
     // Inter48px NotoSans48px
     BmpFontConfig.Name = "Inter 48px";
     BmpFontConfig.ResourceName = "Inter48px";
-    BmpFontConfig.Size = 21;
+    BmpFontConfig.Size = 48;
     FontSysConfig.BitmapFontConfigs = &BmpFontConfig;
 
     SystemFontConfig SysFontConfig;
-    SysFontConfig.DefaultSize = 20;
+    SysFontConfig.DefaultSize = 16;
     SysFontConfig.Name = "Noto Sans";
     SysFontConfig.ResourceName = "NotoSansCJK";
 
@@ -419,65 +411,163 @@ Bool8 AppCreate(Game* Instance)
     }
 
     // Load render views
-    RenderViewConfig SkyboxConfig = {0};
-    SkyboxConfig.Type = RENDERER_VIEW_KNOWN_TYPE_SKYBOX;
-    SkyboxConfig.Width = 0;
-    SkyboxConfig.Height = 0;
-    SkyboxConfig.Name = "Skybox";
-    SkyboxConfig.RenderpassCount = 1;
-    RenderViewPassConfig SkyboxPasses[1];
-    SkyboxPasses[0].Name = "Renderpass.Builtin.Skybox";
-    SkyboxConfig.Renderpasses = SkyboxPasses;
-    SkyboxConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
-    if (!RenderViewSystemCreate(&SkyboxConfig)) {
+
+    // Skybox view
+    RenderViewConfig SkyboxViewConfig = {0};
+    SkyboxViewConfig.Type = RENDERER_VIEW_KNOWN_TYPE_SKYBOX;
+    SkyboxViewConfig.Width = 0;
+    SkyboxViewConfig.Height = 0;
+    SkyboxViewConfig.Name = "Skybox";
+    SkyboxViewConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
+
+    // Renderpass Config
+    SkyboxViewConfig.RenderpassCount = 1;
+    RenderpassConfig SkyboxRenderpasses[1];
+    SkyboxRenderpasses[0].Name = "Renderpass.Builtin.Skybox";
+    SkyboxRenderpasses[0].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};  // Default render area resolution.
+    SkyboxRenderpasses[0].ClearColor = (Vec4){.r = 0.0f, .g = 0.0f, .b = 0.2f, .a = 1.0f};
+    SkyboxRenderpasses[0].ClearFlags = RENDERPASS_CLEAR_COLOR_BUFFER_FLAG;
+    SkyboxRenderpasses[0].Depth = 1.0f;
+    SkyboxRenderpasses[0].Stencil = 0;
+
+    RenderTargetAttachmentConfig SkyboxTargetAttachment = {0};
+    // Color attachment.
+    SkyboxTargetAttachment.Type = RENDER_TARGET_ATTACHMENT_TYPE_COLOR;
+    SkyboxTargetAttachment.Source = RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT;
+    SkyboxTargetAttachment.LoadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_DONT_CARE;
+    SkyboxTargetAttachment.StoreOperation = RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE;
+    SkyboxTargetAttachment.PresentAfter = false;
+
+    SkyboxRenderpasses[0].Target.AttachmentCount = 1;
+    SkyboxRenderpasses[0].Target.Attachments = &SkyboxTargetAttachment;
+    SkyboxRenderpasses[0].RenderTargetCount = CrystalWindowAttachmentCountGet();
+
+    SkyboxViewConfig.Renderpasses = SkyboxRenderpasses;
+
+    if (!RenderViewSystemCreate(&SkyboxViewConfig)) {
         FLFATAL("Failed to create skybox view. Aborting application.");
         return false;
     }
 
-    RenderViewConfig OpaqueWorldConfig = {0};
-    OpaqueWorldConfig.Type = RENDERER_VIEW_KNOWN_TYPE_WORLD;
-    OpaqueWorldConfig.Width = 0;
-    OpaqueWorldConfig.Height = 0;
-    OpaqueWorldConfig.Name = "WorldOpaque";
-    OpaqueWorldConfig.RenderpassCount = 1;
-    RenderViewPassConfig Passes[1];
-    Passes[0].Name = "Renderpass.Builtin.World";
-    OpaqueWorldConfig.Renderpasses = Passes;
-    OpaqueWorldConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
-    if (!RenderViewSystemCreate(&OpaqueWorldConfig)) {
+    // World view
+    RenderViewConfig WorldViewConfig = {0};
+    WorldViewConfig.Type = RENDERER_VIEW_KNOWN_TYPE_WORLD;
+    WorldViewConfig.Width = 0;
+    WorldViewConfig.Height = 0;
+    WorldViewConfig.Name = "World";
+    WorldViewConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
+
+    // Renderpass Config
+    WorldViewConfig.RenderpassCount = 1;
+    RenderpassConfig WorldRenderpasses[1];
+    WorldRenderpasses[0].Name = "Renderpass.Builtin.World";
+    WorldRenderpasses[0].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};  // Default render area resolution.
+    WorldRenderpasses[0].ClearColor = (Vec4){.r = 0.0f, .g = 0.0f, .b = 0.2f, .a = 1.0f};
+    WorldRenderpasses[0].ClearFlags = RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG | RENDERPASS_CLEAR_STENCIL_BUFFER_FLAG;
+    WorldRenderpasses[0].Depth = 1.0f;
+    WorldRenderpasses[0].Stencil = 0;
+
+    RenderTargetAttachmentConfig WorldTargetAttachments[2] = {0};
+    // Color attachment.
+    WorldTargetAttachments[0].Type = RENDER_TARGET_ATTACHMENT_TYPE_COLOR;
+    WorldTargetAttachments[0].Source = RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT;
+    WorldTargetAttachments[0].LoadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD;
+    WorldTargetAttachments[0].StoreOperation = RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE;
+    WorldTargetAttachments[0].PresentAfter = false;
+    // Depth attachment.
+    WorldTargetAttachments[1].Type = RENDER_TARGET_ATTACHMENT_TYPE_DEPTH;
+    WorldTargetAttachments[1].Source = RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT;
+    WorldTargetAttachments[1].LoadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_DONT_CARE;
+    WorldTargetAttachments[1].StoreOperation = RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE;
+    WorldTargetAttachments[1].PresentAfter = false;
+
+    WorldRenderpasses[0].Target.AttachmentCount = 2;
+    WorldRenderpasses[0].Target.Attachments = WorldTargetAttachments;
+    WorldRenderpasses[0].RenderTargetCount = CrystalWindowAttachmentCountGet();
+
+    WorldViewConfig.Renderpasses = WorldRenderpasses;
+
+    if (!RenderViewSystemCreate(&WorldViewConfig)) {
         FLFATAL("Failed to create view. Aborting application.");
         return false;
     }
 
+    // UI View
     RenderViewConfig UIViewConfig = {0};
     UIViewConfig.Type = RENDERER_VIEW_KNOWN_TYPE_UI;
     UIViewConfig.Width = 0;
     UIViewConfig.Height = 0;
     UIViewConfig.Name = "UI";
-    UIViewConfig.RenderpassCount = 1;
-    RenderViewPassConfig UIPasses[1];
-    UIPasses[0].Name = "Renderpass.Builtin.UI";
-    UIViewConfig.Renderpasses = UIPasses;
     UIViewConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
+
+    // Renderpass Config
+    UIViewConfig.RenderpassCount = 1;
+    RenderpassConfig UIRenderpasses[1];
+    UIRenderpasses[0].Name = "Renderpass.Builtin.UI";
+    UIRenderpasses[0].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};  // Default render area resolution.
+    UIRenderpasses[0].ClearColor = (Vec4){.r = 0.0f, .g = 0.0f, .b = 0.2f, .a = 1.0f};
+    UIRenderpasses[0].ClearFlags = RENDERPASS_CLEAR_NONE_FLAG;
+    UIRenderpasses[0].Depth = 1.0f;
+    UIRenderpasses[0].Stencil = 0;
+
+    RenderTargetAttachmentConfig UITargetAttachment = {0};
+    // Color attachment.
+    UITargetAttachment.Type = RENDER_TARGET_ATTACHMENT_TYPE_COLOR;
+    UITargetAttachment.Source = RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT;
+    UITargetAttachment.LoadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD;
+    UITargetAttachment.StoreOperation = RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE;
+    UITargetAttachment.PresentAfter = true;
+
+    UIRenderpasses[0].Target.AttachmentCount = 1;
+    UIRenderpasses[0].Target.Attachments = &UITargetAttachment;
+    UIRenderpasses[0].RenderTargetCount = CrystalWindowAttachmentCountGet();
+
+    UIViewConfig.Renderpasses = UIRenderpasses;
+
     if (!RenderViewSystemCreate(&UIViewConfig)) {
         FLFATAL("Failed to create view. Aborting application.");
+        return false;
+    }
+
+    // Material system
+    MaterialSystemConfig MaterialSysConfig;
+    MaterialSysConfig.MaxMaterialCount = 4096;
+
+    MaterialSystemInitialize(&State->MaterialSystemMemoryRequirement, 0, MaterialSysConfig);
+    State->MaterialState = LinearAllocatorAllocate(&State->SystemsAllocator, State->MaterialSystemMemoryRequirement);
+
+    if (!MaterialSystemInitialize(&State->MaterialSystemMemoryRequirement, State->MaterialState, MaterialSysConfig)) {
+        FLFATAL("Failed to initialize material system. Application cannot continue.");
+        return false;
+    }
+
+    // Geometry system
+    GeometrySystemConfig GeometrySysConfig;
+    GeometrySysConfig.MaxGeometryCount = 4096;
+
+    GeometrySystemInitialize(&State->GeometrySystemMemoryRequirement, 0, GeometrySysConfig);
+    State->GeometryState = LinearAllocatorAllocate(&State->SystemsAllocator, State->GeometrySystemMemoryRequirement);
+
+    if (!GeometrySystemInitialize(&State->GeometrySystemMemoryRequirement, State->GeometryState, GeometrySysConfig)) {
+        FLFATAL("Failed to initialize geometry system. Application cannot continue.");
         return false;
     }
 
     // TODO: temp
 
     // Create test ui text objects
-    if (!UITextCreate(UI_TEXT_TYPE_BITMAP, "Inter 48px", 14, "Some test text 123,\n\tyo!", &State->TestText)) {
+    if (!UITextCreate(UI_TEXT_TYPE_BITMAP, "Inter 48px", 21, "Some test text 123,\n\tyo!", &State->TestText)) {
         FLERROR("Failed to load basic ui bitmap text.");
         return false;
     }
-    UITextSetPosition(&State->TestText, Vec3Create(50, 100, 0));
+    // Move debug text to bottom of screen
+    UITextSetPosition(&State->TestText, Vec3Create(20, State->Height - 164, 0));
 
-    if(!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 64, "Hello!\nこんにちは、", &State->TestSysText)) {
+    if (!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 64, "Hello!\nこんにちは、", &State->TestSysText)) {
         FLERROR("Failed to load basic ui system text.");
         return false;
     }
-    UITextSetPosition(&State->TestSysText, Vec3Create(50, 300, 0));
+    UITextSetPosition(&State->TestSysText, Vec3Create(20, 84, 0));
 
     // Skybox
     TextureMap* CubeMap = &State->Skybox.CubeMap;
@@ -494,7 +584,7 @@ Bool8 AppCreate(Game* Instance)
     SkyboxCubeConfig.MaterialName[0] = 0;
     State->Skybox.Geometry = GeometrySystemAcquireFromConfig(SkyboxCubeConfig, true);
     State->Skybox.RenderFrameNumber = InvalidIDUInt64;
-    Shader* SkyboxShader = ShaderSystemGet(BuiltinShaderNameSkybox);
+    Shader* SkyboxShader = ShaderSystemGet("Shader.Builtin.Skybox");
     TextureMap* Maps[1] = {&State->Skybox.CubeMap};
     if (!CrystalShaderAcquireInstanceResources(SkyboxShader, Maps, &State->Skybox.InstanceID)) {
         FLFATAL("Unable to acquire shader resources for skybox texture.");
@@ -519,6 +609,7 @@ Bool8 AppCreate(Game* Instance)
     CubeMesh->Transform = TransformCreate();
     MeshCount++;
     CubeMesh->Generation = 0;
+    CubeMesh->UniqueID = IdentifierAcquireNewID(CubeMesh);
     // Clean up the allocations for the geometry config.
     GeometrySystemConfigDispose(&GConfig);
 
@@ -533,6 +624,7 @@ Bool8 AppCreate(Game* Instance)
     TransformSetParent(&CubeMesh2->Transform, &CubeMesh->Transform);
     CubeMesh2->Generation = 0;
     MeshCount++;
+    CubeMesh2->UniqueID = IdentifierAcquireNewID(CubeMesh2);
     // Clean up the allocations for the geometry config.
     GeometrySystemConfigDispose(&GConfig);
 
@@ -547,14 +639,17 @@ Bool8 AppCreate(Game* Instance)
     TransformSetParent(&CubeMesh3->Transform, &CubeMesh2->Transform);
     MeshCount++;
     CubeMesh3->Generation = 0;
+    CubeMesh3->UniqueID = IdentifierAcquireNewID(CubeMesh3);
     // Clean up the allocations for the geometry config.
     GeometrySystemConfigDispose(&GConfig);
 
     State->CarMesh = &State->Meshes[MeshCount];
+    State->CarMesh->UniqueID = IdentifierAcquireNewID(State->CarMesh);
     State->CarMesh->Transform = TransformFromPosition((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f});
     MeshCount++;
 
     State->SponzaMesh = &State->Meshes[MeshCount];
+    State->SponzaMesh->UniqueID = IdentifierAcquireNewID(State->SponzaMesh);
     State->SponzaMesh->Transform = TransformFromPositionRotationScale((Vec3){.x = 15.0f, .y = 0.0f, .z = 1.0f}, QuaternionIdentity(), (Vec3){.x = 0.05f, .y = 0.05f, .z = 0.05f});
     MeshCount++;
 
@@ -600,6 +695,8 @@ Bool8 AppCreate(Game* Instance)
     UIConfig.Indices = Indices2D;
     UIConfig.Vertices = Vertices2D;
 
+    // Get UI Geometry from config
+    State->UIMeshes[0].UniqueID = IdentifierAcquireNewID(&State->UIMeshes[0]);
     State->UIMeshes[0].GeometryCount = 1;
     State->UIMeshes[0].Geometries = FMAllocate(sizeof(Geometry*), MEMORY_TAG_ARRAY);
     State->UIMeshes[0].Geometries[0] = GeometrySystemAcquireFromConfig(UIConfig, true);
@@ -621,8 +718,18 @@ Bool8 AppCreate(Game* Instance)
     return true;
 }
 
+static Float32 WrapDegrees180(Float32 Degrees) {
+    Float32 Wrapped = Fmod(Degrees + 180.0f, 360.0f);
+    if (Wrapped < 0.0f) {
+        Wrapped += 360.0f;
+    }
+    return Wrapped - 180.0f;
+}
+
+#define AVG_COUNT 30
 Bool8 AppRun()
 {
+    State->IsRunning = true;
     ClockStart(&State->Clock);
     ClockUpdate(&State->Clock);
     State->PreviousTime = State->Clock.Elapsed;
@@ -630,7 +737,13 @@ Bool8 AppRun()
     UInt8 FrameCount = 0;
     Float64 TargetFrameRate = 120.0;
     Float64 TargetFrameSeconds = 1.0 / TargetFrameRate;
-    State->IsRunning = true;
+    Float64 FrameElapsedTime = 0;
+    UInt8 FrameAvgCounter = 0;
+    Float64 MsTimes[AVG_COUNT] = {0};
+    Float64 MsAvg = 0;
+    Int32 Frames = 0;
+    Float64 AccumulatedFrameMs = 0;
+    Float64 FPS = 0;
 
     FLDEBUG("%s", GetMemoryUsageString());
 
@@ -711,7 +824,7 @@ Bool8 AppRun()
                 WorldMeshData.Meshes = Meshes;
 
                 // TODO: performs a lookup on every frame.
-                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("WorldOpaque"), &WorldMeshData, &Packet.Views[1])) {
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("World"), &WorldMeshData, &Packet.Views[1])) {
                     FLERROR("Failed to build packet for view 'WorldOpaque'.");
                     return false;
                 }
@@ -722,12 +835,55 @@ Bool8 AppRun()
                 Vec3 Position = CameraPositionGet(WorldCamera);
                 Vec3 EulerRotation = CameraRotationEulerGet(WorldCamera);
 
+                // Also tack on current mouse state.
+                Bool8 LeftDown = InputIsMouseButtonDown(MouseButtonLeft);
+                Bool8 RightDown = InputIsMouseButtonDown(MouseButtonRight);
+                Int32 MouseX, MouseY;
+                InputGetMousePosition(&MouseX, &MouseY);
+
+                // Convert to NDC
+                Float32 MouseXNDC = RangeConvertF32((Float32)MouseX, 0.0f, (Float32)State->Width, -1.0f, 1.0f);
+                Float32 MouseYNDC = RangeConvertF32((Float32)MouseY, 0.0f, (Float32)State->Height, -1.0f, 1.0f);
+
+                // Calculate frame ms average
+                Float64 FrameMs = (FrameElapsedTime * 1000.0);
+                MsTimes[FrameAvgCounter] = FrameMs;
+                if (FrameAvgCounter == AVG_COUNT - 1) {
+                    for (UInt8 i = 0; i < AVG_COUNT; ++i) {
+                        MsAvg += MsTimes[i];
+                    }
+                
+                    MsAvg /= AVG_COUNT;
+                }
+                FrameAvgCounter++;
+                FrameAvgCounter %= AVG_COUNT;
+
+                // Calculate frames per second.
+                AccumulatedFrameMs += FrameMs;
+                if (AccumulatedFrameMs > 1000) {
+                    FPS = Frames;
+                    AccumulatedFrameMs -= 1000;
+                    Frames = 0;
+                }
+
                 char TextBuffer[256];
                 StringFormat(
                     TextBuffer,
-                    "Camera Position: [%.3f, %.3f, %.3f]\nCamera Rotation: [%.3f, %.3f, %.3f]",
+                    "\
+FPS: %5.1f(%4.1fms) Pos: [%7.3f %7.3f %7.3f] Rot: [%7.3f, %7.3f, %7.3f]\n\
+Mouse: (%-5d, %-5d) L=%s R=%s NDC: (%.6f, %.6f)\n\
+Hovered: %s%u",
+                    FPS,
+                    MsAvg,
                     Position.x, Position.y, Position.z,
-                    RadiansToDegrees(EulerRotation.x), RadiansToDegrees(EulerRotation.y), RadiansToDegrees(EulerRotation.z));
+                    WrapDegrees180(RadiansToDegrees(EulerRotation.x)), WrapDegrees180(RadiansToDegrees(EulerRotation.y)), WrapDegrees180(RadiansToDegrees(EulerRotation.z)),
+                    MouseX, MouseY,
+                    LeftDown ? "Y" : "N",
+                    RightDown ? "Y" : "N",
+                    MouseXNDC,
+                    MouseYNDC,
+                    State->HoveredObjectID == InvalidID ? "None" : "",
+                    State->HoveredObjectID == InvalidID ? 0 : State->HoveredObjectID);
                 UITextSetText(&State->TestText, TextBuffer);
 
                 UIPacketData UIPacket = {};
@@ -768,7 +924,7 @@ Bool8 AppRun()
 
 
                 Float64 FrameEndTime = PlatformGetAbsoluteTime();
-                Float64 FrameElapsedTime = FrameEndTime - FrameStartTime;
+                FrameElapsedTime = FrameEndTime - FrameStartTime;
                 // RunningTime += FrameElapsedTime;
                 Float64 RemainingSeconds = TargetFrameSeconds - FrameElapsedTime;
 
@@ -785,6 +941,9 @@ Bool8 AppRun()
                 FrameCount++;
 
                 (void)FrameCount;
+
+                // Count all frames.
+                Frames++;
 
             // NOTE: Input update/state copying should always be handled
             // after any input should be recorded; I.E. before this line.
@@ -823,6 +982,8 @@ Bool8 AppRun()
 
     FontSystemShutdown(State->FontState);
 
+    RenderViewSystemShutdown(State->RendererViewState);
+
     GeometrySystemShutdown(State->GeometryState);
 
     MaterialSystemShutdown(State->MaterialState);
@@ -830,8 +991,6 @@ Bool8 AppRun()
     TextureSystemShutdown(State->TextureState);
 
     ShaderSystemShutdown(State->ShaderState);
-
-    RenderViewSystemShutdown(State->RendererViewState);
 
     CrystalShutdown(State->CrystalState);
 
@@ -860,6 +1019,10 @@ Bool8 AppOnEvent(UInt16 Code, void* Sender, void* Reciever, EventContext Context
         {
             FLDEBUG("Event Code APP_QUIT Recieved, Shutting Down.");
             State->IsRunning = false;
+            return true;
+        }
+        case EVENT_OBJECT_HOVER_ID_CHANGED: {
+            State->HoveredObjectID = Context.Data.UInt32[0];
             return true;
         }
     }
@@ -946,6 +1109,10 @@ Bool8 AppOnWindowResize(UInt16 Code, void* Sender, void* Reciever, EventContext 
                 State->Instance->OnResize(State->Instance, Width, Height);
                 CrystalOnResize(Width, Height);
             }
+            // TODO: temp
+            // Move debug text to new bottom of screen.
+            UITextSetPosition(&State->TestText, Vec3Create(20, State->Height - 164, 0));
+            // TODO: end temp
         }
     }
 

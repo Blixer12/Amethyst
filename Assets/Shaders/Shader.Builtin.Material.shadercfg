@@ -2,12 +2,13 @@
 
 [Info]
 Version = 1.0
+CullMode = Back
 Name = Shader.Builtin.Material
 Renderpass = Renderpass.Builtin.World
 Stages = Vertex, Fragment
 StageFiles = Shaders/Builtin.MaterialShader.vert.spv, Shaders/Builtin.MaterialShader.frag.spv
-UseInstance = True
-UseLocal = True
+DepthTest = True
+DepthWrite = True
 
 # Attributes: Type, Name
 [Attributes]

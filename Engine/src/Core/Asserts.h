@@ -43,13 +43,13 @@ FAPI void ReportAssertFail(const char* Expression, const char* Message, const ch
  * Also triggers a breakpoint if debugging.
  * @param Expr The expression to be evaluated.
  */
-#define FASSERT(Expr)                                                \
-    {                                                                \
-        if (Expr) {                                                  \
-        } else {                                                     \
-            ReportAssertFail(#Expr, "", __FILE__, __LINE__);               \
-            DebugBreak();                                            \
-        }                                                            \
+#define FASSERT(Expr)                                        \
+    {                                                        \
+        if (Expr) {                                          \
+        } else {                                             \
+            ReportAssertFail(#Expr, "", __FILE__, __LINE__); \
+            DebugBreak();                                    \
+        }                                                    \
     }
 
     /**
@@ -59,13 +59,13 @@ FAPI void ReportAssertFail(const char* Expression, const char* Message, const ch
  * @param Expr The expression to be evaluated.
  * @param Message The message to be reported along with the assertion failure.
  */
-#define FASSERT_MSG(Expr, Message)                                        \
-    {                                                                     \
-        if (Expr) {                                                       \
-        } else {                                                          \
-            ReportAssertFail(#Expr, Message, __FILE__, __LINE__);               \
-            DebugBreak();                                                 \
-        }                                                                 \
+#define FASSERT_MSG(Expr, Message)                                \
+    {                                                             \
+        if (Expr) {                                               \
+        } else {                                                  \
+            ReportAssertFail(#Expr, Message, __FILE__, __LINE__); \
+            DebugBreak();                                         \
+        }                                                         \
     }
 
 #ifdef _DEBUG
@@ -76,26 +76,26 @@ FAPI void ReportAssertFail(const char* Expression, const char* Message, const ch
  * NOTE: Only included in debug builds; otherwise this is preprocessed out.
  * @param Expr The expression to be evaluated.
  */
-#define FASSERT_DEBUG(Expr)                                          \
-    {                                                                \
-        if (Expr) {                                                  \
-        } else {                                                     \
-            ReportAssertFail(#Expr, "", __FILE__, __LINE__);               \
-            DebugBreak();                                            \
-        }                                                            \
+#define FASSERT_DEBUG(Expr)                                  \
+    {                                                        \
+        if (Expr) {                                          \
+        } else {                                             \
+            ReportAssertFail(#Expr, "", __FILE__, __LINE__); \
+            DebugBreak();                                    \
+        }                                                    \
     }
 
-#define FASSERT_DEBUG_MSG(Expr, Message)                         \
-    {                                                            \
-        if (Expr) {                                              \
-        } else {                                                 \
-            ReportAssertFail(#Expr, Message, __FILE__, __LINE__);      \
-            DebugBreak();                                        \
-        }                                                        \
+#define FASSERT_DEBUG_MSG(Expr, Message)                          \
+    {                                                             \
+        if (Expr) {                                               \
+        } else {                                                  \
+            ReportAssertFail(#Expr, Message, __FILE__, __LINE__); \
+            DebugBreak();                                         \
+        }                                                         \
     }
 
 #else
-#define FASSERT_DEBUG(expr)  // Does nothing at all
+#define FASSERT_DEBUG(Expr)  // Does nothing at all
 #define FASSERT_DEBUG_MSG(Expr, Message)
 #endif
 

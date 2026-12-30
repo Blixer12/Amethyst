@@ -232,7 +232,7 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
             // Get the uniform indices.
             Shader* ShaderPtr = ShaderSystemGetByID(M->ShaderID);
             // Save off the locations for known types for quick lookups.
-            if (StatePtr->MaterialShaderID == InvalidID && StringsEqual(Config.ShaderName, BuiltinShaderNameMaterial)) {
+            if (StatePtr->MaterialShaderID == InvalidID && StringsEqual(Config.ShaderName, "Shader.Builtin.Material")) {
                 StatePtr->MaterialShaderID = ShaderPtr->ID;
                 StatePtr->MaterialLocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
                 StatePtr->MaterialLocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
@@ -245,7 +245,7 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
                 StatePtr->MaterialLocations.Shininess = ShaderSystemUniformIndex(ShaderPtr, "Shininess");
                 StatePtr->MaterialLocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
                 StatePtr->MaterialLocations.RenderMode = ShaderSystemUniformIndex(ShaderPtr, "RenderMode");
-            } else if (StatePtr->UIShaderID == InvalidID && StringsEqual(Config.ShaderName, BuiltinShaderNameUI)) {
+            } else if (StatePtr->UIShaderID == InvalidID && StringsEqual(Config.ShaderName, "Shader.Builtin.UI")) {
                 StatePtr->UIShaderID = ShaderPtr->ID;
                 StatePtr->UILocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
                 StatePtr->UILocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
@@ -558,7 +558,7 @@ Bool8 CreateDefaultMaterial(MaterialSystemState* State)
     State->DefaultMaterial.NormalMap.Texture = TextureSystemGetDefaultNormal();
 
     TextureMap* Maps[3] = {&State->DefaultMaterial.BaseColorMap, &State->DefaultMaterial.SpecularMap, &State->DefaultMaterial.NormalMap};
-    Shader* Shader = ShaderSystemGet(BuiltinShaderNameMaterial);
+    Shader* Shader = ShaderSystemGet("Shader.Builtin.Material");
     if (!CrystalShaderAcquireInstanceResources(Shader, Maps, &State->DefaultMaterial.InternalID))
     {
         FLFATAL("Failed to acquire crystal's resources for default material. Application cannot continue");

@@ -20,7 +20,7 @@
 struct Shader;
 struct ShaderUniform;
 
-Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendConfig* Config, UInt8* WindowRenderTargetCount);
+Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const CrystalBackendConfig* Config, UInt8* WindowRenderTargetCount);
 void VulkanRendererShutdown(CrystalBackend* Backend);
 
 void VulkanRendererOnResized(CrystalBackend* Backend, UInt16 Width, UInt16 Height);
@@ -28,9 +28,13 @@ void VulkanRendererOnResized(CrystalBackend* Backend, UInt16 Width, UInt16 Heigh
 Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime);
 Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime);
 
-void VulkanRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stencil, Bool8 HasPreviousPass, Bool8 HasNextPass);
+void VulkanRendererViewportSet(Vec4 Rectangle);
+void VulkanRendererViewportReset();
+void VulkanRendererScissorSet(Vec4 Rectangle);
+void VulkanRendererScissorReset();
+
+Bool8 VulkanRenderpassCreate(const RenderpassConfig* Config, Renderpass* OutRenderpass);
 void VulkanRenderpassDestroy(Renderpass* Renderpass);
-Renderpass* VulkanRendererRenderpassGet(const char* Name);
 
 Bool8 VulkanRendererRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target);
 Bool8 VulkanRendererRenderpassEnd(Renderpass* Renderpass);
@@ -44,6 +48,9 @@ void VulkanRendererTextureCreateWriteable(Texture* Texture);
 void VulkanRendererTextureResize(Texture* Texture, UInt32 Width, UInt32 Height);
 
 void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels);
+void VulkanRendererTextureReadData(Texture* Texture, UInt32 Offset, UInt32 Size, void** OutMemory);
+
+void VulkanRendererTextureReadPixel(Texture* Texture, UInt32 X, UInt32 Y, UInt8** OutRGBA);
 
 Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices);
 void VulkanRendererDestroyGeometry(struct Geometry* Geometry);
@@ -69,12 +76,14 @@ Bool8 VulkanRendererShaderSetSampler(struct Shader* Shader, UInt32 Location, Tex
 Bool8 VulkanRendererTextureMapAcquireResources(TextureMap* Map);
 void VulkanRendererTextureMapReleaseResources(TextureMap* Map);
 
-void VulkanRendererRenderTargetCreate(UInt8 AttachmentCount, Texture** Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target);
+Bool8 VulkanRendererRenderTargetCreate(UInt8 AttachmentCount, RenderTargetAttachment* Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target);
 void VulkanRendererRenderTargetDestroy(RenderTarget* Target, Bool8 FreeInternalMemory);
 
 Texture* VulkanRendererWindowAttachmentGet(UInt8 Index);
-Texture* VulkanRendererDepthAttachmentGet();
+Texture* VulkanRendererDepthAttachmentGet(UInt8 Index);
 UInt8 VulkanRendererWindowAttachmentIndexGet();
+UInt8 VulkanRendererWindowAttachmentCountGet();
+
 Bool8 VulkanRendererIsMultithreaded();
 
 Bool8 VulkanBufferCreateInternal(Renderbuffer* Buffer);

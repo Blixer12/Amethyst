@@ -1,27 +1,28 @@
 #include "VulkanRenderer.h"
 
-#include "Defines.h"
 #include "Renderer/CrystalDef.inl"
+#include "Resources/ResourceDef.h"
 #include "VulkanDef.inl"
+#include "VulkanPlatform.h"
 #include "VulkanDevice.h"
 #include "VulkanSwapchain.h"
-#include "VulkanImage.h"
 #include "VulkanCommandBuffer.h"
 #include "VulkanUtils.h"
+#include "VulkanImage.h"
 #include "VulkanPipeline.h"
 
-#include "Core/App.h"
 #include "Core/Logger.h"
 #include "Core/FString.h"
 #include "Core/Memory.h"
+#include "Core/Event.h"
+
+#include "Containers/Vector.h"
 
 #include "Math/MathDef.h"
 
 #include "Renderer/CrystalFrontend.h"
 
-#include "Containers/Vector.h"
-
-#include "VulkanPlatform.h"
+#include "Platform/Platform.h"
 
 #include "Systems/ShaderSystem.h"
 #include "Systems/MaterialSystem.h"
@@ -236,7 +237,7 @@ Bool8 CreateVulkanAllocator(VkAllocationCallbacks* Callbacks) {
 }
 #endif  // FVULKAN_USE_CUSTOM_ALLOCATOR == 1
 
-Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendConfig* Config, UInt8* WindowRenderTargetCount) 
+Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const CrystalBackendConfig* Config, UInt8* WindowRenderTargetCount) 
 {
     // Function Pointers
     Context.FindMemoryIndex = FindMemoryIndex;
@@ -254,8 +255,6 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
         Context.Allocator = 0;
     #endif
 
-    Context.OnRenderTargetRefreshRequired = Config->OnRenderTargetRefreshRequired;
-
     Context.FramebufferWidth = 1280;
     Context.FramebufferHeight = 720;
 
@@ -264,9 +263,9 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     AppInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     AppInfo.apiVersion = VK_API_VERSION_1_2; // Dynamic Rendering not used but I am going to require it later.
     AppInfo.pApplicationName = Config->ApplicationName;
-    AppInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
+    AppInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 0);
     AppInfo.pEngineName = "Amethyst Engine";
-    AppInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
+    AppInfo.engineVersion = VK_MAKE_VERSION(0, 1, 0);
 
     const char** RequiredExtensions = VectorCreate(const char*);
     VectorAppend(RequiredExtensions, &VK_KHR_SURFACE_EXTENSION_NAME);
@@ -434,54 +433,6 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const RendererBackendCon
     // Save off the number of Render Targets
     *WindowRenderTargetCount = Context.Swapchain.ImageCount;
 
-    // Hold registered renderpasses
-    for (UInt32 i = 0; i < VulkanMaxRegisteredRenderpasses; ++i) {
-        Context.RegisteredRenderpasses[i].ID = InvalidIDUInt16;
-    }
-
-    // The renderpass table will be a lookup of array indices. Start off every index with an invalid id.
-    Context.RenderpassTableBlock = FMAllocate(sizeof(UInt32) * VulkanMaxRegisteredRenderpasses, MEMORY_TAG_RENDERER);
-    HashtableCreate(sizeof(UInt32), VulkanMaxRegisteredRenderpasses, Context.RenderpassTableBlock, false, &Context.RenderpassTable);
-    UInt32 Value = InvalidID;
-    HashtableFill(&Context.RenderpassTable, &Value);
-
-    // Renderpasses
-    for (UInt32 i = 0; i < Config->RenderpassCount; ++i) {
-        // TODO: move to a function for reusability.
-        // Make sure there are no collisions with the name first.
-        UInt32 ID = InvalidID;
-        HashtableGet(&Context.RenderpassTable, Config->RenderpassConfigs[i].Name, &ID);
-        if (ID != InvalidID) {
-            FLERROR("Collision with renderpass named '%s'. Initialization failed.", Config->RenderpassConfigs[i].Name);
-            return false;
-        }
-        // Snip up a new id.
-        for (UInt32 j = 0; j < VulkanMaxRegisteredRenderpasses; ++j) {
-            if (Context.RegisteredRenderpasses[j].ID == InvalidIDUInt16) {
-                // Found one.
-                Context.RegisteredRenderpasses[j].ID = j;
-                ID = j;
-                break;
-            }
-        }
-
-        // Verify we got an id
-        if (ID == InvalidID) {
-            FLERROR("No space was found for a new renderpass. Increase VulkanMaxRegisteredRenderpasses. Initialization failed.");
-            return false;
-        }
-
-        // Setup the renderpass.
-        Context.RegisteredRenderpasses[ID].ClearFlags = Config->RenderpassConfigs[i].ClearFlags;
-        Context.RegisteredRenderpasses[ID].ClearColor = Config->RenderpassConfigs[i].ClearColor;
-        Context.RegisteredRenderpasses[ID].RenderArea = Config->RenderpassConfigs[i].RenderArea;
-
-        VulkanRenderpassCreate(&Context.RegisteredRenderpasses[ID], 1.0f, 0, Config->RenderpassConfigs[i].PreviousName != 0, Config->RenderpassConfigs[i].NextName != 0);
-
-        // Update the table with the new id.
-        HashtableSet(&Context.RenderpassTable, Config->RenderpassConfigs[i].Name, &ID);
-    }
-
     FLDEBUG("Creating Command Buffers...");
     CreateCommandBuffers(Backend);
 
@@ -584,13 +535,6 @@ void VulkanRendererShutdown(CrystalBackend* Backend)
     VectorDestroy(Context.GraphicsCommandBuffers);
     Context.GraphicsCommandBuffers = 0;
 
-    // Renderpasses
-    for (UInt32 i = 0; i < VulkanMaxRegisteredRenderpasses; ++i) {
-        if (Context.RegisteredRenderpasses[i].ID != InvalidIDUInt16) {
-            VulkanRenderpassDestroy(&Context.RegisteredRenderpasses[i]);
-        }
-    }
-
     VulkanSwapchainDestroy(&Context, &Context.Swapchain);
 
     FLDEBUG("Destroying Vulkan device");
@@ -667,7 +611,7 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
         return false;
     }
 
-    VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.InFlightFences[Context.CurrentFrame], true, 0xFFFFFFFFFFFFFFFF);
+    VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.InFlightFences[Context.CurrentFrame], true, UINT64_MAX);
     if (!VulkanResultIsSuccess(Result)) {
         FLERROR("In-Flight Fence wait Failiure: Error: %s", VulkanResultString(Result, true));
         return false;
@@ -676,7 +620,7 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
      if (!VulkanSwapchainAcquireNextImageIndex(
             &Context,
             &Context.Swapchain,
-            0xFFFFFFFFFFFFFFFF,
+            UINT64_MAX,
             Context.ImageAvailableSemaphores[Context.CurrentFrame],
             0,
             &Context.ImageIndex)) {
@@ -688,23 +632,12 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
     VulkanCommandBufferReset(CommandBuffer);
     VulkanCommandBufferBegin(CommandBuffer, false, false, false);
 
-    // Setup dynamic state viewports
-    VkViewport Viewport;
-    Viewport.x = 0.0f;
-    Viewport.y = (Float32)Context.FramebufferHeight;
-    Viewport.width = (Float32)Context.FramebufferWidth;
-    Viewport.height = -(Float32)Context.FramebufferHeight;
-    Viewport.minDepth = 0.0f;
-    Viewport.maxDepth = 1.0f;
+    // Setup dynamic state
+    Context.ViewportRectangle = (Vec4){.x = 0.0f, .y = (Float32)Context.FramebufferHeight, .z = (Float32)Context.FramebufferWidth, .w = -(Float32)Context.FramebufferHeight};
+    VulkanRendererViewportSet(Context.ViewportRectangle);
 
-    VkRect2D Scissor;
-    Scissor.offset.x = 0;
-    Scissor.offset.y = 0;
-    Scissor.extent.width = Context.FramebufferWidth;
-    Scissor.extent.height = Context.FramebufferHeight;
-
-    vkCmdSetViewport(CommandBuffer->Handle, 0, 1, &Viewport);
-    vkCmdSetScissor(CommandBuffer->Handle, 0, 1, &Scissor);
+    Context.ScissorRectangle = (Vec4){.x = 0, .y = 0, .z = Context.FramebufferWidth, .w = Context.FramebufferHeight};
+    VulkanRendererScissorSet(Context.ScissorRectangle);
 
     return true;
 }
@@ -719,7 +652,7 @@ Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime)
     VulkanCommandBufferEnd(CommandBuffer);
 
     if (Context.ImagesInFlight[Context.ImageIndex] != VK_NULL_HANDLE) {  // was frame
-        VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.ImagesInFlight[Context.ImageIndex], true, 0xFFFFFFFFFFFFFFFF);
+        VkResult Result = vkWaitForFences(Context.Device.LogicalDevice, 1, &Context.ImagesInFlight[Context.ImageIndex], true, UINT64_MAX);
         if (!VulkanResultIsSuccess(Result))
         {
             FLFATAL("VkFenceWait Error: %s", VulkanResultString(Result, true));
@@ -769,6 +702,42 @@ Bool8 VulkanRendererEndFrame(CrystalBackend* Backend, Float32 DeltaTime)
     return true;
 }
 
+void VulkanRendererViewportSet(Vec4 Rectangle) {
+    // Dynamic state
+    VkViewport Viewport;
+    Viewport.x = Rectangle.x;
+    Viewport.y = Rectangle.y;
+    Viewport.width = Rectangle.z;
+    Viewport.height = Rectangle.w;
+    Viewport.minDepth = 0.0f;
+    Viewport.maxDepth = 1.0f;
+
+    VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
+
+    vkCmdSetViewport(CommandBuffer->Handle, 0, 1, &Viewport);
+}
+
+void VulkanRendererViewportReset() {
+    // Just set the current viewport rect.
+    VulkanRendererViewportSet(Context.ViewportRectangle);
+}
+
+void VulkanRendererScissorSet(Vec4 Rectangle) {
+    VkRect2D Scissor;
+    Scissor.offset.x = Rectangle.x;
+    Scissor.offset.y = Rectangle.y;
+    Scissor.extent.width = Rectangle.z;
+    Scissor.extent.height = Rectangle.w;
+
+    VulkanCommandBuffer* CommandBuffer = &Context.GraphicsCommandBuffers[Context.ImageIndex];
+
+    vkCmdSetScissor(CommandBuffer->Handle, 0, 1, &Scissor);
+}
+
+void VulkanRendererScissorReset() {
+    // Just set the current scissor rect.
+    VulkanRendererScissorSet(Context.ScissorRectangle);
+}
 
 Bool8 VulkanRendererRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target)
 {
@@ -808,6 +777,13 @@ Bool8 VulkanRendererRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target
         Bool8 DoClearStencil = (Renderpass->ClearFlags & RENDERPASS_CLEAR_STENCIL_BUFFER_FLAG) != 0;
         ClearValues[BeginInfo.clearValueCount].depthStencil.stencil = DoClearStencil ? InternalData->Stencil : 0;
         BeginInfo.clearValueCount++;
+    } else {
+        for (UInt32 i = 0; i < Target->AttachmentCount; ++i) {
+            if (Target->Attachments[i].Type == RENDER_TARGET_ATTACHMENT_TYPE_DEPTH) {
+                // If there is a depth attachment, make sure to add the clear count, but don't bother copying the data.
+                BeginInfo.clearValueCount++;
+            }
+        }
     }
 
     BeginInfo.pClearValues = BeginInfo.clearValueCount > 0 ? ClearValues : 0;
@@ -826,22 +802,6 @@ Bool8 VulkanRendererRenderpassEnd(Renderpass* Renderpass)
     vkCmdEndRenderPass(CommandBuffer->Handle);
     CommandBuffer->State = VULKAN_COMMAND_BUFFER_STATE_RECORDING;
     return true;
-}
-
-Renderpass* VulkanRendererRenderpassGet(const char* Name) {
-    if (!Name || Name[0] == 0) {
-        FLERROR("VulkanRendererRenderpassGet requires a name. Nothing will be returned.");
-        return nullptr;
-    }
-
-    UInt32 ID = InvalidID;
-    HashtableGet(&Context.RenderpassTable, Name, &ID);
-    if (ID == InvalidID) {
-        FLWARN("There is no registered renderpass named '%s'.", Name);
-        return nullptr;
-    }
-
-    return &Context.RegisteredRenderpasses[ID];
 }
 
 VKAPI_ATTR VkBool32 VKAPI_CALL VkDebugCallback(
@@ -964,10 +924,9 @@ Bool8 RecreateSwapchain(CrystalBackend* Backend)
         VulkanCommandBufferFree(&Context, Context.Device.GraphicsCommandPool, &Context.GraphicsCommandBuffers[i]);
     }
 
-    // Tell the renderer that a refresh is required.
-    if (Context.OnRenderTargetRefreshRequired) {
-        Context.OnRenderTargetRefreshRequired();
-    }
+    // Indicate to listeners that a render target refresh is required.
+    EventContext EventContext = {0};
+    EventFire(EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED, 0, EventContext);
 
     CreateCommandBuffers(Backend);
 
@@ -1045,21 +1004,21 @@ void VulkanRendererTextureCreateWriteable(Texture* Texture) {
     Texture->InternalData = (VulkanImage*)FMAllocate(sizeof(VulkanImage), MEMORY_TAG_TEXTURE);
     VulkanImage* Image = (VulkanImage*)Texture->InternalData;
 
-    VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
-    // TODO: Lots of assumptions here, different texture types will require
-    // different options here.
-    VulkanImageCreate(
-        &Context,
-        Texture->Type,
-        Texture->Width,
-        Texture->Height,
-        ImageFormat,
-        VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-        true,
-        VK_IMAGE_ASPECT_COLOR_BIT,
-        Image);
+    VkImageUsageFlagBits Usage;
+    VkImageAspectFlagBits Aspect;
+    VkFormat ImageFormat;
+    if (Texture->Flags & TEXTURE_FLAG_DEPTH) {
+        Usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+        Aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
+        ImageFormat = Context.Device.DepthFormat;
+    } else {
+        Usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        Aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+        ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
+    }
+
+    VulkanImageCreate(&Context, Texture->Type, Texture->Width, Texture->Height, ImageFormat, VK_IMAGE_TILING_OPTIMAL, Usage,
+                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, true, Aspect, Image);
 
     Texture->Generation++;
 }
@@ -1142,6 +1101,114 @@ void VulkanRendererTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size
     CrystalRenderbufferDestroy(&Staging);
 
     Texture->Generation++;
+}
+
+void VulkanRendererTextureReadData(Texture* Texture, UInt32 Offset, UInt32 Size, void** OutMemory) {
+    VulkanImage* Image = (VulkanImage*)Texture->InternalData;
+
+    VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
+
+    // Create a staging buffer and load data into it.
+    Renderbuffer Staging;
+    if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_READ, Size, false, &Staging)) {
+        FLERROR("Failed to create staging buffer for texture read.");
+        return;
+    }
+    CrystalRenderbufferBind(&Staging, 0);
+
+    VulkanCommandBuffer TemporaryBuffer;
+    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
+    VkQueue Queue = Context.Device.GraphicsQueue;
+    VulkanCommandBufferAllocateAndBeginSingleUse(&Context, Pool, &TemporaryBuffer);
+
+    // NOTE: transition to VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+    // Transition the layout from whatever it is currently to optimal for handing out data.
+    VulkanImageTransitionLayout(
+        &Context,
+        Texture->Type,
+        &TemporaryBuffer,
+        Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+
+    // Copy the data to the buffer.
+    VulkanImageCopyToBuffer(&Context, Texture->Type, Image, ((VulkanBuffer*)Staging.InternalData)->Handle, &TemporaryBuffer);
+
+    // Transition from optimal for data reading to shader-read-only optimal layout.
+    VulkanImageTransitionLayout(
+        &Context,
+        Texture->Type,
+        &TemporaryBuffer,
+        Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    VulkanCommandBufferEndSingleUse(&Context, Pool, &TemporaryBuffer, Queue);
+
+    if (!VulkanBufferRead(&Staging, Offset, Size, OutMemory)) {
+        FLERROR("VulkanBufferRead failed.");
+    }
+
+    CrystalRenderbufferUnbind(&Staging);
+    CrystalRenderbufferDestroy(&Staging);
+}
+
+void VulkanRendererTextureReadPixel(Texture* Texture, UInt32 x, UInt32 y, UInt8** OutRGBA) {
+    VulkanImage* Image = (VulkanImage*)Texture->InternalData;
+
+    VkFormat ImageFormat = ChannelCountToFormat(Texture->ChannelCount, VK_FORMAT_R8G8B8A8_UNORM);
+
+    // TODO: creating a buffer every time isn't great. Could optimize this by creating a buffer once
+    // and just reusing it.
+
+    // Create a staging buffer and load data into it.
+    Renderbuffer Staging;
+    if (!CrystalRenderbufferCreate(RENDERBUFFER_TYPE_READ, sizeof(UInt8) * 4, false, &Staging)) {
+        FLERROR("Failed to create staging buffer for texture read.");
+        return;
+    }
+    CrystalRenderbufferBind(&Staging, 0);
+
+    VulkanCommandBuffer TemporaryBuffer;
+    VkCommandPool Pool = Context.Device.GraphicsCommandPool;
+    VkQueue Queue = Context.Device.GraphicsQueue;
+    VulkanCommandBufferAllocateAndBeginSingleUse(&Context, Pool, &TemporaryBuffer);
+
+    // NOTE: transition to VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+    // Transition the layout from whatever it is currently to optimal for handing out data.
+    VulkanImageTransitionLayout(
+        &Context,
+        Texture->Type,
+        &TemporaryBuffer,
+        Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+
+    // Copy the data to the buffer.
+    // VulkanImageCopyToBuffer(&Context, Texture->Type, Image, ((VulkanBuffer*)Staging.InternalData)->Handle, &TemporaryBuffer);
+    VulkanImageCopyPixelToBuffer(&Context, Texture->Type, Image, ((VulkanBuffer*)Staging.InternalData)->Handle, x, y, &TemporaryBuffer);
+
+    // Transition from optimal for data reading to shader-read-only optimal layout.
+    VulkanImageTransitionLayout(
+        &Context,
+        Texture->Type,
+        &TemporaryBuffer,
+        Image,
+        ImageFormat,
+        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    VulkanCommandBufferEndSingleUse(&Context, Pool, &TemporaryBuffer, Queue);
+
+    if (!VulkanBufferRead(&Staging, 0, sizeof(UInt8) * 4, (void**)OutRGBA)) {
+        FLERROR("VulkanBufferRead failed.");
+    }
+
+    CrystalRenderbufferUnbind(&Staging);
+    CrystalRenderbufferDestroy(&Staging);
 }
 
 Bool8 VulkanRendererCreateGeometry(struct Geometry* Geometry, UInt32 VertexSize, UInt32 VertexCount, const void* Vertices, UInt32 IndexSize, UInt32 IndexCount, const void* Indices)
@@ -1626,24 +1693,24 @@ Bool8 VulkanRendererShaderInitialize(Shader* Shader) {
         StageCreateInfos[i] = ShaderData->Stages[i].ShaderStageCreateInfo;
     }
 
-    Bool8 PipelineResult = VulkanGraphicsPipelineCreate(
-        &Context,
-        ShaderData->Renderpass,
-        Shader->AttributeStride,
-        VectorSize(Shader->Attributes),
-        ShaderData->Config.Attributes,
-        ShaderData->Config.DescriptorSetCount,
-        ShaderData->DescriptorSetLayouts,
-        ShaderData->Config.StageCount,
-        StageCreateInfos,
-        Viewport,
-        Scissor,
-        ShaderData->Config.CullMode,
-        false,
-        true,
-        Shader->PushConstantRangeCount,
-        Shader->PushConstantRanges,
-        &ShaderData->Pipeline);
+    VulkanPipelineConfig PipelineConfig = {0};
+    PipelineConfig.Renderpass = ShaderData->Renderpass;
+    PipelineConfig.Stride =Shader->AttributeStride;
+    PipelineConfig.AttributeCount = VectorSize(Shader->Attributes);
+    PipelineConfig.Attributes = ShaderData->Config.Attributes;  // Shader->Attributes,
+    PipelineConfig.DescriptorSetLayoutCount = ShaderData->Config.DescriptorSetCount;
+    PipelineConfig.DescriptorSetLayouts = ShaderData->DescriptorSetLayouts;
+    PipelineConfig.StageCount = ShaderData->Config.StageCount;
+    PipelineConfig.Stages = StageCreateInfos;
+    PipelineConfig.Viewport = Viewport;
+    PipelineConfig.Scissor = Scissor;
+    PipelineConfig.CullMode = ShaderData->Config.CullMode;
+    PipelineConfig.IsWireframe = false;
+    PipelineConfig.ShaderFlags = Shader->Flags;
+    PipelineConfig.PushConstantRangeCount = Shader->PushConstantRangeCount;
+    PipelineConfig.PushConstantRanges = Shader->PushConstantRanges;
+
+    Bool8 PipelineResult = VulkanGraphicsPipelineCreate(&Context, &PipelineConfig, &ShaderData->Pipeline);
 
     if (!PipelineResult) {
         FLERROR("Failed to load graphics pipeline for object shader.");
@@ -1850,7 +1917,7 @@ Bool8 VulkanRendererShaderApplyInstance(Shader* Shader, Bool8 NeedsUpdate) {
 
                 // TODO: change up descriptor state to handle this properly.
                 // Sync frame generation if not using a default texture.
-                // if (Textures->generation != INVALID_ID) {
+                // if (Textures->generation != InvalidID) {
                 //     *descriptor_generation = Textures->generation;
                 //     *descriptor_id = Textures->id;
                 // }
@@ -1969,15 +2036,17 @@ Bool8 VulkanRendererShaderAcquireInstanceResources(Shader* Shader, TextureMap** 
     VulkanShaderInstanceState* InstanceStates = &ShaderData->InstanceStates[*InstanceID];
     UInt8 SamplerBindingIndex = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].SamplerBindingIndex;
     UInt32 InstanceTextureCount = ShaderData->Config.DescriptorSets[DescriptorSetIndexInstance].Bindings[SamplerBindingIndex].descriptorCount;
-    // Wipe out the memory for the entire array, even if it isn't all used.
-    InstanceStates->InstanceTextureMaps = FMAllocate(sizeof(TextureMap*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
-    Texture* DefaultTexture = TextureSystemGetDefault();
-    FMCopyMemory(InstanceStates->InstanceTextureMaps, Maps, sizeof(TextureMap*) * Shader->InstanceTextureCount);
-    // Set unassigned texture pointers to default until assigned.
-    for (UInt32 i = 0; i < InstanceTextureCount; ++i) {
-        InstanceStates->InstanceTextureMaps[i] = Maps[i];
-        if (!Maps[i]->Texture) {
-            InstanceStates->InstanceTextureMaps[i]->Texture = DefaultTexture;
+    // Only setup if the shader actually requires it.
+    if (Shader->InstanceTextureCount > 0) {
+        // Wipe out the memory for the entire array, even if it isn't all used.
+        InstanceStates->InstanceTextureMaps = FMAllocate(sizeof(TextureMap*) * Shader->InstanceTextureCount, MEMORY_TAG_ARRAY);
+        Texture* DefaultTexture = TextureSystemGetDefault();
+        FMCopyMemory(InstanceStates->InstanceTextureMaps, Maps, sizeof(TextureMap*) * Shader->InstanceTextureCount);
+        // Set unassigned texture pointers to default until assigned.
+        for (UInt32 i = 0; i < InstanceTextureCount; ++i) {
+            if (!Maps[i]->Texture) {
+                InstanceStates->InstanceTextureMaps[i]->Texture = DefaultTexture;
+            }
         }
     }
 
@@ -2119,91 +2188,184 @@ Bool8 CreateModule(VulkanShader* Shader, VulkanShaderStageConfig Config, VulkanS
     return true;
 }
 
-void VulkanRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stencil, Bool8 HasPreviousPass, Bool8 HasNextPass) {
-    
-    Renderpass->InternalData = FMAllocate(sizeof(VulkanRenderpass), MEMORY_TAG_RENDERER);
-    VulkanRenderpass* InternalData = (VulkanRenderpass*)Renderpass->InternalData;
-    InternalData->HasPreviousPass = HasPreviousPass;
-    InternalData->HasNextPass = HasNextPass;
+Bool8 VulkanRenderpassCreate(const RenderpassConfig* Config, Renderpass* OutRenderpass) {
+    OutRenderpass->InternalData = FMAllocate(sizeof(VulkanRenderpass), MEMORY_TAG_RENDERER);
+    VulkanRenderpass* InternalData = (VulkanRenderpass*)OutRenderpass->InternalData;
 
-    InternalData->Depth = Depth;
-    InternalData->Stencil = Stencil;
+    InternalData->Depth = Config->Depth;
+    InternalData->Stencil = Config->Stencil;
 
-    // Main subpass
+    // Main subpass.
     VkSubpassDescription Subpass = {0};
     Subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 
-    // Attachments TODO: make this configurable.
-    UInt32 AttachmentDescriptionCount = 0;
-    VkAttachmentDescription AttachmentDescriptions[2];
+    // Attachments.
+    VkAttachmentDescription* AttachmentDescriptions = VectorCreate(VkAttachmentDescription);
+    VkAttachmentDescription* ColorAttachmentDescs = VectorCreate(VkAttachmentDescription);
+    VkAttachmentDescription* DepthAttachmentDescs = VectorCreate(VkAttachmentDescription);
 
-    // Color attachment
-    Bool8 DoClearColor = (Renderpass->ClearFlags & RENDERPASS_CLEAR_COLOR_BUFFER_FLAG) != 0;
-    VkAttachmentDescription ColorAttachment = {0};
-    ColorAttachment.format = Context.Swapchain.ImageFormat.format; // TODO: configurable
-    ColorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    ColorAttachment.loadOp = DoClearColor ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-    ColorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    ColorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    ColorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    ColorAttachment.initialLayout = HasPreviousPass ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
-    ColorAttachment.finalLayout = HasNextPass ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;  // Transitioned to after the render pass
-    ColorAttachment.flags = 0;
+    // Can always just look at the first target since they are all the same (one per frame).
+    // RenderTarget* Target = &OutRenderpass->Targets[0];
+    for (UInt32 i = 0; i < Config->Target.AttachmentCount; ++i) {
+        RenderTargetAttachmentConfig* AttachmentConfig = &Config->Target.Attachments[i];
 
-    AttachmentDescriptions[0] = ColorAttachment;
-    AttachmentDescriptionCount++;
+        VkAttachmentDescription AttachmentDesc = {0};
+        if (AttachmentConfig->Type == RENDER_TARGET_ATTACHMENT_TYPE_COLOR) {
+            // Color attachment.
+            Bool8 DoClearColor = (OutRenderpass->ClearFlags & RENDERPASS_CLEAR_COLOR_BUFFER_FLAG) != 0;
 
-    VkAttachmentReference ColorAttachmentReference;
-    ColorAttachmentReference.attachment = 0;  // Attachment description array index
-    ColorAttachmentReference.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            if (AttachmentConfig->Source == RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT) {
+                AttachmentDesc.format = Context.Swapchain.ImageFormat.format;
+            } else {
+                // TODO: configurable format?
+                AttachmentDesc.format = VK_FORMAT_R8G8B8A8_UNORM;
+            }
 
-    Subpass.colorAttachmentCount = 1;
-    Subpass.pColorAttachments = &ColorAttachmentReference;
+            AttachmentDesc.samples = VK_SAMPLE_COUNT_1_BIT;
+            // AttachmentDesc.loadOp = DoClearColor ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
 
-    // Depth attachment, if there is one
-    // Might want to make configurable? however it is a 3D engine, maybe for 2D, but againg probably still needed
-    Bool8 DoClearDepth = (Renderpass->ClearFlags & RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG) != 0;
+            // Determine which load operation to use.
+            if (AttachmentConfig->LoadOperation == RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_DONT_CARE) {
+                // If we don't care, the only other thing that needs checking is if the attachment is being cleared.
+                AttachmentDesc.loadOp = DoClearColor ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            } else {
+                // If we are loading, check if we are also clearing. This combination doesn't make sense, and should be warned about.
+                if (AttachmentConfig->LoadOperation == RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD) {
+                    if (DoClearColor) {
+                        FLWARN("Color attachment load operation set to load, but is also set to clear. This combination is invalid, and will err toward clearing. Verify attachment configuration.");
+                        AttachmentDesc.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+                    } else {
+                        AttachmentDesc.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+                    }
+                } else {
+                    FLFATAL("Invalid and unsupported combination of load operation (0x%x) and clear flags (0x%x) for color attachment.", AttachmentDesc.loadOp, OutRenderpass->ClearFlags);
+                    return false;
+                }
+            }
 
-    if (DoClearDepth)
-    {
+            // Determine which store operation to use.
+            if (AttachmentConfig->StoreOperation == RENDER_TARGET_ATTACHMENT_STORE_OPERATION_DONT_CARE) {
+                AttachmentDesc.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            } else if (AttachmentConfig->StoreOperation == RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE) {
+                AttachmentDesc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            } else {
+                FLFATAL("Invalid store operation (0x%x) set for color attachment. Check configuration.", AttachmentConfig->StoreOperation);
+                return false;
+            }
 
-    
-    VkAttachmentDescription DepthAttachment = {0};
-    DepthAttachment.format = Context.Device.DepthFormat;
-    DepthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-    if (HasPreviousPass) {
-            DepthAttachment.loadOp = DoClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        } else {
-            DepthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            // NOTE: these will never be used on a color attachment.
+            AttachmentDesc.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            AttachmentDesc.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            // If loading, that means coming from another pass, meaning the format should be VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL. Otherwise it is undefined.
+            AttachmentDesc.initialLayout = AttachmentConfig->LoadOperation == RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+
+            // If this is the last pass writing to this attachment, present after should be set to true.
+            AttachmentDesc.finalLayout = AttachmentConfig->PresentAfter ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;  // Transitioned to after the render pass.
+            AttachmentDesc.flags = 0;
+
+            // Push to color attachments array.
+            VectorAppend(ColorAttachmentDescs, AttachmentDesc);
+        } else if (AttachmentConfig->Type == RENDER_TARGET_ATTACHMENT_TYPE_DEPTH) {
+            // Depth attachment.
+            Bool8 DoClearDepth = (OutRenderpass->ClearFlags & RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG) != 0;
+
+            if (AttachmentConfig->Source == RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT) {
+                AttachmentDesc.format = Context.Device.DepthFormat;
+            } else {
+                // TODO: There may be a more optimal format to use when not the default depth target.
+                AttachmentDesc.format = Context.Device.DepthFormat;
+            }
+
+            AttachmentDesc.samples = VK_SAMPLE_COUNT_1_BIT;
+            // Determine which load operation to use.
+            if (AttachmentConfig->LoadOperation == RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_DONT_CARE) {
+                // If we don't care, the only other thing that needs checking is if the attachment is being cleared.
+                AttachmentDesc.loadOp = DoClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            } else {
+                // If we are loading, check if we are also clearing. This combination doesn't make sense, and should be warned about.
+                if (AttachmentConfig->LoadOperation == RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD) {
+                    if (DoClearDepth) {
+                        FLWARN("Depth attachment load operation set to load, but is also set to clear. This combination is invalid, and will err toward clearing. Verify attachment configuration.");
+                        AttachmentDesc.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+                    } else {
+                        AttachmentDesc.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+                    }
+                } else {
+                    FLFATAL("Invalid and unsupported combination of load operation (0x%x) and clear flags (0x%x) for depth attachment.", AttachmentDesc.loadOp, OutRenderpass->ClearFlags);
+                    return false;
+                }
+            }
+
+            // Determine which store operation to use.
+            if (AttachmentConfig->StoreOperation == RENDER_TARGET_ATTACHMENT_STORE_OPERATION_DONT_CARE) {
+                AttachmentDesc.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            } else if (AttachmentConfig->StoreOperation == RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE) {
+                AttachmentDesc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            } else {
+                FLFATAL("Invalid store operation (0x%x) set for depth attachment. Check configuration.", AttachmentConfig->StoreOperation);
+                return false;
+            }
+
+            // TODO: Configurability for stencil attachments.
+            AttachmentDesc.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            AttachmentDesc.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            // If coming from a previous pass, should already be VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL. Otherwise undefined.
+            AttachmentDesc.initialLayout = AttachmentConfig->LoadOperation == RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+            // Final layout for depth stencil attachments is always this.
+            AttachmentDesc.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
+            // Push to depth attachments array.
+            VectorAppend(DepthAttachmentDescs, AttachmentDesc);
         }
-    DepthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    DepthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    DepthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    DepthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    DepthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
-    AttachmentDescriptions[AttachmentDescriptionCount] = DepthAttachment;
-    AttachmentDescriptionCount++;
+        // Push to general array.
+        VectorAppend(AttachmentDescriptions, AttachmentDesc);
+    }
 
-    // Depth attachment reference
-    VkAttachmentReference DepthAttachmentReference;
-    DepthAttachmentReference.attachment = 1;
-    DepthAttachmentReference.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    // Setup the attachment references.
+    UInt32 AttachmentsAdded = 0;
 
-    // TODO: other attachment types (input, resolve, preserve)
+    // Color attachment reference.
+    VkAttachmentReference* ColorAttachmentReferences = 0;
+    UInt32 ColorAttachmentCount = VectorSize(ColorAttachmentDescs);
+    if (ColorAttachmentCount > 0) {
+        ColorAttachmentReferences = FMAllocate(sizeof(VkAttachmentReference) * ColorAttachmentCount, MEMORY_TAG_ARRAY);
+        for (UInt32 i = 0; i < ColorAttachmentCount; ++i) {
+            ColorAttachmentReferences[i].attachment = AttachmentsAdded;  // Attachment description array index.
+            ColorAttachmentReferences[i].layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            AttachmentsAdded++;
+        }
 
-    // Depth stencil data.
-    Subpass.pDepthStencilAttachment = &DepthAttachmentReference;
+        Subpass.colorAttachmentCount = ColorAttachmentCount;
+        Subpass.pColorAttachments = ColorAttachmentReferences;
     } else {
-        FMZeroMemory(&AttachmentDescriptions[AttachmentDescriptionCount], sizeof(VkAttachmentDescription));
+        Subpass.colorAttachmentCount = 0;
+        Subpass.pColorAttachments = 0;
+    }
+
+    // Depth attachment reference.
+    VkAttachmentReference* DepthAttachmentReferences = 0;
+    UInt32 DepthAttachmentCount = VectorSize(DepthAttachmentDescs);
+    if (DepthAttachmentCount > 0) {
+        FASSERT_MSG(DepthAttachmentCount == 1, "Multiple depth attachments not supported.");
+        DepthAttachmentReferences = FMAllocate(sizeof(VkAttachmentReference) * DepthAttachmentCount, MEMORY_TAG_ARRAY);
+        for (UInt32 i = 0; i < DepthAttachmentCount; ++i) {
+            DepthAttachmentReferences[i].attachment = AttachmentsAdded;  // Attachment description array index.
+            DepthAttachmentReferences[i].layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+            AttachmentsAdded++;
+        }
+
+        // Depth stencil data.
+        Subpass.pDepthStencilAttachment = DepthAttachmentReferences;
+    } else {
         Subpass.pDepthStencilAttachment = 0;
     }
 
-    // Input from a shader
+    // Input from a shader.
     Subpass.inputAttachmentCount = 0;
     Subpass.pInputAttachments = 0;
 
-    // Attachments used for multisampling color attachments
+    // Attachments used for multisampling color attachments.
     Subpass.pResolveAttachments = 0;
 
     // Attachments not used in this subpass, but must be preserved for the next.
@@ -2223,7 +2385,7 @@ void VulkanRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stenci
     // Render pass create.
     VkRenderPassCreateInfo RenderpassCreateInfo = {0};
     RenderpassCreateInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    RenderpassCreateInfo.attachmentCount = AttachmentDescriptionCount;
+    RenderpassCreateInfo.attachmentCount = VectorSize(AttachmentDescriptions);
     RenderpassCreateInfo.pAttachments = AttachmentDescriptions;
     RenderpassCreateInfo.subpassCount = 1;
     RenderpassCreateInfo.pSubpasses = &Subpass;
@@ -2237,6 +2399,27 @@ void VulkanRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stenci
         &RenderpassCreateInfo,
         Context.Allocator,
         &InternalData->Handle));
+
+    // Cleanup
+    if (AttachmentDescriptions) {
+        VectorDestroy(AttachmentDescriptions);
+    }
+
+    if (ColorAttachmentDescs) {
+        VectorDestroy(ColorAttachmentDescs);
+    }
+    if (ColorAttachmentReferences) {
+        FMFree(ColorAttachmentReferences, sizeof(VkAttachmentReference) * ColorAttachmentCount, MEMORY_TAG_ARRAY);
+    }
+
+    if (DepthAttachmentDescs) {
+        VectorDestroy(DepthAttachmentDescs);
+    }
+    if (DepthAttachmentReferences) {
+        FMFree(DepthAttachmentReferences, sizeof(VkAttachmentReference) * DepthAttachmentCount, MEMORY_TAG_ARRAY);
+    }
+
+    return true;
 }
 
 void VulkanRenderpassDestroy(Renderpass* Renderpass) {
@@ -2249,18 +2432,13 @@ void VulkanRenderpassDestroy(Renderpass* Renderpass) {
     }
 }
 
-void VulkanRendererRenderTargetCreate(UInt8 AttachmentCount, Texture** Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target) {
+Bool8 VulkanRendererRenderTargetCreate(UInt8 AttachmentCount, RenderTargetAttachment* Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target) {
     VkImageView AttachmentViews[32];
     for (UInt32 i = 0; i < AttachmentCount; ++i) {
-        AttachmentViews[i] = ((VulkanImage*)Attachments[i]->InternalData)->View;
+        AttachmentViews[i] = ((VulkanImage*)Attachments[i].Texture->InternalData)->View;
     }
 
-    // Take a copy of the attachments and count.
-    Target->AttachmentCount = AttachmentCount;
-    if (!Target->Attachments) {
-        Target->Attachments = FMAllocate(sizeof(Texture*) * AttachmentCount, MEMORY_TAG_ARRAY);
-    }
-    FMCopyMemory(Target->Attachments, Attachments, sizeof(Texture*) * AttachmentCount);
+    FMCopyMemory(Target->Attachments, Attachments, sizeof(RenderTargetAttachment) * AttachmentCount);
 
     VkFramebufferCreateInfo FramebufferCreateInfo = {0};
     FramebufferCreateInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -2272,13 +2450,15 @@ void VulkanRendererRenderTargetCreate(UInt8 AttachmentCount, Texture** Attachmen
     FramebufferCreateInfo.layers = 1;
 
     VK_CHECK(vkCreateFramebuffer(Context.Device.LogicalDevice, &FramebufferCreateInfo, Context.Allocator, (VkFramebuffer*)&Target->InternalFramebuffer));
+    return true;
 }
+
 void VulkanRendererRenderTargetDestroy(RenderTarget* Target, Bool8 FreeInternalMemory) {
     if (Target && Target->InternalFramebuffer) {
         vkDestroyFramebuffer(Context.Device.LogicalDevice, (VkFramebuffer)Target->InternalFramebuffer, Context.Allocator);
         Target->InternalFramebuffer = 0;
         if (FreeInternalMemory) {
-            FMFree(Target->Attachments, sizeof(Texture*) * Target->AttachmentCount, MEMORY_TAG_ARRAY);
+            FMFree(Target->Attachments, sizeof(RenderTargetAttachment) * Target->AttachmentCount, MEMORY_TAG_ARRAY);
             Target->Attachments = 0;
             Target->AttachmentCount = 0;
         }
@@ -2287,17 +2467,26 @@ void VulkanRendererRenderTargetDestroy(RenderTarget* Target, Bool8 FreeInternalM
 
 Texture* VulkanRendererWindowAttachmentGet(UInt8 Index) {
     if (Index >= Context.Swapchain.ImageCount) {
-        FLFATAL("Attempting to get attachment index out of range: %d. Attachment count: %d", Index, Context.Swapchain.ImageCount);
+        FLFATAL("Attempting to get color attachment index out of range: %d. Attachment count: %d", Index, Context.Swapchain.ImageCount);
         return nullptr;
     }
 
-    return Context.Swapchain.RenderTextures[Index];
+    return &Context.Swapchain.RenderTextures[Index];
 }
-Texture* VulkanRendererDepthAttachmentGet() {
-    return Context.Swapchain.DepthTexture;
+Texture* VulkanRendererDepthAttachmentGet(UInt8 Index) {
+    if (Index >= Context.Swapchain.ImageCount) {
+        FLFATAL("Attempting to get depth attachment index out of range: %d. Attachment count: %d", Index, Context.Swapchain.ImageCount);
+        return 0;
+    }
+
+    return &Context.Swapchain.DepthTextures[Index];
 }
 UInt8 VulkanRendererWindowAttachmentIndexGet() {
     return (UInt8)Context.ImageIndex;
+}
+
+UInt8 VulkanRendererWindowAttachmentCountGet() {
+    return (UInt8)Context.Swapchain.ImageCount;
 }
 
 Bool8 VulkanRendererIsMultithreaded() {

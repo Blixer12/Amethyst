@@ -54,6 +54,32 @@ void CrystalOnResize(UInt16 Width, UInt16 Height);
 Bool8 CrystalDrawFrame(RenderPacket* Packet);
 
 /**
+ * @brief Sets the renderer viewport to the given rectangle. Must be done within a renderpass.
+ *
+ * @param Rectangle The viewport rectangle to be set.
+ */
+void CrystalViewportSet(Vec4 Rectangle);
+
+/**
+ * @brief Resets the viewport to the default, which matches the application window.
+ * Must be done within a renderpass.
+ */
+void CrystalViewportReset();
+
+/**
+ * @brief Sets the renderer scissor to the given rectangle. Must be done within a renderpass.
+ *
+ * @param Rectangle The scissor rectangle to be set.
+ */
+void CrystalScissorSet(Vec4 Rectangle);
+
+/**
+ * @brief Resets the scissor to the default, which matches the application window.
+ * Must be done within a renderpass.
+ */
+void CrystalScissorReset();
+
+/**
  * @brief Creates a new texture.
  * 
  * @param Pixels The raw image data to be uploaded to the GPU.
@@ -95,6 +121,26 @@ void CrystalTextureResize(Texture* Texture, UInt32 Width, UInt32 Height);
  * @param Pixels The raw image data to be written.
  */
 void CrystalTextureWriteData(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels);
+
+/**
+ * @brief Reads the given data from the provided texture.
+ *
+ * @param Texture A pointer to the texture to be read from.
+ * @param Offset The offset in bytes from the beginning of the data to be read.
+ * @param Size The number of bytes to be read.
+ * @param OutMemory A pointer to a block of memory to write the read data to.
+ */
+void CrystalTextureReadData(Texture* Texture, UInt32 Offset, UInt32 Size, void** OutMemory);
+
+/**
+ * @brief Reads a pixel from the provided texture at the given x/y coordinate.
+ * 
+ * @param Texture A pointer to the texture to be read from.
+ * @param x The pixel x-coordinate.
+ * @param y The pixel y-coordinate.
+ * @param OutRGBA A pointer to an array of u8s to hold the pixel data (should be sizeof(UInt8) * 4)
+ */
+void CrystalTextureReadPixel(Texture* Texture, UInt32 x, UInt32 y, UInt8** OutRGBA);
 
 /**
  * @brief Acquiores GPU resources and uploads geometry data.
@@ -142,14 +188,6 @@ Bool8 CrystalRenderpassBegin(Renderpass* Renderpass, RenderTarget* Target);
 Bool8 CrystalRenderpassEnd(Renderpass* Renderpass);
 
 /**
- * @brief Obtains a pointer to the renderpass with the given name.
- * 
- * @param Name The name of the renderpass whose identifier to obtain.
- * @return A pointer to a renderpass if found; otherwise nullptr.
- */
-Renderpass* CrystalRenderpassGet(const char* Name);
-
-/**
  * @brief Creates internal shader resources using the provided parameters.
  * 
  * @param Shader A pointer to the shader.
@@ -163,13 +201,13 @@ Bool8 CrystalShaderCreate(struct Shader* Shader, const ShaderConfig* Config, Ren
 
 /**
  * @brief Destroys the given shader and releases any resources held by it.
- * @param ShaderID A pointer to the shader to be destroyed.
+ * @param Shader A pointer to the shader to be destroyed.
  */
 void CrystalShaderDestroy(struct Shader* Shader);
 
 /**
  * @brief Initializes a configured shader. Will be automatically destroyed if this step fails.
- * Must be done after vulkan_shader_create().
+ * Must be done after CrystalShaderCreate().
  *
  * @param Shader A pointer to the shader to be initialized.
  * @return True on success; otherwise false.
@@ -265,14 +303,14 @@ void CrystalTextureMapReleaseResources(struct TextureMap* Map);
 /**
  * @brief Creates a new render target using the provided data.
  *
- * @param AttachmentCount The number of attachments (texture pointers).
- * @param Attachments An array of attachments (texture pointers).
+ * @param AttachmentCount The number of attachments.
+ * @param Attachments An array of attachments.
  * @param Renderpass A pointer to the renderpass the render target is associated with.
  * @param Width The width of the render target in pixels.
  * @param Height The height of the render target in pixels.
  * @param Target A pointer to hold the newly created render target.
  */
-void CrystalRenderTargetCreate(UInt8 AttachmentCount, Texture** Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target);
+Bool8 CrystalRenderTargetCreate(UInt8 AttachmentCount, RenderTargetAttachment* Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target);
 
 /**
  * @brief Destroys the provided render target.
@@ -283,16 +321,39 @@ void CrystalRenderTargetCreate(UInt8 AttachmentCount, Texture** Attachments, Ren
 void CrystalRenderTargetDestroy(RenderTarget* Target, Bool8 FreeInternalMemory);
 
 /**
+ * @brief Attempts to get the window render target at the given index.
+ *
+ * @param Index The index of the attachment to get. Must be within the range of window render target count.
+ * @return A pointer to a texture attachment if successful; otherwise 0.
+ */
+Texture* CrystalWindowAttachmentGet(UInt8 Index);
+
+/**
+ * @brief Returns a pointer to the main depth texture target.
+ * 
+ * @param Index The index of the attachment to get. Must be within the range of window render target count.
+ * @return A pointer to a texture attachment if successful; otherwise 0.
+ */
+Texture* CrystalDepthAttachmentGet(UInt8 Index);
+
+/**
+ * @brief Returns the current window attachment index.
+ */
+UInt8 CrystalWindowAttachmentIndexGet();
+
+/**
+ * @brief Returns the number of attachments required for window-based render targets.
+ */
+UInt8 CrystalWindowAttachmentCountGet();
+
+
+/**
  * @brief Creates a new renderpass.
  *
+ * @param Config A constant pointer to the configuration to be used when creating the renderpass.
  * @param Renderpass A pointer to the generic renderpass.
- * @param Depth The depth clear amount.
- * @param Stencil The stencil clear value.
- * @param ClearFlags The combined clear flags indicating what kind of clear should take place.
- * @param HasPreviousPass Indicates if there is a previous renderpass.
- * @param HasNextPass Indicates if there is a next renderpass.
  */
-void CrystalRenderpassCreate(Renderpass* Renderpass, Float32 Depth, UInt32 Stencil, Bool8 HasPreviousPass, Bool8 HasNextPass);
+Bool8 CrystalRenderpassCreate(const RenderpassConfig* Config, Renderpass* Renderpass);
 
 /**
  * @brief Destroys the given renderpass.
@@ -311,7 +372,7 @@ Bool8 CrystalIsMultithreaded();
  * renderer-backend-specific buffer resource.
  *
  * @param Type The type of buffer, indicating it's use (i.e. vertex/index data, uniforms, etc.)
- * @param Total_size The total size in bytes of the buffer.
+ * @param TotalSize The total size in bytes of the buffer.
  * @param UseFreelist Indicates if the buffer should use a freelist to track allocations.
  * @param OutBuffer A pointer to hold the newly created buffer.
  * @return True on success; otherwise false.
@@ -363,7 +424,7 @@ void CrystalRenderbufferUnmapMemory(Renderbuffer* Buffer, UInt64 Offset, UInt64 
 
 /**
  * @brief Flushes buffer memory at the given range. Should be done after a write.
- * @param Buffer A pointer to the buffer to unmap.
+ * @param Buffer A pointer to the buffer to flush.
  * @param Offset The number of bytes from the beginning of the buffer to flush.
  * @param Size The amount of memory in the buffer to flush.
  * @returns True on success; otherwise false.

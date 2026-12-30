@@ -1,17 +1,17 @@
 {
     "workbench.colorCustomizations": {
         /* --- Normal Windows Console Colors (0;3x codes) --- */
-        "terminal.ansiRed": "#ff0000cb",
-        "terminal.ansiYellow": "#808000",
-        "terminal.ansiGreen": "#008000",
-        "terminal.ansiCyan": "#008080",
+        "terminal.ansiRed": "#ff0000",
+        "terminal.ansiYellow": "#ffee00",
+        "terminal.ansiGreen": "#00FF00",
+        "terminal.ansiCyan": "#00ffff",
         "terminal.ansiWhite": "#ffffff",
 
         /* --- Bright Windows Console Colors (1;3x codes) --- */
         "terminal.ansiBrightRed": "#ff5b5b",
-        "terminal.ansiBrightYellow": "#ffee00",
-        "terminal.ansiBrightGreen": "#00FF00",
-        "terminal.ansiBrightCyan": "#00FFFF",
+        "terminal.ansiBrightYellow": "#fff459",
+        "terminal.ansiBrightGreen": "#4dff4d",
+        "terminal.ansiBrightCyan": "#6affff",
         "terminal.ansiBrightWhite": "#FFFFFF"
     },
 
@@ -19,18 +19,18 @@
 
     /* --- Debug Console Typography & Layout Tweaks --- */
     "debug.console.fontFamily": "'Roboto Mono', 'Noto Sans Mono', Consolas",
-    "debug.console.fontSize": 14,
+    "debug.console.fontSize": 16,
     "debug.console.lineHeight": 20,
     "debug.console.wordWrap": true,
 
     /* Console Font */
     "terminal.integrated.fontFamily": "'Roboto Mono', 'Noto Sans Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace",
-    "terminal.integrated.fontSize": 14,
+    "terminal.integrated.fontSize": 16,
     "terminal.integrated.lineHeight": 1.15,
 
     /* Editor Font */
     "editor.fontFamily": "'Roboto Mono', 'Noto Sans Mono', 'Cascadia Mono', Consolas, monospace",
-    "editor.fontSize": 14,
+    "editor.fontSize": 16,
     "editor.fontLigatures": false,
 
     /* --- Debug Pipeline Behaviors --- */

@@ -57,7 +57,7 @@ typedef struct ShaderUniform {
     UInt16 Index;
     /** @brief The size of the uniform, or 0 for samplers. */
     UInt16 Size;
-    /** @brief The index of the descriptor set the uniform belongs to (0=global, 1=instance, INVALID_ID=local). */
+    /** @brief The index of the descriptor set the uniform belongs to (0=global, 1=instance, InvalidID=local). */
     UInt8 SetIndex;
     /** @brief The scope of the uniform. */
     ShaderScope Scope;
@@ -77,6 +77,14 @@ typedef struct ShaderAttribute {
     UInt32 Size;
 } ShaderAttribute;
 
+typedef enum ShaderFlags {
+    SHADER_FLAG_NONE = 0x0,
+    SHADER_FLAG_DEPTH_TEST = 0x1,
+    SHADER_FLAG_DEPTH_WRITE = 0x2
+} ShaderFlags;
+
+typedef UInt32 ShaderFlagBits;
+
 /**
  * @brief Represents a shader on the frontend.
  */
@@ -85,6 +93,8 @@ typedef struct Shader {
     UInt32 ID;
 
     char* Name;
+
+    ShaderFlagBits Flags;
 
     /**
      * @brief The amount of bytes that are required for UBO alignment.
@@ -180,10 +190,11 @@ void ShaderSystemShutdown(void* State);
 /**
  * @brief Creates a new shader with the given config.
  * 
+ * @param Renderpass A pointer to the renderpass to be used with this shader.
  * @param Config The configuration to be used when creating the shader.
  * @return True on success; otherwise false.
  */
-FAPI Bool8 ShaderSystemCreate(const ShaderConfig* Config);
+FAPI Bool8 ShaderSystemCreate(Renderpass* Renderpass, const ShaderConfig* Config);
 
 /**
  * @brief Gets the identifier of a shader by name.

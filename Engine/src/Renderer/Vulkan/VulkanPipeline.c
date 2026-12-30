@@ -4,40 +4,25 @@
 #include "Core/Memory.h"
 #include "Core/Logger.h"
 
+#include "Systems/ShaderSystem.h"
+
 #include "Math/MathDef.h"
 
-Bool8 VulkanGraphicsPipelineCreate(
-    VulkanContext* Context,
-    VulkanRenderpass* Renderpass,
-    UInt32 Stride,
-    UInt32 AttributeCount,
-    VkVertexInputAttributeDescription* Attributes,
-    UInt32 DescriptorSetLayoutCount,
-    VkDescriptorSetLayout* DescriptorSetLayouts,
-    UInt32 StageCount,
-    VkPipelineShaderStageCreateInfo* Stages,
-    VkViewport Viewport,
-    VkRect2D Scissor,
-    FaceCullMode CullMode,
-    Bool8 IsWireframe,
-    Bool8 DepthTestEnable,
-    UInt32 PushConstantRangeCount,
-    Range* PushConstantRanges,
-    VulkanPipeline* Pipeline) {
+Bool8 VulkanGraphicsPipelineCreate(VulkanContext* Context, const VulkanPipelineConfig* Config, VulkanPipeline* Pipeline) {
 
     VkPipelineViewportStateCreateInfo ViewportState = {0};
     ViewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
     ViewportState.viewportCount = 1;
-    ViewportState.pViewports = &Viewport;
+    ViewportState.pViewports = &Config->Viewport;
     ViewportState.scissorCount = 1;
-    ViewportState.pScissors = &Scissor;
+    ViewportState.pScissors = &Config->Scissor;
 
     VkPipelineRasterizationStateCreateInfo RasterizerCreateInfo = {0};
     RasterizerCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     RasterizerCreateInfo.depthClampEnable = VK_FALSE;
-    RasterizerCreateInfo.polygonMode = IsWireframe ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
+    RasterizerCreateInfo.polygonMode = Config->IsWireframe ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
     RasterizerCreateInfo.lineWidth = 1.0f;
-    switch (CullMode)
+    switch (Config->CullMode)
     {
         case FACE_CULL_MODE_NONE:
             RasterizerCreateInfo.cullMode = VK_CULL_MODE_NONE;
@@ -71,11 +56,13 @@ Bool8 VulkanGraphicsPipelineCreate(
     MultisamplingCreateInfo.alphaToOneEnable = VK_FALSE;
 
     VkPipelineDepthStencilStateCreateInfo DepthStencil = {0};
-    if (DepthTestEnable)
+    DepthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    if (Config->ShaderFlags & SHADER_FLAG_DEPTH_TEST)
     {
-        DepthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
         DepthStencil.depthTestEnable = VK_TRUE;
-        DepthStencil.depthWriteEnable = VK_TRUE;
+        if (Config->ShaderFlags & SHADER_FLAG_DEPTH_WRITE) {
+            DepthStencil.depthWriteEnable = VK_TRUE;
+        }
         DepthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
         DepthStencil.depthBoundsTestEnable = VK_FALSE;
         DepthStencil.stencilTestEnable = VK_FALSE;
@@ -113,15 +100,15 @@ Bool8 VulkanGraphicsPipelineCreate(
 
     VkVertexInputBindingDescription BindingDescription;
     BindingDescription.binding = 0;
-    BindingDescription.stride = Stride;
+    BindingDescription.stride = Config->Stride;
     BindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
 
     VkPipelineVertexInputStateCreateInfo VertexInputInfo = {0};
     VertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     VertexInputInfo.vertexBindingDescriptionCount = 1;
     VertexInputInfo.pVertexBindingDescriptions = &BindingDescription;
-    VertexInputInfo.vertexAttributeDescriptionCount = AttributeCount;
-    VertexInputInfo.pVertexAttributeDescriptions = Attributes;
+    VertexInputInfo.vertexAttributeDescriptionCount = Config->AttributeCount;
+    VertexInputInfo.pVertexAttributeDescriptions = Config->Attributes;
 
     VkPipelineInputAssemblyStateCreateInfo InputAssemblyCreateInfo = {0};
     InputAssemblyCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
@@ -132,22 +119,22 @@ Bool8 VulkanGraphicsPipelineCreate(
     PipelineLayoutCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     
     // Push Constants
-    if (PushConstantRanges && PushConstantRanges > 0)
+    if (Config->PushConstantRanges && Config->PushConstantRanges > 0)
     {
-        if (PushConstantRangeCount > 32) {
-            FLERROR("VulkanGraphicsPipelineCreate: cannot have more than 32 push constant ranges. Passed count: %i", PushConstantRangeCount);
+        if (Config->PushConstantRangeCount > 32) {
+            FLERROR("VulkanGraphicsPipelineCreate: cannot have more than 32 push constant ranges. Passed count: %i", Config->PushConstantRangeCount);
             return false;
         }
 
         // NOTE: 32 is the max number of ranges we can ever have, since spec only guarantees 128 bytes with 4-byte alignment.
         VkPushConstantRange Ranges[32];
         FMZeroMemory(Ranges, sizeof(VkPushConstantRange) * 32);
-        for (UInt32 i = 0; i < PushConstantRangeCount; ++i) {
+        for (UInt32 i = 0; i < Config->PushConstantRangeCount; ++i) {
             Ranges[i].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-            Ranges[i].offset = PushConstantRanges[i].Offset;
-            Ranges[i].size = PushConstantRanges[i].Size;
+            Ranges[i].offset = Config->PushConstantRanges[i].Offset;
+            Ranges[i].size = Config->PushConstantRanges[i].Size;
         }
-        PipelineLayoutCreateInfo.pushConstantRangeCount = PushConstantRangeCount;
+        PipelineLayoutCreateInfo.pushConstantRangeCount = Config->PushConstantRangeCount;
         PipelineLayoutCreateInfo.pPushConstantRanges = Ranges;
     } else {
         PipelineLayoutCreateInfo.pushConstantRangeCount = 0;
@@ -155,8 +142,8 @@ Bool8 VulkanGraphicsPipelineCreate(
     }
 
     // Descriptor set layouts
-    PipelineLayoutCreateInfo.setLayoutCount = DescriptorSetLayoutCount;
-    PipelineLayoutCreateInfo.pSetLayouts = DescriptorSetLayouts;
+    PipelineLayoutCreateInfo.setLayoutCount = Config->DescriptorSetLayoutCount;
+    PipelineLayoutCreateInfo.pSetLayouts = Config->DescriptorSetLayouts;
 
     VK_CHECK(vkCreatePipelineLayout(
         Context->Device.LogicalDevice,
@@ -166,22 +153,22 @@ Bool8 VulkanGraphicsPipelineCreate(
 
     VkGraphicsPipelineCreateInfo PipelineCreateInfo = {0};
     PipelineCreateInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-    PipelineCreateInfo.stageCount = StageCount;
-    PipelineCreateInfo.pStages = Stages;
+    PipelineCreateInfo.stageCount = Config->StageCount;
+    PipelineCreateInfo.pStages = Config->Stages;
     PipelineCreateInfo.pInputAssemblyState = &InputAssemblyCreateInfo;
     PipelineCreateInfo.pVertexInputState = &VertexInputInfo;
 
     PipelineCreateInfo.pViewportState = &ViewportState;
     PipelineCreateInfo.pRasterizationState = &RasterizerCreateInfo;
     PipelineCreateInfo.pMultisampleState = &MultisamplingCreateInfo;
-    PipelineCreateInfo.pDepthStencilState = DepthTestEnable ? &DepthStencil : 0;
+    PipelineCreateInfo.pDepthStencilState = (Config->ShaderFlags & SHADER_FLAG_DEPTH_TEST) ? &DepthStencil : 0;
     PipelineCreateInfo.pColorBlendState = &ColorBlendStateInfo;
     PipelineCreateInfo.pDynamicState = &DynamicStateCreateInfo;
     PipelineCreateInfo.pTessellationState = 0;
 
     PipelineCreateInfo.layout = Pipeline->PipelineLayout;
 
-    PipelineCreateInfo.renderPass = Renderpass->Handle;
+    PipelineCreateInfo.renderPass = Config->Renderpass->Handle;
     PipelineCreateInfo.subpass = 0;
     PipelineCreateInfo.basePipelineHandle = VK_NULL_HANDLE;
     PipelineCreateInfo.basePipelineIndex = (UInt32)-1;

@@ -117,9 +117,15 @@ void HandleModifierKeys(UInt32 NSKeycode, UInt32 ModifierFlags);
 }
 
 - (void)mouseMoved:(NSEvent*)Event {
-    const NSPoint Pos = [Event locationInWindow];
+    const NSPoint Position = [Event locationInWindow];
 
-    InputProcessMouseMove((Int16)Pos.x, (Int16)Pos.y);
+    // Need to invert Y on macOS, since origin is bottom-left.
+    // Also need to scale the mouse position by the device pixel ratio so screen lookups are correct.
+    NSSize WindowSize = StatePtr->Layer.drawableSize;
+    Int16 x = Position.x * StatePtr->Layer.contentsScale;
+    Int16 y = WindowSize.height - (Position.y * StatePtr->Layer.contentsScale);
+
+    InputProcessMouseMove(x, y);
 }
 
 - (void)rightMouseDown:(NSEvent*)Event {

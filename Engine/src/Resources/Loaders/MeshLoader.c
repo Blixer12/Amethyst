@@ -43,7 +43,7 @@ typedef struct MeshGroupData {
 } MeshGroupData;
 
 Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryConfig** OutGeometriesVector);
-static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TexCoords, MeshFaceData* Faces, GeometryConfig* OutData);
+void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TexCoords, MeshFaceData* Faces, GeometryConfig* OutData);
 Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePah);
 
 Bool8 LoadFsmFile(FileHandle* FsmFile, GeometryConfig** OutGeometriesVector);
@@ -548,7 +548,7 @@ Bool8 ImportObjFile(FileHandle* ObjFile, const char* OutFsmFilename, GeometryCon
     return WriteFsmFile(OutFsmFilename, Name, Count, *OutGeometriesVector);
 }
 
-static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TextureCoordinates, MeshFaceData* Faces, GeometryConfig* OutData) {
+void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TextureCoordinates, MeshFaceData* Faces, GeometryConfig* OutData) {
     OutData->Indices = VectorCreate(UInt32);
     OutData->Vertices = VectorCreate(Vertex3D);
     Bool8 ExtentSet = false;
@@ -579,29 +579,29 @@ static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TextureCoordi
 
             Vertex3D Vertex = {0};
 
-            Vec3 Pos = Positions[IndexData.PositionIndex - 1];
-            Vertex.Position = Pos;
+            Vec3 Position = Positions[IndexData.PositionIndex - 1];
+            Vertex.Position = Position;
 
             // Check extents - min
-            if (Pos.x < OutData->MinExtents.x || !ExtentSet) {
-                OutData->MinExtents.x = Pos.x;
+            if (Position.x < OutData->MinExtents.x || !ExtentSet) {
+                OutData->MinExtents.x = Position.x;
             }
-            if (Pos.y < OutData->MinExtents.y || !ExtentSet) {
-                OutData->MinExtents.y = Pos.y;
+            if (Position.y < OutData->MinExtents.y || !ExtentSet) {
+                OutData->MinExtents.y = Position.y;
             }
-            if (Pos.z < OutData->MinExtents.z || !ExtentSet) {
-                OutData->MinExtents.z = Pos.z;
+            if (Position.z < OutData->MinExtents.z || !ExtentSet) {
+                OutData->MinExtents.z = Position.z;
             }
 
             // Check extents - max
-            if (Pos.x > OutData->MaxExtents.x || !ExtentSet) {
-                OutData->MaxExtents.x = Pos.x;
+            if (Position.x > OutData->MaxExtents.x || !ExtentSet) {
+                OutData->MaxExtents.x = Position.x;
             }
-            if (Pos.y > OutData->MaxExtents.y || !ExtentSet) {
-                OutData->MaxExtents.y = Pos.y;
+            if (Position.y > OutData->MaxExtents.y || !ExtentSet) {
+                OutData->MaxExtents.y = Position.y;
             }
-            if (Pos.z > OutData->MaxExtents.z || !ExtentSet) {
-                OutData->MaxExtents.z = Pos.z;
+            if (Position.z > OutData->MaxExtents.z || !ExtentSet) {
+                OutData->MaxExtents.z = Position.z;
             }
 
             ExtentSet = true;
@@ -641,7 +641,7 @@ static void ProcessSubobject(Vec3* Positions, Vec3* Normals, Vec2* TextureCoordi
 // existing material name would be used, which would visually be wrong and serve as additional
 // reinforcement of the message for material uniqueness.
 // Material configs should not be returned or used here.
-static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
+Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
     FLDEBUG("Importing obj .mtl file '%s'...", MaterialFilePath);
     // Grab the .mtl file, if it exists, and read the material information.
     FileHandle MaterialFile;
@@ -827,7 +827,7 @@ static Bool8 ImportObjMaterialLibraryFile(const char* MaterialFilePath) {
  * @param Config A pointer to the config to be converted to fmt.
  * @return True on success; otherwise false.
  */
-static Bool8 WriteFmtFile(const char* MaterialFilePath, MaterialConfig* Config) {
+Bool8 WriteFmtFile(const char* MaterialFilePath, MaterialConfig* Config) {
     // NOTE: The .obj file this came from (and resulting .mtl file) sit in the
     // models directory. This moves up a level and back into the materials folder.
     // TODO: Read from config and get an absolute path for output.

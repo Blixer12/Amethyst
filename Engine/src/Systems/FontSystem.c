@@ -6,7 +6,6 @@
 #include "Containers/Vector.h"
 #include "Containers/Hashtable.h"
 
-#include "Defines.h"
 #include "Resources/ResourceDef.h"
 #include "Resources/UIText.h"
 #include "Renderer/CrystalFrontend.h"

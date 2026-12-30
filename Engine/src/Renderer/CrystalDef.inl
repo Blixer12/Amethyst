@@ -5,10 +5,6 @@
 #include "Resources/ResourceDef.h"
 #include "Containers/Freelist.h"
 
-constexpr char BuiltinShaderNameSkybox[] = "Shader.Builtin.Skybox";
-constexpr char BuiltinShaderNameMaterial[] = "Shader.Builtin.Material";
-constexpr char BuiltinShaderNameUI[] = "Shader.Builtin.UI";
-
 struct Shader;
 struct ShaderUniform;
 
@@ -26,6 +22,7 @@ typedef enum CrystalBackendType {
 typedef struct GeometryRenderData {
     Mat4 Model;
     Geometry* Geometry;
+    UInt32 UniqueID;
 } GeometryRenderData;
 
 typedef enum RendererDebugViewMode {
@@ -34,14 +31,55 @@ typedef enum RendererDebugViewMode {
     RENDERER_VIEW_MODE_NORMALS = 2
 } RendererDebugViewMode;
 
+typedef enum RenderTargetAttachmentType {
+    RENDER_TARGET_ATTACHMENT_TYPE_COLOR = 0x1,
+    RENDER_TARGET_ATTACHMENT_TYPE_DEPTH = 0x2,
+    RENDER_TARGET_ATTACHMENT_TYPE_STENCIL = 0x4
+} RenderTargetAttachmentType;
+
+typedef enum RenderTargetAttachmentSource {
+    RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT = 0x1,
+    RENDER_TARGET_ATTACHMENT_SOURCE_VIEW = 0x2
+} RenderTargetAttachmentSource;
+
+typedef enum RenderTargetAttachmentLoadOperation {
+    RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_DONT_CARE = 0x0,
+    RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD = 0x1
+} RenderTargetAttachmentLoadOperation;
+
+typedef enum RenderTargetAttachmentStoreOperation {
+    RENDER_TARGET_ATTACHMENT_STORE_OPERATION_DONT_CARE = 0x0,
+    RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE = 0x1
+} RenderTargetAttachmentStoreOperation;
+
+typedef struct RenderTargetAttachmentConfig {
+    RenderTargetAttachmentType Type;
+    RenderTargetAttachmentSource Source;
+    RenderTargetAttachmentLoadOperation LoadOperation;
+    RenderTargetAttachmentStoreOperation StoreOperation;
+    Bool8 PresentAfter;
+} RenderTargetAttachmentConfig;
+
+typedef struct RenderTargetConfig {
+    UInt8 AttachmentCount;
+    RenderTargetAttachmentConfig* Attachments;
+} RenderTargetConfig;
+
+typedef struct RenderTargetAttachment {
+    RenderTargetAttachmentType Type;
+    RenderTargetAttachmentSource Source;
+    RenderTargetAttachmentLoadOperation LoadOperation;
+    RenderTargetAttachmentStoreOperation StoreOperation;
+    Bool8 PresentAfter;
+    struct Texture* Texture;
+} RenderTargetAttachment;
+
 /** @brief Represents a render target, which is used for rendering to a texture or set of textures. */
 typedef struct RenderTarget {
-    /** @brief Indicates if this render target should be updated on window resize. */
-    Bool8 SyncToWindowSize;
     /** @brief The number of attachments */
     UInt8 AttachmentCount;
-    /** @brief An array of attachments (pointers to textures). */
-    struct Texture** Attachments;
+    /** @brief An array of attachments. */
+    struct RenderTargetAttachment* Attachments;
     /** @brief The renderer API internal framebuffer object. */
     void* InternalFramebuffer;
 } RenderTarget;
@@ -64,10 +102,9 @@ typedef enum RenderpassClearFlag {
 typedef struct RenderpassConfig {
     /** @brief The name of this renderpass. */
     const char* Name;
-    /** @brief The name of the previous renderpass. */
-    const char* PreviousName;
-    /** @brief The name of the next renderpass. */
-    const char* NextName;
+    Float32 Depth;
+    UInt32 Stencil;
+
     /** @brief The current render area of the renderpass. */
     Vec4 RenderArea;
     /** @brief The clear color used for this renderpass. */
@@ -75,6 +112,11 @@ typedef struct RenderpassConfig {
 
     /** @brief The clear flags for this renderpass. */
     UInt8 ClearFlags;
+
+    /** @brief The number of render targets created according to the render target config. */
+    UInt8 RenderTargetCount;
+    /** @brief The render target configuration. */
+    RenderTargetConfig Target;
 } RenderpassConfig;
 
 /**
@@ -132,22 +174,16 @@ typedef struct Renderbuffer {
     void* InternalData;
 } Renderbuffer;
 
-/** @brief The generic configuration for a renderer backend. */
-typedef struct RendererBackendConfig {
+/** @brief The generic configuration for the crystal backend. */
+typedef struct CrystalBackendConfig {
     /** @brief The name of the application */
     const char* ApplicationName;
-    /** @brief The number of pointers to renderpasses. */
-    UInt16 RenderpassCount;
-    /** @brief An array configurations for renderpasses. Will be initialized on the backend automatically. */
-    RenderpassConfig* RenderpassConfigs;
-    /** @brief A callback that will be made when the backend requires a refresh/regeneration of the render targets. */
-    void (*OnRenderTargetRefreshRequired)();
-} RendererBackendConfig;
+} CrystalBackendConfig;
 
 /**
  * @brief A generic "interface" for the backend. the Crystal backend
  * is what is responsible for making calls to the graphics API such as
- * Vulkan, OpenGL or DirectX. Each of these should implement this interface.
+ * Vulkan, OpenGL, or DirectX. Each of these should implement this interface.
  * The frontend only interacts via this structure and has no knowledge of
  * the way things actually work on the backend.
  */
@@ -162,7 +198,7 @@ typedef struct CrystalBackend {
      * @param WindowRenderTargetCount A pointer to hold how many render targets are needed for renderpasses targeting the window.
      * @return True if initialized successfully; otherwise false.
      */
-    Bool8 (*Initialize)(struct CrystalBackend* Backend, const RendererBackendConfig* Config, UInt8* WindowRenderTargetCount);
+    Bool8 (*Initialize)(struct CrystalBackend* Backend, const CrystalBackendConfig* Config, UInt8* WindowRenderTargetCount);
 
     /**
      * @brief Shuts Crystal backend down.
@@ -203,6 +239,32 @@ typedef struct CrystalBackend {
     Bool8 (*EndFrame)(struct CrystalBackend* Backend, Float32 DeltaTime);
 
     /**
+     * @brief Sets the renderer viewport to the given rectangle. Must be done within a renderpass.
+     *
+     * @param Rectangle The viewport rectangle to be set.
+     */
+    void (*ViewportSet)(Vec4 Rectangle);
+
+    /**
+     * @brief Resets the viewport to the default, which matches the application window.
+     * Must be done within a renderpass.
+     */
+    void (*ViewportReset)();
+
+    /**
+     * @brief Sets the renderer scissor to the given rectangle. Must be done within a renderpass.
+     *
+     * @param Rectangle The scissor rectangle to be set.
+     */
+    void (*ScissorSet)(Vec4 Rectangle);
+
+    /**
+     * @brief Resets the scissor to the default, which matches the application window.
+     * Must be done within a renderpass.
+     */
+    void (*ScissorReset)();
+
+    /**
      * @brief Begins a renderpass with the given id.
      * 
      * @param Renderpass A pointer to the renderpass to begin.
@@ -218,14 +280,6 @@ typedef struct CrystalBackend {
      * @return True on success; otherwise false.
      */
     Bool8 (*RenderpassEnd)(Renderpass* Renderpass);
-
-    /**
-     * @brief Obtains a pointer to a renderpass using the provided name.
-     *
-     * @param Name The renderpass name.
-     * @return A pointer to a renderpass, if found; otherwise 0.
-     */
-    Renderpass* (*RenderpassGet)(const char* Name);
 
     /**
      * @brief Draws the given geometry. Should only be called inside a renderpass, within a frame.
@@ -279,6 +333,26 @@ typedef struct CrystalBackend {
      * @param Pixels The raw image data to be written.
      */
     void (*TextureWriteData)(Texture* Texture, UInt32 Offset, UInt32 Size, const UInt8* Pixels);
+
+    /**
+     * @brief Reads the given data from the provided texture.
+     *
+     * @param Texture A pointer to the texture to be read from.
+     * @param Offset The offset in bytes from the beginning of the data to be read.
+     * @param Size The number of bytes to be read.
+     * @param OutMemory A pointer to a block of memory to write the read data to.
+     */
+    void (*TextureReadData)(Texture* Texture, UInt32 Offset, UInt32 Size, void** OutMemory);
+
+    /**
+     * @brief Reads a pixel from the provided texture at the given x/y coordinate.
+     *
+     * @param Texture A pointer to the texture to be read from.
+     * @param x The pixel x-coordinate.
+     * @param y The pixel y-coordinate.
+     * @param OutRGBA A pointer to an array of u8s to hold the pixel data (should be sizeof(UInt8) * 4)
+     */
+    void (*TextureReadPixel)(Texture* Texture, UInt32 x, UInt32 y, UInt8** OutRGBA);
 
     /**
      * @brief Creates Vulkan-specific internal resources for the given geometry using
@@ -421,14 +495,14 @@ typedef struct CrystalBackend {
     /**
      * @brief Creates a new render target using the provided data.
      *
-     * @param AttachmentCount The number of attachments (texture pointers).
-     * @param Attachments An array of attachments (texture pointers).
+     * @param AttachmentCount The number of attachments.
+     * @param Attachments An array of attachments.
      * @param Renderpass A pointer to the renderpass the render target is associated with.
      * @param Width The width of the render target in pixels.
      * @param Height The height of the render target in pixels.
      * @param Target A pointer to hold the newly created render target.
      */
-    void (*RenderTargetCreate)(UInt8 AttachmentCount, Texture** Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target);
+    Bool8 (*RenderTargetCreate)(UInt8 AttachmentCount, RenderTargetAttachment* Attachments, Renderpass* Renderpass, UInt32 Width, UInt32 Height, RenderTarget* Target);
 
     /**
      * @brief Destroys the provided render target.
@@ -441,14 +515,10 @@ typedef struct CrystalBackend {
     /**
      * @brief Creates a new renderpass.
      *
+     * @param Config A constant pointer to the configuration to be used when creating the renderpass.
      * @param Renderpass A pointer to the generic renderpass.
-     * @param Depth The depth clear amount.
-     * @param Stencil The stencil clear value.
-     * @param ClearFlags The combined clear flags indicating what kind of clear should take place.
-     * @param HasPreviousPass Indicates if there is a previous renderpass.
-     * @param HasNextPass Indicates if there is a next renderpass.
      */
-    void (*RenderpassCreate)(Renderpass* Renderpass, Float32 Depth, UInt32 Stencil, Bool8 HasPreviousPass, Bool8 HasNextPass);
+    Bool8 (*RenderpassCreate)(const RenderpassConfig* Config, Renderpass* Renderpass);
 
     /**
      * @brief Destroys the given renderpass.
@@ -467,13 +537,20 @@ typedef struct CrystalBackend {
 
     /**
      * @brief Returns a pointer to the main depth texture target.
+     * @param Index The index of the attachment to get. Must be within the range of window render target count.
+     * @return A pointer to a texture attachment if successful; otherwise 0.
      */
-    Texture* (*DepthAttachmentGet)();
+    Texture* (*DepthAttachmentGet)(UInt8 Index);
 
     /**
      * @brief Returns the current window attachment index.
      */
     UInt8 (*WindowAttachmentIndexGet)();
+
+    /**
+     * @brief Returns the number of attachments required for window-based render targets.
+     */
+    UInt8 (*WindowAttachmentCountGet)();
 
     /**
      * @brief Indicates if the renderer is capable of multi-threading.
@@ -621,11 +698,6 @@ typedef enum RenderViewProjectionMatrixSource {
     RENDER_VIEW_PROJECTION_MATRIX_SOURCE_DEFAULT_ORTHOGRAPHIC = 0x02,
 } RenderViewProjectionMatrixSource;
 
-/** @brief configuration for a renderpass to be associated with a view */
-typedef struct RenderViewPassConfig {
-    const char* Name;
-} RenderViewPassConfig;
-
 /**
  * @brief The configuration of a render view.
  * Used as a serialization target.
@@ -653,7 +725,7 @@ typedef struct RenderViewConfig {
     /** @brief The number of renderpasses used in this view. */
     UInt8 RenderpassCount;
     /** @brief The configuration of renderpasses used in this view. */
-    RenderViewPassConfig* Renderpasses;
+    RenderpassConfig* Renderpasses;
 } RenderViewConfig;
 
 struct RenderViewPacket;
@@ -676,8 +748,8 @@ typedef struct RenderView {
 
     /** @brief The number of renderpasses used by this view. */
     UInt8 RenderpassCount;
-    /** @brief An array of pointers to renderpasses used by this view. */
-    Renderpass** Renderpasses;
+    /** @brief An array of renderpasses used by this view. */
+    Renderpass* Renderpasses;
 
     /** @brief The name of the custom shader used by this view, if there is one. */
     const char* CustomShaderName;
@@ -735,6 +807,16 @@ typedef struct RenderView {
      * @return True on success; otherwise false.
      */
     Bool8 (*OnRender)(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex);
+
+    /**
+     * @brief Regenerates the resources for the given attachment at the provided pass index.
+     * 
+     * @param Self A pointer to the view to use.
+     * @param RenderpassIndex The index of the renderpass to generate for.
+     * @param Attachment A pointer to the attachment whose resources are to be regenerated.
+     * @return True on success; otherwise false.
+     */
+    Bool8 (*RegenerateAttachmentTarget)(struct RenderView* Self, UInt32 RenderpassIndex, struct RenderTargetAttachment* Attachment);
 } RenderView;
 
 /**

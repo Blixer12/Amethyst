@@ -103,7 +103,7 @@ void ShaderSystemShutdown(void* State) {
     StatePtr = 0;
 }
 
-Bool8 ShaderSystemCreate(const ShaderConfig* Config) {
+Bool8 ShaderSystemCreate(Renderpass* Renderpass, const ShaderConfig* Config) {
     UInt32 ID = NewShaderID();
     Shader* ShaderPtr = &StatePtr->Shaders[ID];
     FMZeroMemory(ShaderPtr, sizeof(Shader));
@@ -148,10 +148,13 @@ Bool8 ShaderSystemCreate(const ShaderConfig* Config) {
     ShaderPtr->PushConstantStride = 128;
     ShaderPtr->PushConstantSize = 0;
 
-    Renderpass* Renderpass = CrystalRenderpassGet(Config->RenderpassName);
-    if (!Renderpass) {
-        FLERROR("Unable to find renderpass '%s'", Config->RenderpassName);
-        return false;
+    // Process flags.
+    ShaderPtr->Flags = 0;
+    if (Config->DepthTest) {
+        ShaderPtr->Flags |= SHADER_FLAG_DEPTH_TEST;
+    }
+    if (Config->DepthWrite) {
+        ShaderPtr->Flags |= SHADER_FLAG_DEPTH_WRITE;
     }
 
     if (!CrystalShaderCreate(ShaderPtr, Config, Renderpass, Config->StageCount, (const char**)Config->StageFilenames, Config->Stages)) {

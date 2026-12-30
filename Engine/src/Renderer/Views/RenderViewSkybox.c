@@ -1,4 +1,4 @@
-#include "RenderViewUI.h"
+#include "RenderViewSkybox.h"
 
 #include "Core/Logger.h"
 #include "Core/Memory.h"
@@ -6,13 +6,15 @@
 #include "Math/FMath.h"
 #include "Math/Transform.h"
 #include "Containers/Vector.h"
+#include "Systems/ResourceSystem.h"
 #include "Systems/MaterialSystem.h"
 #include "Systems/ShaderSystem.h"
 #include "Systems/CameraSystem.h"
+#include "Systems/RenderViewSystem.h"
 #include "Renderer/CrystalFrontend.h"
 
 typedef struct RenderViewSkyboxInternalData {
-    UInt32 ShaderID;
+    Shader* Shader;
     Float32 FOV;
     Float32 NearClip;
     Float32 FarClip;
@@ -25,17 +27,49 @@ typedef struct RenderViewSkyboxInternalData {
     UInt16 CubeMapLocation;
 } RenderViewSkyboxInternalData;
 
+static Bool8 RenderViewOnEvent(UInt16 Code, void* Sender, void* ReceiverInst, EventContext Context) {
+    (void)Sender;
+    RenderView* Self = (RenderView*)ReceiverInst;
+    if (!Self) {
+        return false;
+    }
+
+    switch (Code) {
+        case EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED:
+            RenderViewSystemRegenerateRenderTargets(Self);
+            // This needs to be consumed by other views, so consider it _not_ handled.
+            return false;
+    }
+
+    // Event purposely not handled to allow other listeners to get this.
+    return false;
+}
+
 Bool8 RenderViewSkyboxOnCreate(struct RenderView* Self) {
     if (Self) {
         Self->InternalData = FMAllocate(sizeof(RenderViewSkyboxInternalData), MEMORY_TAG_RENDERER);
         RenderViewSkyboxInternalData* Data = Self->InternalData;
 
-        // Get either the custom shader override or the defined default.
-        Shader* ShaderPtr = ShaderSystemGet(Self->CustomShaderName ? Self->CustomShaderName : BuiltinShaderNameSkybox);
-        Data->ShaderID = ShaderPtr->ID;
-        Data->ProjectionLocation = ShaderSystemUniformIndex(ShaderPtr, "Projection");
-        Data->ViewLocation = ShaderSystemUniformIndex(ShaderPtr, "View");
-        Data->CubeMapLocation = ShaderSystemUniformIndex(ShaderPtr, "CubeTexture");
+        // Builtin skybox shader.
+        const char* ShaderName = "Shader.Builtin.Skybox";
+        Resource ConfigResource;
+        if (!ResourceSystemLoad(ShaderName, RESOURCE_TYPE_SHADER, 0, &ConfigResource)) {
+            FLERROR("Failed to load builtin material shader.");
+            return false;
+        }
+        ShaderConfig* Config = (ShaderConfig*)ConfigResource.Data;
+        // NOTE: Assuming the first pass since that's all this view has.
+        if (!ShaderSystemCreate(&Self->Renderpasses[0], Config)) {
+            FLERROR("Failed to load builtin material shader.");
+            return false;
+        }
+        ResourceSystemUnload(&ConfigResource);
+
+        // Get a pointer to the shader.
+        Data->Shader = ShaderSystemGet(Self->CustomShaderName ? Self->CustomShaderName : ShaderName);
+        Data->ProjectionLocation = ShaderSystemUniformIndex(Data->Shader, "Projection");
+        Data->ViewLocation = ShaderSystemUniformIndex(Data->Shader, "View");
+        Data->CubeMapLocation = ShaderSystemUniformIndex(Data->Shader, "CubeTexture");
 
         // TODO: Set from configuration.
         Data->NearClip = 0.1f;
@@ -45,6 +79,12 @@ Bool8 RenderViewSkyboxOnCreate(struct RenderView* Self) {
         // Default
         Data->ProjectionMatrix = Mat4Perspective(Data->FOV, 1280 / 720.0f, Data->NearClip, Data->FarClip);
         Data->WorldCamera = CameraSystemGetDefault();
+
+        if (!EventRegister(EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED, Self, RenderViewOnEvent)) {
+            FLERROR("Unable to listen for refresh required event, creation failed.");
+            return false;
+        }
+
         return true;
     }
     FLERROR("RenderViewSkyboxOnCreate - Requires a valid pointer to a view.");
@@ -53,6 +93,11 @@ Bool8 RenderViewSkyboxOnCreate(struct RenderView* Self) {
 
 void RenderViewSkyboxOnDestroy(struct RenderView* Self) {
     if (Self && Self->InternalData) {
+        // Unregister from the event.
+        EventUnregister(EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED, Self, RenderViewOnEvent);
+
+        // NOTE: shader is automatically destroyed by that system on shutdown.
+
         FMFree(Self->InternalData, sizeof(RenderViewSkyboxInternalData), MEMORY_TAG_RENDERER);
         Self->InternalData = 0;
     }
@@ -68,10 +113,10 @@ void RenderViewSkyboxOnResize(struct RenderView* Self, UInt32 Width, UInt32 Heig
         Data->ProjectionMatrix = Mat4Perspective(Data->FOV, Aspect, Data->NearClip, Data->FarClip);
 
         for (UInt32 I = 0; I < Self->RenderpassCount; ++I) {
-            Self->Renderpasses[I]->RenderArea.x = 0;
-            Self->Renderpasses[I]->RenderArea.y = 0;
-            Self->Renderpasses[I]->RenderArea.z = Width;
-            Self->Renderpasses[I]->RenderArea.w = Height;
+            Self->Renderpasses[I].RenderArea.x = 0;
+            Self->Renderpasses[I].RenderArea.y = 0;
+            Self->Renderpasses[I].RenderArea.z = Width;
+            Self->Renderpasses[I].RenderArea.w = Height;
         }
     }
 }
@@ -104,12 +149,12 @@ void RenderViewSkyboxOnDestroyPacket(const struct RenderView* Self, struct Rende
 
 Bool8 RenderViewSkyboxOnRender(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex) {
     RenderViewSkyboxInternalData* Data = Self->InternalData;
-    UInt32 ShaderID = Data->ShaderID;
+    UInt32 ShaderID = Data->Shader->ID;
 
     SkyboxPacketData* SkyboxData = (SkyboxPacketData*)Packet->ExtendedData;
 
     for (UInt32 P = 0; P < Self->RenderpassCount; ++P) {
-        Renderpass* Renderpass = Self->Renderpasses[P];
+        Renderpass* Renderpass = &Self->Renderpasses[P];
         if (!CrystalRenderpassBegin(Renderpass, &Renderpass->Targets[RenderTargetIndex])) {
             FLERROR("RenderViewSkyboxOnRender pass index %u failed to start.", P);
             return false;

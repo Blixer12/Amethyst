@@ -207,11 +207,6 @@ typedef struct VulkanRenderpass {
     /** @brief The internal renderpass handle. */
     VkRenderPass Handle;
 
-    /** @brief Indicates if there is a previous renderpass. */
-    Bool8 HasPreviousPass;
-    /** @brief Indicates if there is a next renderpass. */
-    Bool8 HasNextPass;
-
     /** @brief The depth clear value. */
     Float32 Depth;
     /** @brief The stencil clear value. */
@@ -238,17 +233,19 @@ typedef struct VulkanSwapchain {
     VkSwapchainKHR Handle;
     /** @brief The number of swapchain images. */
     UInt32 ImageCount;
-    /** @brief An array of pointers to render targets, which contain swapchain images. */
-    Texture** RenderTextures;
+    /** @brief An array of render targets, which contain swapchain images. */
+    Texture* RenderTextures;
+
+    /** @brief An array of depth textures. one per frame */
+    Texture* DepthTextures;
 
     /** 
      * @brief Render targets used for on-screen rendering, one per frame. 
      * The images contained in these are created and owned by the swapchain.
+     * Should be a vector? along with the other hardcoded arrays for swapchain? 
+     * because i have an issue with my mesa drivers on linux
      * */
     RenderTarget RenderTargets[3];
-
-    /** @brief The depth texture. */
-    Texture* DepthTexture;
 } VulkanSwapchain;
 
 /**
@@ -282,6 +279,42 @@ typedef struct VulkanCommandBuffer {
     /** @brief Command buffer state. */
     VulkanCommandBufferState State;
 } VulkanCommandBuffer;
+
+/**
+ * @brief A configuration structure for Vulkan pipelines.
+ */
+typedef struct VulkanPipelineConfig {
+    /** @brief A pointer to the renderpass to associate with the pipeline. */
+    VulkanRenderpass* Renderpass;
+    /** @brief The stride of the vertex data to be used (ex: sizeof(vertex_3d)) */
+    UInt32 Stride;
+    /** @brief The number of attributes. */
+    UInt32 AttributeCount;
+    /** @brief An array of attributes. */
+    VkVertexInputAttributeDescription* Attributes;
+    /** @brief The number of descriptor set layouts. */
+    UInt32 DescriptorSetLayoutCount;
+    /** @brief An array of descriptor set layouts. */
+    VkDescriptorSetLayout* DescriptorSetLayouts;
+    /** @brief The number of stages (vertex, fragment, etc). */
+    UInt32 StageCount;
+    /** @brief An array of stages. */
+    VkPipelineShaderStageCreateInfo* Stages;
+    /** @brief The initial viewport configuration. */
+    VkViewport Viewport;
+    /** @brief The initial scissor configuration. */
+    VkRect2D Scissor;
+    /** @brief The face cull mode. */
+    FaceCullMode CullMode;
+    /** @brief Indicates if this pipeline should use wireframe mode. */
+    Bool8 IsWireframe;
+    /** @brief The shader flags used for creating the pipeline. */
+    UInt32 ShaderFlags;
+    /** @brief The number of push constant data ranges. */
+    UInt32 PushConstantRangeCount;
+    /** @brief An array of push constant data ranges. */
+    Range* PushConstantRanges;
+} VulkanPipelineConfig;
 
 /**
  * @brief Represents a single shader stage.
@@ -520,8 +553,6 @@ typedef struct VulkanShader {
 
 } VulkanShader;
 
-constexpr UInt8 VulkanMaxRegisteredRenderpasses = 32;
-
 /**
  * @brief The overall Vulkan context for the backend. Holds and maintains
  * global renderer backend state, Vulkan instance, etc.
@@ -542,11 +573,6 @@ typedef struct VulkanContext {
 
     /** @brief The swapchain. */
     VulkanSwapchain Swapchain;
-
-    void* RenderpassTableBlock;
-    Hashtable RenderpassTable;
-    /** @brief Registered renderpasses. */
-    Renderpass RegisteredRenderpasses[VulkanMaxRegisteredRenderpasses];
 
     /** @brief The object vertex buffer. */
     Renderbuffer ObjectVertexBuffer;
@@ -585,6 +611,12 @@ typedef struct VulkanContext {
     UInt32 FramebufferCurrentGeneration;
     UInt32 FramebufferLastGeneration;
 
+    /** @brief The viewport rectangle. */
+    Vec4 ViewportRectangle;
+
+    /** @brief The scissor rectangle. */
+    Vec4 ScissorRectangle;
+
     /** @brief A collection of loaded geometries. */
     VulkanGeometryData Geometries[VulkanMaxGeometryCount];
 
@@ -601,12 +633,6 @@ typedef struct VulkanContext {
      * @returns The index of the found memory type. Returns -1 if not found.
      */
     Int32 (*FindMemoryIndex)(UInt32 TypeFilter, UInt32 PropertyFlags);
-    
-    /**
-     * @brief A pointer to a function to be called when the backend requires
-     * rendertargets to be refreshed/regenerated.
-     */
-    void (*OnRenderTargetRefreshRequired)();
 
 #if defined(_DEBUG)
     /** @brief The debug messenger, if active. */

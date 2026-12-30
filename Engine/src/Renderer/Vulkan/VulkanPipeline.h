@@ -20,40 +20,11 @@
  * @brief Creates a new Vulkan pipeline.
  * 
  * @param Context A pointer to the Vulkan context.
- * @param Renderpass A pointer to the renderpass to associate with the pipeline.
- * @param Stride The stride of the vertex data to be used (ex: sizeof(vertex_3d))
- * @param AttributeCount The number of attributes.
- * @param Attributes An array of attributes.
- * @param DescriptorSetLayoutCount The number of descriptor set layouts.
- * @param DescriptorSetLayouts An array of descriptor set layouts.
- * @param StageCount The number of stages (vertex, fragment, etc).
- * @param Stages An array of stages.
- * @param Viewport The viewport configuration.
- * @param Scissor The scissor configuration.
- * @param CullMode The face cull mode.
- * @param IsWireframe Indicates if this pipeline should use wireframe mode.
- * @param DepthTestEnable Indicates if depth testing is enabled for this pipeline.
+ * @param Config A constant pointer too the configuration to be used in creating this pipeline
  * @param Pipeline A pointer to hold the newly-created pipeline.
  * @return True on success; otherwise false.
  */
-Bool8 VulkanGraphicsPipelineCreate(
-    VulkanContext* Context,
-    VulkanRenderpass* Renderpass,
-    UInt32 Stride,
-    UInt32 AttributeCount,
-    VkVertexInputAttributeDescription* Attributes,
-    UInt32 DescriptorSetLayoutCount,
-    VkDescriptorSetLayout* DescriptorSetLayouts,
-    UInt32 StageCount,
-    VkPipelineShaderStageCreateInfo* Stages,
-    VkViewport Viewport,
-    VkRect2D Scissor,
-    FaceCullMode CullMode,
-    Bool8 IsWireframe,
-    Bool8 DepthTestEnable,
-    UInt32 PushConstantRangeCount,
-    Range* PushConstantRanges,
-    VulkanPipeline* Pipeline);
+Bool8 VulkanGraphicsPipelineCreate(VulkanContext* Context, const VulkanPipelineConfig* Config, VulkanPipeline* Pipeline);
 
 
 /**

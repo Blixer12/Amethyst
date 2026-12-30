@@ -6,14 +6,14 @@
 #include "Math/FMath.h"
 #include "Math/Transform.h"
 #include "Containers/Vector.h"
-#include "Renderer/CrystalDef.inl"
+#include "Systems/ResourceSystem.h"
 #include "Systems/MaterialSystem.h"
 #include "Systems/ShaderSystem.h"
+#include "Systems/RenderViewSystem.h"
 #include "Renderer/CrystalFrontend.h"
 #include "Resources/UIText.h"
 
 typedef struct RenderViewUIInternalData {
-    UInt32 ShaderID;
     Shader* Shader;
     Float32 NearClip;
     Float32 FarClip;
@@ -25,18 +25,49 @@ typedef struct RenderViewUIInternalData {
     // UInt32 RenderMode;
 } RenderViewUIInternalData;
 
+static Bool8 RenderViewOnEvent(UInt16 Code, void* Sender, void* ReceiverInst, EventContext Context) {
+    (void)Sender;
+    RenderView* Self = (RenderView*)ReceiverInst;
+    if (!Self) {
+        return false;
+    }
+
+    switch (Code) {
+        case EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED:
+            RenderViewSystemRegenerateRenderTargets(Self);
+            // This needs to be consumed by other views, so consider it _not_ handled.
+            return false;
+    }
+
+    // Event purposely not handled to allow other listeners to get this.
+    return false;
+}
+
 Bool8 RenderViewUIOnCreate(struct RenderView* Self) {
     if (Self) {
         Self->InternalData = FMAllocate(sizeof(RenderViewUIInternalData), MEMORY_TAG_RENDERER);
         RenderViewUIInternalData* Data = (RenderViewUIInternalData*)Self->InternalData;
 
         // Get either the custom shader override or the defined default.
-        const char* ShaderName = Self->CustomShaderName ? Self->CustomShaderName : BuiltinShaderNameUI;
-        Data->ShaderID = ShaderSystemGetID(ShaderName);
-        Data->Shader = ShaderSystemGetByID(Data->ShaderID);
+        const char* ShaderName = "Shader.Builtin.UI";
+        Resource ConfigResource;
+        if (!ResourceSystemLoad(ShaderName, RESOURCE_TYPE_SHADER, 0, &ConfigResource)) {
+            FLERROR("Failed to load builtin material shader.");
+            return false;
+        }
+        ShaderConfig* Config = (ShaderConfig*)ConfigResource.Data;
+        // NOTE: Assuming the first pass since that's all this view has.
+        if (!ShaderSystemCreate(&Self->Renderpasses[0], Config)) {
+            FLERROR("Failed to load builtin material shader.");
+            return false;
+        }
+        ResourceSystemUnload(&ConfigResource);
+
+        Data->Shader = ShaderSystemGet(Self->CustomShaderName ? Self->CustomShaderName : ShaderName);
         Data->DiffuseMapLocation = ShaderSystemUniformIndex(Data->Shader, "DiffuseTexture");
         Data->DiffuseColorLocation = ShaderSystemUniformIndex(Data->Shader, "DiffuseColor");
         Data->ModelLocation = ShaderSystemUniformIndex(Data->Shader, "Model");
+
         // TODO: Set from configuration.
         Data->NearClip = -100.0f;
         Data->FarClip = 100.0f;
@@ -44,6 +75,11 @@ Bool8 RenderViewUIOnCreate(struct RenderView* Self) {
         // Default
         Data->ProjectionMatrix = Mat4Orthographic(0.0f, 1280.0f, 720.0f, 0.0f, Data->NearClip, Data->FarClip);
         Data->ViewMatrix = Mat4Identity();
+
+        if (!EventRegister(EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED, Self, RenderViewOnEvent)) {
+            FLERROR("Unable to listen for refresh required event, creation failed.");
+            return false;
+        }
 
         return true;
     }
@@ -53,6 +89,9 @@ Bool8 RenderViewUIOnCreate(struct RenderView* Self) {
 
 void RenderViewUIOnDestroy(struct RenderView* Self) {
     if (Self && Self->InternalData) {
+        // Unregister from the event.
+        EventUnregister(EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED, Self, RenderViewOnEvent);
+
         FMFree(Self->InternalData, sizeof(RenderViewUIInternalData), MEMORY_TAG_RENDERER);
         Self->InternalData = 0;
     }
@@ -68,10 +107,10 @@ void RenderViewUIOnResize(struct RenderView* Self, UInt32 Width, UInt32 Height) 
         Data->ProjectionMatrix = Mat4Orthographic(0.0f, (Float32)Self->Width, (Float32)Self->Height, 0.0f, Data->NearClip, Data->FarClip);
 
         for (UInt32 i = 0; i < Self->RenderpassCount; ++i) {
-            Self->Renderpasses[i]->RenderArea.x = 0.0f;
-            Self->Renderpasses[i]->RenderArea.y = 0.0f;
-            Self->Renderpasses[i]->RenderArea.z = (Float32)Width;
-            Self->Renderpasses[i]->RenderArea.w = (Float32)Height;
+            Self->Renderpasses[i].RenderArea.x = 0.0f;
+            Self->Renderpasses[i].RenderArea.y = 0.0f;
+            Self->Renderpasses[i].RenderArea.z = (Float32)Width;
+            Self->Renderpasses[i].RenderArea.w = (Float32)Height;
         }
     }
 }
@@ -120,10 +159,10 @@ void RenderViewUIOnDestroyPacket(const struct RenderView* Self, struct RenderVie
 
 Bool8 RenderViewUIOnRender(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex) {
     RenderViewUIInternalData* Data = (RenderViewUIInternalData*)Self->InternalData;
-    UInt32 ShaderID = Data->ShaderID;
+    UInt32 ShaderID = Data->Shader->ID;
 
     for (UInt32 p = 0; p < Self->RenderpassCount; ++p) {
-        Renderpass* Renderpass = Self->Renderpasses[p];
+        Renderpass* Renderpass = &Self->Renderpasses[p];
         if (!CrystalRenderpassBegin(Renderpass, &Renderpass->Targets[RenderTargetIndex])) {
             FLERROR("RenderViewUIOnRender pass index %u failed to start.", p);
             return false;
@@ -181,10 +220,10 @@ Bool8 RenderViewUIOnRender(const struct RenderView* Self, const struct RenderVie
                 return false;
             }
 
-            // TODO: font colour.
+            // TODO: font color.
             static Vec4 WhiteColor = (Vec4){.r = 1.0f, .g = 1.0f, .b = 1.0f, .a = 1.0f};  // white
             if (!ShaderSystemUniformSetByIndex(Data->DiffuseColorLocation, &WhiteColor)) {
-                FLERROR("Failed to apply bitmap font diffuse colour uniform.");
+                FLERROR("Failed to apply bitmap font diffuse color uniform.");
                 return false;
             }
             Bool8 NeedsUpdate = Text->RenderFrameNumber != FrameNumber;

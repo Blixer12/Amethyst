@@ -63,6 +63,7 @@ FAPI Float32 Ftan(Float32 x);
 FAPI Float32 Facos(Float32 x);
 FAPI Float32 Fsqrt(Float32 x);
 FAPI Float32 Fabs(Float32 x);
+FAPI Float32 Fmod(Float32 Value, Float32 Mod);
 
 /**
  * @brief Indicates if the Value is a power of 2. 0 is considered _not_ a power of 2.
@@ -1393,4 +1394,72 @@ FINLINE Float32 DegreesToRadians(Float32 Degrees) {
  */
 FINLINE Float32 RadiansToDegrees(Float32 Radians) {
     return Radians * F_RAD2DEG_MULTIPLIER;
+}
+
+/**
+ * @brief Converts value from the "old" range to the "new" range.
+ *
+ * @param Value The value to be converted.
+ * @param OldMin The minimum value from the old range.
+ * @param OldMax The maximum value from the old range.
+ * @param NewMin The minimum value from the new range.
+ * @param NewMax The maximum value from the new range.
+ * @return The converted value.
+ */
+FINLINE Float32 RangeConvertF32(Float32 Value, Float32 OldMin, Float32 OldMax, Float32 NewMin, Float32 NewMax) {
+    return (((Value - OldMin) * (NewMax - NewMin)) / (OldMax - OldMin)) + NewMin;
+}
+
+/**
+ * @brief Converts RGB int values [0-255] to a single 32-bit integer.
+ *
+ * @param R The red value [0-255].
+ * @param G The green value [0-255].
+ * @param B The blue value [0-255].
+ * @param OutUInt32 A pointer to hold the resulting integer.
+ */
+FINLINE void RGBUToUInt32(UInt32 R, UInt32 G, UInt32 B, UInt32* OutUInt32) {
+    *OutUInt32 = (((R & 0x0FF) << 16) | ((G & 0x0FF) << 8) | (B & 0x0FF));
+}
+
+/**
+ * @brief Converts the given 32-bit integer to RGB values [0-255].
+ *
+ * @param RGBU The integer holding an RGB value.
+ * @param OutR A pointer to hold the red value.
+ * @param OutG A pointer to hold the green value.
+ * @param OutB A pointer to hold the blue value.
+ */
+FINLINE void UInt32ToRGB(UInt32 RGBU, UInt32* OutR, UInt32* OutG, UInt32* OutB) {
+    *OutR = (RGBU >> 16) & 0x0FF;
+    *OutG = (RGBU >> 8) & 0x0FF;
+    *OutB = RGBU & 0x0FF;
+}
+
+/**
+ * @brief Converts RGB integer values [0-255] to a Vec3 of floating-point values [0.0-1.0].
+ *
+ * @param R The red value [0-255].
+ * @param G The green value [0-255].
+ * @param B The blue value [0-255].
+ * @param OutV A pointer to hold the vector of floating-point values.
+ */
+FINLINE void RGBUInt32ToVec3(UInt32 R, UInt32 G, UInt32 B, Vec3* OutV) {
+    OutV->r = R / 255.0f;
+    OutV->g = G / 255.0f;
+    OutV->b = B / 255.0f;
+}
+
+/**
+ * @brief Converts a Vec3 of RGB values [0.0-1.0] to integer RGB values [0-255].
+ *
+ * @param V The vector of RGB values [0.0-1.0] to be converted.
+ * @param OutR A pointer to hold the red value.
+ * @param OutG A pointer to hold the green value.
+ * @param OutB A pointer to hold the blue value.
+ */
+FINLINE void Vec3ToRGBUInt32(Vec3 V, UInt32* OutR, UInt32* OutG, UInt32* OutB) {
+    *OutR = (UInt32)(V.r * 255);
+    *OutG = (UInt32)(V.g * 255);
+    *OutB = (UInt32)(V.b * 255);
 }

@@ -194,33 +194,36 @@ void TextureSystemRelease(const char* Name)
     }
 }
 
-Texture* TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency, Bool8 IsWriteable, Bool8 RegisterTexture, void* InternalData) {
+void TextureSystemWrapInternal(const char* Name, UInt32 Width, UInt32 Height, UInt8 ChannelCount, Bool8 HasTransparency, Bool8 IsWriteable, Bool8 RegisterTexture, void* InternalData, Texture* OutTexture) {
     UInt32 ID = InvalidID;
-    Texture* Texture = 0;
+    Texture* TexturePtr = 0;
     if (RegisterTexture) {
         // NOTE: Wrapped textures are never auto-released because it means that thier
         // resources are created and managed somewhere within the renderer internals.
         if (!ProcessTextureReference(Name, TEXTURE_TYPE_2D, 1, false, true, &ID)) {
             FLERROR("TextureSystemWrapInternal failed to obtain a new texture id.");
-            return nullptr;
+            return;
         }
-        Texture = &StatePtr->RegisteredTextures[ID];
+        TexturePtr = &StatePtr->RegisteredTextures[ID];
     } else {
-        Texture = FMAllocate(sizeof(struct Texture), MEMORY_TAG_TEXTURE);
-        // FLTRACE("TextureSystemWrapInternal created texture '%s', but not registering, resulting in an allocation. It is up to the caller to free this memory.", Name);
+         if (OutTexture) {
+            TexturePtr = OutTexture;
+        } else {
+            TexturePtr = FMAllocate(sizeof(Texture), MEMORY_TAG_TEXTURE);
+            // KTRACE("texture_system_wrap_internal created texture '%s', but not registering, resulting in an allocation. It is up to the caller to free this memory.", name);
+        }
     }
 
-    Texture->ID = ID;
-    StringNcopy(Texture->Name, Name, TextureNameMaxLength);
-    Texture->Width = Width;
-    Texture->Height = Height;
-    Texture->ChannelCount = ChannelCount;
-    Texture->Generation = InvalidID;
-    Texture->Flags |= HasTransparency ? TEXTURE_FLAG_HAS_TRANSPARENCY : 0;
-    Texture->Flags |= IsWriteable ? TEXTURE_FLAG_IS_WRITEABLE : 0;
-    Texture->Flags |= TEXTURE_FLAG_IS_WRAPPED;
-    Texture->InternalData = InternalData;
-    return Texture;
+    TexturePtr->ID = ID;
+    StringNcopy(TexturePtr->Name, Name, TextureNameMaxLength);
+    TexturePtr->Width = Width;
+    TexturePtr->Height = Height;
+    TexturePtr->ChannelCount = ChannelCount;
+    TexturePtr->Generation = InvalidID;
+    TexturePtr->Flags |= HasTransparency ? TEXTURE_FLAG_HAS_TRANSPARENCY : 0;
+    TexturePtr->Flags |= IsWriteable ? TEXTURE_FLAG_IS_WRITEABLE : 0;
+    TexturePtr->Flags |= TEXTURE_FLAG_IS_WRAPPED;
+    TexturePtr->InternalData = InternalData;
 }
 
 Bool8 TextureSystemSetInternal(Texture* Texture, void* InternalData) {
@@ -740,7 +743,7 @@ Bool8 ProcessTextureReference(const char* Name, TextureType Type, Int8 Reference
         }
 
         // NOTE: This would only happen in the event something went wrong with the state.
-        FLERROR("ProcessTextureReference failed to acquire id for name '%s'. INVALID_ID returned.", Name);
+        FLERROR("ProcessTextureReference failed to acquire ID for name '%s'. InvalidID returned.", Name);
         return false;
     }
 
