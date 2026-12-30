@@ -5,9 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-void PrintHelp();
+void PrintHelp(void);
 Int32 ProcessShaders(Int32 ArgumentCount, char** ArgumentVector);
-static Int32 RunInteractivePrompt();
+static Int32 RunInteractivePrompt(void);
 
 Int32 main(Int32 ArgumentCount, char** ArgumentVector) {
 
@@ -29,7 +29,7 @@ Int32 main(Int32 ArgumentCount, char** ArgumentVector) {
     }
 }
 
-static Int32 RunInteractivePrompt() {
+static Int32 RunInteractivePrompt(void) {
     char Line[1024];
     PrintHelp();
 
@@ -60,7 +60,7 @@ static Int32 RunInteractivePrompt() {
             continue;
         }
 
-        // Tokenize simple space-separated input into an ArgumentVector with a dummy program name at [0].
+        // Tokenize input while respecting double-quoted paths with spaces.
         char* Tokens[64];
         Int32 TokenCount = 0;
         Tokens[TokenCount++] = "Tools";
@@ -73,12 +73,31 @@ static Int32 RunInteractivePrompt() {
             if (!*Cursor) {
                 break;
             }
-            Tokens[TokenCount++] = Cursor;
-            while (*Cursor && *Cursor != ' ' && *Cursor != '\t') {
-                Cursor++;
+
+            if (*Cursor == '"') {
+                Cursor++; // Skip opening quote.
+                Tokens[TokenCount++] = Cursor;
+                while (*Cursor && *Cursor != '"') {
+                    Cursor++;
+                }
+                if (*Cursor == '"') {
+                    *Cursor++ = 0; // Terminate token at closing quote.
+                }
+            } else {
+                Tokens[TokenCount++] = Cursor;
+                while (*Cursor && *Cursor != ' ' && *Cursor != '\t') {
+                    Cursor++;
+                }
+                if (*Cursor) {
+                    *Cursor++ = 0;
+                }
             }
         }
         Tokens[TokenCount] = 0;
+
+        if (TokenCount < 2) {
+            continue;
+        }
 
         if (StringsEqualI(Tokens[1], "BuildShaders") || StringsEqualI(Tokens[1], "Shaders")) {
             ProcessShaders(TokenCount, Tokens);
@@ -105,12 +124,19 @@ Int32 ProcessShaders(Int32 ArgumentCount, char** ArgumentVector) {
 
     // Starting at third argument. One argument = 1 shader.
     for (UInt32 i = 2; i < (UInt32)ArgumentCount; ++i) {
-        char EndPath[10];
-        Int32 Length = StringLength(ArgumentVector[i]);
-        StringNcopy(EndPath, ArgumentVector[i] + Length - 9, 9);
+        const char* ShaderPath = ArgumentVector[i];
+        Int32 Length = StringLength(ShaderPath);
+        if (Length < 9 || Length >= 255) {
+            FLERROR("Invalid shader path length for '%s'.", ShaderPath);
+            return -5;
+        }
 
-        // Parse the stage from the file name.
-        char Stage[5];
+        char EndPath[10];
+        StringNcopy(EndPath, ShaderPath + Length - 9, 9);
+        EndPath[9] = 0;
+
+        // Parse and validate the stage from the file name.
+        char Stage[5] = {0};
         if (StringsEqualI(EndPath, "frag.glsl")) {
             StringNcopy(Stage, "frag", 4);
         } else if (StringsEqualI(EndPath, "vert.glsl")) {
@@ -119,24 +145,27 @@ Int32 ProcessShaders(Int32 ArgumentCount, char** ArgumentVector) {
             StringNcopy(Stage, "geom", 4);
         } else if (StringsEqualI(EndPath, "comp.glsl")) {
             StringNcopy(Stage, "comp", 4);
+        } else {
+            FLERROR("Unable to determine shader stage from '%s'. Expected <stage>.glsl.", ShaderPath);
+            return -5;
         }
         Stage[4] = 0;
 
-        // Output filename, just has different extension of spv.
+        // Output filename replaces 'glsl' extension with 'spv'.
         char OutFilename[255];
-        StringNcopy(OutFilename, ArgumentVector[i], Length - 4);
+        StringNcopy(OutFilename, ShaderPath, Length - 4);
         StringNcopy(OutFilename + Length - 4, "spv", 3);
         OutFilename[Length - 1] = 0;
 
-        FLINFO("Processing %s -> %s...", ArgumentVector[i], OutFilename);
+        FLINFO("Processing %s -> %s...", ShaderPath, OutFilename);
 
         char Command[4096];
 #ifdef FPLATFORM_WINDOWS
         StringFormat(Command, "\"\"%s\\bin\\glslc.exe\" -fshader-stage=%s \"%s\" -o \"%s\"\"",
-                     SdkPath, Stage, ArgumentVector[i], OutFilename);
+                     SdkPath, Stage, ShaderPath, OutFilename);
 #else
         StringFormat(Command, "\"%s/bin/glslc\" -fshader-stage=%s \"%s\" -o \"%s\"",
-                     SdkPath, Stage, ArgumentVector[i], OutFilename);
+                     SdkPath, Stage, ShaderPath, OutFilename);
 #endif
         Int32 RetCode = system(Command);
         if (RetCode != 0) {

@@ -162,9 +162,9 @@ Bool8 RenderViewUIOnRender(const struct RenderView* Self, const struct RenderVie
     UInt32 ShaderID = Data->Shader->ID;
 
     for (UInt32 p = 0; p < Self->RenderpassCount; ++p) {
-        Renderpass* Renderpass = &Self->Renderpasses[p];
-        if (!CrystalRenderpassBegin(Renderpass, &Renderpass->Targets[RenderTargetIndex])) {
-            FLERROR("RenderViewUIOnRender pass index %u failed to start.", p);
+        Renderpass* RenderpassPtr = &Self->Renderpasses[p];
+        if (!CrystalRenderpassBegin(RenderpassPtr, &RenderpassPtr->Targets[RenderTargetIndex])) {
+            FLERROR("RenderViewUIOnRender renderpass index %u failed to start.", p);
             return false;
         }
 
@@ -241,7 +241,7 @@ Bool8 RenderViewUIOnRender(const struct RenderView* Self, const struct RenderVie
             UITextDraw(Text);
         }
 
-        if (!CrystalRenderpassEnd(Renderpass)) {
+        if (!CrystalRenderpassEnd(RenderpassPtr)) {
             FLERROR("RenderViewUIOnRender Renderpass index %u failed to end.", p);
             return false;
         }

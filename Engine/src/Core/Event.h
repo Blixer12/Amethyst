@@ -147,10 +147,10 @@ typedef enum SystemEventCode {
 
     /** @brief Mouse moved.
      * Context usage:
-     * UInt16 x = Data.Data.UInt16[0];
-     * UInt16 y = Data.Data.UInt16[1];
+     * UInt16 x = Data.Data.Int16[0];
+     * UInt16 y = Data.Data.Int16[1];
      */
-    EVENT_MOUSE_MOVE   = 0x06,
+    EVENT_MOUSE_MOVED   = 0x06,
 
     /** @brief Mouse moved.
      * Context usage:

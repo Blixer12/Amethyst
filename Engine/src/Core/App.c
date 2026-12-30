@@ -402,7 +402,7 @@ Bool8 AppCreate(Game* Instance)
     }
 
     RenderViewSystemConfig RenderViewSysConfig = {0};
-    RenderViewSysConfig.MaxViewCount = 251;
+    RenderViewSysConfig.MaxViewCount = 351;
     RenderViewSystemInitialize(&State->RendererViewSystemMemoryRequirement, 0, RenderViewSysConfig);
     State->RendererViewState = LinearAllocatorAllocate(&State->SystemsAllocator, State->RendererViewSystemMemoryRequirement);
     if (!RenderViewSystemInitialize(&State->RendererViewSystemMemoryRequirement, State->RendererViewState, RenderViewSysConfig)) {
@@ -526,6 +526,74 @@ Bool8 AppCreate(Game* Instance)
 
     if (!RenderViewSystemCreate(&UIViewConfig)) {
         FLFATAL("Failed to create view. Aborting application.");
+        return false;
+    }
+
+    // Pick view
+    RenderViewConfig PickViewConfig = {0};
+    PickViewConfig.Type = RENDERER_VIEW_KNOWN_TYPE_PICK;
+    PickViewConfig.Width = 0;
+    PickViewConfig.Height = 0;
+    PickViewConfig.Name = "Pick";
+    PickViewConfig.ViewMatrixSource = RENDER_VIEW_VIEW_MATRIX_SOURCE_SCENE_CAMERA;
+
+    PickViewConfig.RenderpassCount = 2;
+    RenderpassConfig PickRenderpasses[2] = {0};
+
+    // World pass
+    PickRenderpasses[0].Name = "Renderpass.Builtin.WorldPick";
+    PickRenderpasses[0].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};  // Default render area resolution.
+    PickRenderpasses[0].ClearColor = (Vec4){.r = 1.0f, .g = 1.0f, .b = 1.0f, .a = 1.0f}; // HACK: clearing to white for better visibility
+    // TODO: Clear to black, as 0 is invalid id.
+    PickRenderpasses[0].ClearFlags = RENDERPASS_CLEAR_COLOR_BUFFER_FLAG | RENDERPASS_CLEAR_DEPTH_BUFFER_FLAG;
+    PickRenderpasses[0].Depth = 1.0f;
+    PickRenderpasses[0].Stencil = 0;
+
+    RenderTargetAttachmentConfig WorldPickTargetAttachments[2];
+    
+    WorldPickTargetAttachments[0].Type = RENDER_TARGET_ATTACHMENT_TYPE_COLOR;
+    WorldPickTargetAttachments[0].Source = RENDER_TARGET_ATTACHMENT_SOURCE_VIEW; // Obtain the attachment from the view.
+    WorldPickTargetAttachments[0].LoadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_DONT_CARE;
+    WorldPickTargetAttachments[0].StoreOperation = RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE;
+    WorldPickTargetAttachments[0].PresentAfter = false;
+
+    WorldPickTargetAttachments[1].Type = RENDER_TARGET_ATTACHMENT_TYPE_DEPTH;
+    WorldPickTargetAttachments[1].Source = RENDER_TARGET_ATTACHMENT_SOURCE_VIEW; // Obtain the attachment from the view.
+    WorldPickTargetAttachments[1].LoadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_DONT_CARE;
+    WorldPickTargetAttachments[1].StoreOperation = RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE;
+    WorldPickTargetAttachments[1].PresentAfter = false;
+
+    PickRenderpasses[0].Target.AttachmentCount = 2;
+    PickRenderpasses[0].Target.Attachments = WorldPickTargetAttachments;
+    PickRenderpasses[0].RenderTargetCount = 1;
+
+    // UI pass
+    PickRenderpasses[1].Name = "Renderpass.Builtin.UIPick";
+    PickRenderpasses[1].RenderArea = (Vec4){.x = 0, .y = 0, .z = 1280, .w = 720};  // Default render area resolution.
+    PickRenderpasses[1].ClearColor = (Vec4){.r = 1.0f, .g = 1.0f, .b = 1.0f, .a = 1.0f}; // HACK: clearing to white for better visibility
+    // TODO: Clear to black, as 0 is invalid id.
+    PickRenderpasses[1].ClearFlags = RENDERPASS_CLEAR_NONE_FLAG;
+    PickRenderpasses[1].Depth = 1.0f;
+    PickRenderpasses[1].Stencil = 0;
+
+    RenderTargetAttachmentConfig UIPickTargetAttachments[1];
+    
+    UIPickTargetAttachments[0].Type = RENDER_TARGET_ATTACHMENT_TYPE_COLOR;
+    // Obtain the attachment from the view.
+    UIPickTargetAttachments[0].Source = RENDER_TARGET_ATTACHMENT_SOURCE_VIEW;
+    UIPickTargetAttachments[0].LoadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OPERATION_LOAD;
+    // Need to store it so it can be sampled afterward.
+    UIPickTargetAttachments[0].StoreOperation = RENDER_TARGET_ATTACHMENT_STORE_OPERATION_STORE;
+    UIPickTargetAttachments[0].PresentAfter = false;
+
+    PickRenderpasses[1].Target.AttachmentCount = 1;
+    PickRenderpasses[1].Target.Attachments = UIPickTargetAttachments;
+    PickRenderpasses[1].RenderTargetCount = 1;
+
+    PickViewConfig.Renderpasses = PickRenderpasses;
+
+    if (!RenderViewSystemCreate(&PickViewConfig)) {
+        FLFATAL("Failed to create pick view. Aborting application.");
         return false;
     }
 
@@ -703,6 +771,10 @@ Bool8 AppCreate(Game* Instance)
     State->UIMeshes[0].Transform = TransformCreate();
     State->UIMeshes[0].Generation = 0;
 
+    // Move and rotate it some.
+    Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 0, .z = 1}, DegreesToRadians(-45.0f), false);
+    TransformTranslateRotate(&State->UIMeshes[0].Transform, (Vec3){.x = 5, .y = 5, .z = 0}, Rotation);
+
     // State->TestGeometry = GeometrySystemGetDefault();
 
     if (!State->Instance->Initialize(State->Instance))
@@ -795,8 +867,8 @@ Bool8 AppRun()
                 Packet.DeltaTime = DeltaTime;
                 
                 // TODO: Read from frame config.
-                Packet.ViewCount = 3;
-                RenderViewPacket Views[3];
+                Packet.ViewCount = 4;
+                RenderViewPacket Views[4];
                 FMZeroMemory(Views, sizeof(RenderViewPacket) * Packet.ViewCount);
                 Packet.Views = Views;
 
@@ -908,6 +980,18 @@ Hovered: %s%u",
                 UIPacket.Texts = Texts;
                 if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &UIPacket, &Packet.Views[2])) {
                     FLERROR("Failed to build packet for view 'UI'.");
+                    return false;
+                }
+
+                // Pick uses both world and ui packet data.
+                PickPacketData PickPacket = {};
+                PickPacket.UIMeshData = UIPacket.MeshData;
+                PickPacket.WorldMeshData = WorldMeshData;
+                PickPacket.Texts = UIPacket.Texts;
+                PickPacket.TextCount = UIPacket.TextCount;
+
+                if (!RenderViewSystemBuildPacket(RenderViewSystemGet("Pick"), &PickPacket, &Packet.Views[3])) {
+                    FLERROR("Failed to build packet for view 'Pick'.");
                     return false;
                 }
 

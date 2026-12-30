@@ -11,6 +11,10 @@ pushd bin
 ../Assets/Shaders/Builtin.UIShader.frag.glsl \
 ../Assets/Shaders/Builtin.SkyboxShader.vert.glsl \
 ../Assets/Shaders/Builtin.SkyboxShader.frag.glsl \
+../Assets/Shaders/Builtin.UIPickShader.vert.glsl \
+../Assets/Shaders/Builtin.UIPickShader.frag.glsl \
+../Assets/Shaders/Builtin.WorldPickShader.vert.glsl \
+../Assets/Shaders/Builtin.WorldPickShader.frag.glsl
 
 ERRORLEVEL=$?
 if [ $ERRORLEVEL -ne 0 ]

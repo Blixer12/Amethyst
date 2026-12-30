@@ -1,0 +1,24 @@
+# Amethyst shader config file
+
+[Info]
+Version = 1.0
+CullMode = Back
+Name = Shader.Builtin.UIPick
+Renderpass = Renderpass.Builtin.Pick
+Stages = Vertex, Fragment
+StageFiles = Shaders/Builtin.UIPickShader.vert.spv, Shaders/Builtin.UIPickShader.frag.spv
+DepthTest = False
+DepthWrite = False
+
+# Attributes: Type, Name
+[Attributes]
+Attribute = Vec2, InPosition
+Attribute = Vec2, InTextureCoordinates
+
+# Uniforms: Type, Scope, Name
+# NOTE: For Scope: 0 = Global, 1 = Instance, 2 = Local
+[Uniforms]
+Uniform = Mat4, 0, Projection
+Uniform = Mat4, 0, View
+Uniform = Vec4, 1, IDColor
+Uniform = Mat4, 2, Model

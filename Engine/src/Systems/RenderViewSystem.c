@@ -10,6 +10,7 @@
 #include "Renderer/Views/RenderViewWorld.h"
 #include "Renderer/Views/RenderViewUI.h"
 #include "Renderer/Views/RenderViewSkybox.h"
+#include "Renderer/Views/RenderViewPick.h"
 
 typedef struct RenderViewSystemState {
     Hashtable Lookup;
@@ -164,6 +165,14 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config) {
         View->OnDestroy = RenderViewSkyboxOnDestroy;
         View->OnResize = RenderViewSkyboxOnResize;
         View->RegenerateAttachmentTarget = 0;
+    } else if (Config->Type == RENDERER_VIEW_KNOWN_TYPE_PICK) {
+        View->OnBuildPacket = RenderViewPickOnBuildPacket;      // For building the packet
+        View->OnDestroyPacket = RenderViewPickOnDestroyPacket;  // For destroying the packet
+        View->OnRender = RenderViewPickOnRender;                // For rendering the packet
+        View->OnCreate = RenderViewPickOnCreate;
+        View->OnDestroy = RenderViewPickOnDestroy;
+        View->OnResize = RenderViewPickOnResize;
+        View->RegenerateAttachmentTarget = RenderViewPickRegenerateAttachmentTarget;
     }
 
     // Call the on create

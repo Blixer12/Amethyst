@@ -682,7 +682,9 @@ typedef enum RenderViewKnownType {
     /** @brief A view which only renders UI objects. */
     RENDERER_VIEW_KNOWN_TYPE_UI = 0x02,
     /** @brief A view which only renders UI objects. */
-    RENDERER_VIEW_KNOWN_TYPE_SKYBOX = 0x03
+    RENDERER_VIEW_KNOWN_TYPE_SKYBOX = 0x03,
+    /** @brief A view which only renders UI and World objects to be picked. */
+    RENDERER_VIEW_KNOWN_TYPE_PICK = 0x04
 } RenderViewKnownType;
 
 /** @brief Known view matrix sources. */
@@ -809,7 +811,7 @@ typedef struct RenderView {
     Bool8 (*OnRender)(const struct RenderView* Self, const struct RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex);
 
     /**
-     * @brief Regenerates the resources for the given attachment at the provided pass index.
+     * @brief Regenerates the resources for the given attachment at the provided renderpass index.
      * 
      * @param Self A pointer to the view to use.
      * @param RenderpassIndex The index of the renderpass to generate for.
@@ -856,6 +858,16 @@ typedef struct UIPacketData {
     UInt32 TextCount;
     struct UIText** Texts;
 } UIPacketData;
+
+typedef struct PickPacketData {
+    MeshPacketData WorldMeshData;
+    UInt32 WorldGeometryCount;
+    MeshPacketData UIMeshData;
+    UInt32 UIGeometryCount;
+    // TODO: temp
+    UInt32 TextCount;
+    struct UIText** Texts;
+} PickPacketData;
 
 typedef struct SkyboxPacketData {
     Skybox* Skybox;

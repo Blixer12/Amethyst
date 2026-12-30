@@ -247,9 +247,9 @@ Bool8 RenderViewWorldOnRender(const struct RenderView* Self, const struct Render
     UInt32 ShaderID = Data->Shader->ID;
 
     for (UInt32 p = 0; p < Self->RenderpassCount; ++p) {
-        Renderpass* Pass = &Self->Renderpasses[p];
-        if (!CrystalRenderpassBegin(Pass, &Pass->Targets[RenderTargetIndex])) {
-            FLERROR("RenderViewWorldOnRender pass index %u failed to start.", p);
+        Renderpass* RenderpassPtr = &Self->Renderpasses[p];
+        if (!CrystalRenderpassBegin(RenderpassPtr, &RenderpassPtr->Targets[RenderTargetIndex])) {
+            FLERROR("RenderViewWorldOnRender renderpass index %u failed to start.", p);
             return false;
         }
 
@@ -296,8 +296,8 @@ Bool8 RenderViewWorldOnRender(const struct RenderView* Self, const struct Render
             CrystalDrawGeometry(&Packet->Geometries[i]);
         }
 
-        if (!CrystalRenderpassEnd(Pass)) {
-            FLERROR("RenderViewWorldOnRender pass index %u failed to end.", p);
+        if (!CrystalRenderpassEnd(RenderpassPtr)) {
+            FLERROR("RenderViewWorldOnRender renderpass index %u failed to end.", p);
             return false;
         }
     }

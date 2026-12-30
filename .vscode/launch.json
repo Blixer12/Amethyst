@@ -62,7 +62,11 @@
                 "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.vert.glsl",
                 "${workspaceFolder}/Assets/Shaders/Builtin.UIShader.frag.glsl",
                 "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.vert.glsl",
-                "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.frag.glsl"
+                "${workspaceFolder}/Assets/Shaders/Builtin.SkyboxShader.frag.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.UIPickShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.UIPickShader.frag.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.WorldPickShader.vert.glsl",
+                "${workspaceFolder}/Assets/Shaders/Builtin.WorldPickShader.frag.glsl"
             ],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}/bin/",

@@ -154,9 +154,9 @@ Bool8 RenderViewSkyboxOnRender(const struct RenderView* Self, const struct Rende
     SkyboxPacketData* SkyboxData = (SkyboxPacketData*)Packet->ExtendedData;
 
     for (UInt32 P = 0; P < Self->RenderpassCount; ++P) {
-        Renderpass* Renderpass = &Self->Renderpasses[P];
-        if (!CrystalRenderpassBegin(Renderpass, &Renderpass->Targets[RenderTargetIndex])) {
-            FLERROR("RenderViewSkyboxOnRender pass index %u failed to start.", P);
+        Renderpass* RenderpassPtr = &Self->Renderpasses[P];
+        if (!CrystalRenderpassBegin(RenderpassPtr, &RenderpassPtr->Targets[RenderTargetIndex])) {
+            FLERROR("RenderViewSkyboxOnRender renderpass index %u failed to start.", P);
             return false;
         }
 
@@ -201,8 +201,8 @@ Bool8 RenderViewSkyboxOnRender(const struct RenderView* Self, const struct Rende
         RenderData.Geometry = SkyboxData->Skybox->Geometry;
         CrystalDrawGeometry(&RenderData);
 
-        if (!CrystalRenderpassEnd(Renderpass)) {
-            FLERROR("RenderViewSkyboxOnRender pass index %u failed to end.", P);
+        if (!CrystalRenderpassEnd(RenderpassPtr)) {
+            FLERROR("RenderViewSkyboxOnRender renderpass index %u failed to end.", P);
             return false;
         }
     }

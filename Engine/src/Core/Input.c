@@ -98,9 +98,9 @@ void InputProcessMouseMove(Int16 X, Int16 Y)
 
         // Fire the event.
         EventContext Context;
-        Context.Data.UInt16[0] = X;
-        Context.Data.UInt16[1] = Y;
-        EventFire(EVENT_MOUSE_MOVE, 0, Context);
+        Context.Data.Int16[0] = X;
+        Context.Data.Int16[1] = Y;
+        EventFire(EVENT_MOUSE_MOVED, 0, Context);
     }
 }
 
