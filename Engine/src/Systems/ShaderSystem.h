@@ -127,7 +127,7 @@ typedef struct Shader {
     /** @brief The push constant stride, aligned to 4 bytes as required by Vulkan. */
     UInt64 PushConstantStride;
 
-    /** @brief An array of global texture map pointers. Darray */
+    /** @brief An array of global texture map pointers. Vector */
     TextureMap** GlobalTextureMaps;
 
     /** @brief The number of instance textures. */
@@ -145,10 +145,10 @@ typedef struct Shader {
     /** @brief A hashtable to store uniform index/locations by name. */
     Hashtable UniformLookup;
 
-    /** @brief An array of uniforms in this shader. Darray. */
+    /** @brief An array of uniforms in this shader. Vector. */
     ShaderUniform* Uniforms;
 
-    /** @brief An array of attributes. Darray. */
+    /** @brief An array of attributes. Vector. */
     ShaderAttribute* Attributes;
 
     /** @brief The internal state of the shader. */

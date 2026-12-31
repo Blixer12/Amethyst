@@ -41,7 +41,7 @@ Bool8 LogCreate(UInt64* MemoryRequirement, void* State)
         PlatformConsoleWriteError("[ERROR]: Unable to open Console.log for writing.", LOG_ERROR);
         return false;
     }
-
+    // "Technically" not being used? like i suppose
     (void)MemoryRequirement;
 
     return true;

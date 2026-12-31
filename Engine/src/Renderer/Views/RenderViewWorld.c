@@ -5,6 +5,7 @@
 #include "Core/Event.h"
 #include "Math/FMath.h"
 #include "Math/Transform.h"
+#include "Memory/LinearAllocator.h"
 #include "Containers/Vector.h"
 #include "Systems/ResourceSystem.h"
 #include "Systems/MaterialSystem.h"
@@ -168,8 +169,9 @@ void RenderViewWorldOnResize(struct RenderView* Self, UInt32 Width, UInt32 Heigh
     }
 }
 
-Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, void* Data, struct RenderViewPacket* Packet) {
-    if (!Self || !Data || !Packet) {
+Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, struct LinearAllocator* FrameAllocator, void* Data, struct RenderViewPacket* OutPacket) {
+    (void)FrameAllocator;
+    if (!Self || !Data || !OutPacket) {
         FLWARN("RenderViewWorldOnBuildPacket requires valid pointer to view, packet, and data.");
         return false;
     }
@@ -177,14 +179,14 @@ Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, void* Data, st
     MeshPacketData* MeshData = (MeshPacketData*)Data;
     RenderViewWorldInternalData* InternalData = (RenderViewWorldInternalData*)Self->InternalData;
 
-    Packet->Geometries = VectorCreate(GeometryRenderData);
-    Packet->View = Self;
+    OutPacket->Geometries = VectorCreate(GeometryRenderData);
+    OutPacket->View = Self;
 
     // Set matrices, etc.
-    Packet->ProjectionMatrix = InternalData->ProjectionMatrix;
-    Packet->ViewMatrix = CameraViewGet(InternalData->WorldCamera);
-    Packet->ViewPosition = CameraPositionGet(InternalData->WorldCamera);
-    Packet->AmbientColor = InternalData->AmbientColor;
+    OutPacket->ProjectionMatrix = InternalData->ProjectionMatrix;
+    OutPacket->ViewMatrix = CameraViewGet(InternalData->WorldCamera);
+    OutPacket->ViewPosition = CameraPositionGet(InternalData->WorldCamera);
+    OutPacket->AmbientColor = InternalData->AmbientColor;
 
     // Obtain all geometries from the current scene.
     
@@ -200,8 +202,8 @@ Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, void* Data, st
             // TODO: Add something to material to check for transparency.
             if ((MeshPtr->Geometries[j]->Material->BaseColorMap.Texture->Flags & TEXTURE_FLAG_HAS_TRANSPARENCY) == 0) {
                 // Only add meshes with _no_ transparency.
-                VectorAppend(Packet->Geometries, RenderData);
-                Packet->GeometryCount++;
+                VectorAppend(OutPacket->Geometries, RenderData);
+                OutPacket->GeometryCount++;
             } else {
                 // For meshes _with_ transparency, add them to a separate list to be sorted by distance later.
                 // Get the center, extract the global position from the model matrix and add it to the center,
@@ -227,8 +229,8 @@ Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, void* Data, st
     
     // Add them to the packet geometry.
     for (UInt32 i = 0; i < GeometryCount; ++i) {
-        VectorAppend(Packet->Geometries, GeometryDistances[i].GData);
-        Packet->GeometryCount++;
+        VectorAppend(OutPacket->Geometries, GeometryDistances[i].GData);
+        OutPacket->GeometryCount++;
     }
 
     VectorDestroy(GeometryDistances);

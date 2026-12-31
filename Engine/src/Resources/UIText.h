@@ -23,10 +23,10 @@ typedef struct UIText {
     UInt64 RenderFrameNumber;
 } UIText;
 
-Bool8 UITextCreate(UITextType Type, const char* FontName, UInt16 FontSize, const char* TextContent, UIText* OutText);
-void UITextDestroy(UIText* Text);
+FAPI Bool8 UITextCreate(UITextType Type, const char* FontName, UInt16 FontSize, const char* TextContent, UIText* OutText);
+FAPI void UITextDestroy(UIText* Text);
 
-void UITextSetPosition(UIText* UIText, Vec3 Position);
-void UITextSetText(UIText* UIText, const char* Text);
+FAPI void UITextSetPosition(UIText* UIText, Vec3 Position);
+FAPI void UITextSetText(UIText* UIText, const char* Text);
 
-void UITextDraw(UIText* UIText);
+FAPI void UITextDraw(UIText* UIText);

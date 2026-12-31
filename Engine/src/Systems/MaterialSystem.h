@@ -53,7 +53,7 @@ void MaterialSystemShutdown(void* State);
  * @param Name The name of the material to find.
  * @return A pointer to the loaded material. Can be a pointer to the default material if not found.
  */
-Material* MaterialSystemAcquire(const char* Name);
+FAPI Material* MaterialSystemAcquire(const char* Name);
 
 /**
  * @brief Attempts to acquire a material from the given configuration. If it has not yet been loaded,
@@ -63,7 +63,7 @@ Material* MaterialSystemAcquire(const char* Name);
  * @param Config The config of the material to load.
  * @return A pointer to the loaded material.
  */
-Material* MaterialSystemAcquireFromConfig(MaterialConfig Config);
+FAPI Material* MaterialSystemAcquireFromConfig(MaterialConfig Config);
 
 /**
  * @brief Releases a material with the given name. Ignores non-existant materials.
@@ -72,12 +72,12 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config);
  * 
  * @param Name The name of the material to unload.
  */
-void MaterialSystemRelease(const char* Name);
+FAPI void MaterialSystemRelease(const char* Name);
 
 /**
  * @brief Gets a pointer to the default material. Does not reference count.
  */
-Material* MaterialSystemGetDefault();
+FAPI Material* MaterialSystemGetDefault();
 
 /**
  * @brief Applies global-level data for the material shader id.
@@ -90,7 +90,7 @@ Material* MaterialSystemGetDefault();
  * @param ViewPosition The view position
  * @return True on success; otherwise false.
  */
-Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, UInt64 RendererFrameNumber, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition, const UInt32 RenderMode);
+FAPI Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, UInt64 RendererFrameNumber, const Mat4* Projection, const Mat4* View, const Vec4* AmbientColor, const Vec3* ViewPosition, const UInt32 RenderMode);
 
 /**
  * @brief Applies instance-level material data for the given material.
@@ -99,7 +99,7 @@ Bool8 MaterialSystemApplyGlobal(UInt32 ShaderID, UInt64 RendererFrameNumber, con
  * @param NeedsUpdate Indicates if material internals require updating, or if they should just be bound.
  * @return True on success; otherwise false.
  */
-Bool8 MaterialSystemApplyInstance(Material* MaterialPtr, Bool8 NeedsUpdate);
+FAPI Bool8 MaterialSystemApplyInstance(Material* MaterialPtr, Bool8 NeedsUpdate);
 
 /**
  * @brief Applies local-level material data (typically just model matrix).
@@ -108,4 +108,4 @@ Bool8 MaterialSystemApplyInstance(Material* MaterialPtr, Bool8 NeedsUpdate);
  * @param Model A constant pointer to the model matrix to be applied.
  * @return True on success; otherwise false.
  */
-Bool8 MaterialSystemApplyLocal(Material* MaterialPtr, const Mat4* Model);
+FAPI Bool8 MaterialSystemApplyLocal(Material* MaterialPtr, const Mat4* Model);

@@ -1,5 +1,5 @@
 /**
- * @file App.h
+ * @file Application.h
  * @author Blixer12
  * @brief This file contains structures and logic pertaining to the
  * overall engine application itself. 
@@ -16,13 +16,15 @@
 #pragma once
 
 #include "Defines.h"
+#include "Systems/FontSystem.h"
+#include "Renderer/CrystalDef.inl"
 
 struct Game;
 
 /**
  * @brief Configuration settings required for application and window initialization.
  */
-typedef struct AppConfig 
+typedef struct ApplicationConfig 
 {
     /** @brief Window starting position on the X axis, if applicable. */
     Int16 StartX;
@@ -38,7 +40,13 @@ typedef struct AppConfig
 
     /** @brief The application name used in windowing, if applicable. */
     char* Name;
-} AppConfig;
+
+    /** @brief Configuration for the font system. */
+    FontSystemConfig FontConfig;
+
+    /** @brief A Vector of render view configurations. */
+    RenderViewConfig* RenderViews;
+} ApplicationConfig;
 
 /**
  * @brief Creates the application, standing up the platform layer and all
@@ -46,13 +54,13 @@ typedef struct AppConfig
  * @param Instance A pointer to the game instance associated with the application
  * @returns True on success; otherwise false.
  */
-FAPI Bool8 AppCreate(struct Game* Instance);
+FAPI Bool8 ApplicationCreate(struct Game* Instance);
 
 /**
  * @brief Starts the main application loop.
  * @returns True on success; otherwise false.
  */
-FAPI Bool8 AppRun();
+FAPI Bool8 ApplicationRun();
 
 /**
  * @brief Obtains the framebuffer size of the application.

@@ -78,7 +78,7 @@ void EventSystemShutdown(void* State);
  * @brief A function pointer typedef which is used for event subscriptions by the subscriber.
  * @param Code The event code to be sent.
  * @param Sender A pointer to the sender of the event. Can be 0.
- * @param ReceiverInst A pointer to the Reciever of the event. Can be 0.
+ * @param ReceiverInst A pointer to the Receiver of the event. Can be 0.
  * @param Data The event context to be passed with the fired event.
  * @returns True if the message should be considered handled, which means that it will not
  * be sent to any other consumers; otherwise false.
@@ -118,19 +118,19 @@ FAPI Bool8 EventFire(UInt16 Code, void* Sender, EventContext Data);
 /** @brief System internal event codes. Application should use codes beyond 255. */
 typedef enum SystemEventCode {
      /** @brief Shuts the application down on the next frame. */
-    EVENT_APP_QUIT     = 0x01,
+    EVENT_APPLICATION_QUIT     = 0x01,
 
     /** @brief Keyboard key pressed.
      * Context usage:
      * UInt16 KeyCode = Data.Data.UInt16[0];
      */
-    EVENT_KEY_DOWN     = 0x02,
+    EVENT_KEY_PRESSED     = 0x02,
     
     /** @brief Keyboard key released.
      * Context usage:
      * UInt16 KeyCode = Data.Data.UInt16[0];
      */
-    EVENT_KEY_UP       = 0x03,
+    EVENT_KEY_RELEASED       = 0x03,
 
 
     /** @brief Mouse button pressed.

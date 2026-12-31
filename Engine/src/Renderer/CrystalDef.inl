@@ -731,6 +731,7 @@ typedef struct RenderViewConfig {
 } RenderViewConfig;
 
 struct RenderViewPacket;
+struct LinearAllocator;
 
 /**
  * @brief A render view instance, responsible for the generation
@@ -786,11 +787,12 @@ typedef struct RenderView {
      * @brief Builds a render view packet using the provided view and meshes.
      *
      * @param Self A pointer to the view to use.
+     * @param FrameAllocator A frame allocator used this frame when building the packet.
      * @param Data Freeform data used to build the packet.
      * @param Packet A pointer to hold the generated packet.
      * @return True on success; otherwise false.
      */
-    Bool8 (*OnBuildPacket)(const struct RenderView* Self, void* Data, struct RenderViewPacket* Packet);
+    Bool8 (*OnBuildPacket)(const struct RenderView* Self, struct LinearAllocator* FrameAllocator, void* Data, struct RenderViewPacket* OutPacket);
 
     /**
      * @brief Destroys the provided render view packet.
@@ -869,8 +871,10 @@ typedef struct PickPacketData {
     struct UIText** Texts;
 } PickPacketData;
 
+struct Skybox;
+
 typedef struct SkyboxPacketData {
-    Skybox* Skybox;
+    struct Skybox* Skybox;
 } SkyboxPacketData;
 
 /**

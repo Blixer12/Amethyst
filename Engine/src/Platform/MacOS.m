@@ -252,7 +252,7 @@ static const NSRange FEmptyRange = { NSNotFound, 0 };
     StatePtr->QuitFlagged = true;
 
     EventContext Data = {0};
-    EventFire(EVENT_APP_QUIT, 0, Data);
+    EventFire(EVENT_APPLICATION_QUIT, 0, Data);
 
     return YES;
 }

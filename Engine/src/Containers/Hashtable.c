@@ -10,6 +10,7 @@ UInt64 HashName(const char* Name, UInt32 ElementCount)
     }
 
     // Multiplier used when generating Hashes! chose because it is prime, and equals 2^7 - 1
+    // TODO: ACTUAL HASH TABLE!!!!
     constexpr UInt64 Multiplier = 127;
 
     unsigned const char* UnsignedString;

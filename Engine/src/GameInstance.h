@@ -11,7 +11,10 @@
 
 #pragma once
 
-#include "Core/App.h"
+#include "Core/Application.h"
+#include "Memory/LinearAllocator.h"
+
+struct RenderPacket;
 
 /**
  * @brief Represents the basic game state in a game.
@@ -19,7 +22,15 @@
  */
 typedef struct Game {
     /** @brief The application configuration. */
-    AppConfig Config;
+    ApplicationConfig AppConfig;
+
+    /**
+     * @brief Function pointer to the game's boot sequence. This should 
+     * fill out the application config with the game's specific requirements.
+     * @param Instance A pointer to the game instance.
+     * @returns True on success; otherwise false.
+     */
+    Bool8 (*Boot)(struct Game* Instance);
 
     /** 
      * @brief Function pointer to game's initialize function. 
@@ -39,10 +50,11 @@ typedef struct Game {
     /** 
      * @brief Function pointer to game's render function. 
      * @param Instance A pointer to the game instance.
+     * @param Packet A pointer to the packet to be populated by the game.
      * @param DeltaTime The time in seconds since the last frame.
      * @returns True on success; otherwise false.
      * */
-    Bool8 (*Render)(struct Game* Instance, Float32 DeltaTime);
+    Bool8 (*Render)(struct Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime);
 
      /** 
      * @brief Function pointer to handle resizes, if applicable. 
@@ -52,6 +64,12 @@ typedef struct Game {
      * */
     void (*OnResize)(struct Game* Instance, UInt32 Width, UInt32 Height);
 
+    /**
+     * @brief Shuts down the game, prompting release of resources.
+     * @param Instance A pointer to the game instance.
+     */
+    void (*Shutdown)(struct Game* Instance);
+
     /** @brief Game-specific game state. Created and managed by the game. */
     void* State;
 
@@ -59,5 +77,11 @@ typedef struct Game {
     UInt64 StateMemoryRequirement;
 
     /** @brief A block of memory to hold the application state. Created and managed by the engine. */
-    void* AppState;
+    void* ApplicationState;
+
+    /** 
+     * @brief An allocator used for allocations needing to be made every frame. Contents are wiped
+     * at the beginning of the frame.
+     */
+    LinearAllocator FrameAllocator;
 } Game;

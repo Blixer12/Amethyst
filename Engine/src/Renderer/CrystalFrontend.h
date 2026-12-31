@@ -339,12 +339,12 @@ Texture* CrystalDepthAttachmentGet(UInt8 Index);
 /**
  * @brief Returns the current window attachment index.
  */
-UInt8 CrystalWindowAttachmentIndexGet();
+FAPI UInt8 CrystalWindowAttachmentIndexGet();
 
 /**
  * @brief Returns the number of attachments required for window-based render targets.
  */
-UInt8 CrystalWindowAttachmentCountGet();
+FAPI UInt8 CrystalWindowAttachmentCountGet();
 
 
 /**

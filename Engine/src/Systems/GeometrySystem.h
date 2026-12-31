@@ -80,7 +80,7 @@ void GeometrySystemShutdown(void* State);
  * @param IS The geometry identifier to acquire by.
  * @return A pointer to the acquired geometry or nullptr if failed.
  */
-Geometry* GeometrySystemAcquireByID(UInt32 ID);
+FAPI Geometry* GeometrySystemAcquireByID(UInt32 ID);
 
 /**
  * @brief Registers and acquires a new geometry using the given config.
@@ -89,35 +89,35 @@ Geometry* GeometrySystemAcquireByID(UInt32 ID);
  * @param AutoRelease Indicates if the acquired geometry should be unloaded when its reference count reaches 0.
  * @return A pointer to the acquired geometry or nullptr if failed. 
  */
-Geometry* GeometrySystemAcquireFromConfig(GeometryConfig Config, Bool8 AutoRelease);
+FAPI Geometry* GeometrySystemAcquireFromConfig(GeometryConfig Config, Bool8 AutoRelease);
 
 /**
  * @brief Frees resources held by the provided configuration.
  *
  * @param Config A pointer to the configuration to be disposed.
  */
-void GeometrySystemConfigDispose(GeometryConfig* Config);
+FAPI void GeometrySystemConfigDispose(GeometryConfig* Config);
 
 /**
  * @brief Releases a reference to the provided geometry.
  * 
  * @param Geometry The geometry to be released.
  */
-void GeometrySystemRelease (Geometry* Geometry);
+FAPI void GeometrySystemRelease(Geometry* Geometry);
 
 /**
  * @brief Obtains a pointer to the default geometry.
  * 
  * @return A pointer to the default geometry. 
  */
-Geometry* GeometrySystemGetDefault();
+FAPI Geometry* GeometrySystemGetDefault();
 
 /**
  * @brief Obtains a pointer to the default geometry.
  * 
  * @return A pointer to the default geometry. 
  */
-Geometry* GeometrySystemGetDefault2D();
+FAPI Geometry* GeometrySystemGetDefault2D();
 
 /**
  * @brief Generates configuration for plane geometries given the provided parameters.
@@ -134,7 +134,7 @@ Geometry* GeometrySystemGetDefault2D();
  * @param MaterialName The name of the material to be used.
  * @return A geometry configuration which can then be fed into geometry_system_acquire_from_config().
  */
-GeometryConfig GeometrySystemGeneratePlaneConfig(Float32 Width, Float32 Height, UInt32 XSegmentCount, UInt32 YSegmentCount, Float32 TileX, Float32 TileY, const char* Name, const char* MaterialName);
+FAPI GeometryConfig GeometrySystemGeneratePlaneConfig(Float32 Width, Float32 Height, UInt32 XSegmentCount, UInt32 YSegmentCount, Float32 TileX, Float32 TileY, const char* Name, const char* MaterialName);
 
 /**
  * @brief 
@@ -148,4 +148,4 @@ GeometryConfig GeometrySystemGeneratePlaneConfig(Float32 Width, Float32 Height, 
  * @param MaterialName 
  * @return GeometryConfig 
  */
-GeometryConfig GeometrySystemGenerateCubeConfig(Float32 Width, Float32 Height, Float32 Depth, Float32 TileX, Float32 TileY, const char* Name, const char* MaterialName);
+FAPI GeometryConfig GeometrySystemGenerateCubeConfig(Float32 Width, Float32 Height, Float32 Depth, Float32 TileX, Float32 TileY, const char* Name, const char* MaterialName);

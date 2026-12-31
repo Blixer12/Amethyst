@@ -46,7 +46,7 @@ void RenderViewSystemShutdown(void* State);
  * @param Config A constant pointer to the view configuration.
  * @return True on success; otherwise false.
  */
-Bool8 RenderViewSystemCreate(const RenderViewConfig* Config);
+FAPI Bool8 RenderViewSystemCreate(const RenderViewConfig* Config);
 
 /**
  * @brief Called when the owner of this view (i.e. the window) is resized.
@@ -54,7 +54,7 @@ Bool8 RenderViewSystemCreate(const RenderViewConfig* Config);
  * @param Width The new width in pixels.
  * @param Height The new height in pixels.
  */
-void RenderViewSystemOnWindowResize(UInt32 Width, UInt32 Height);
+FAPI void RenderViewSystemOnWindowResize(UInt32 Width, UInt32 Height);
 
 /**
  * @brief Obtains a pointer to a view with the given name.
@@ -62,17 +62,18 @@ void RenderViewSystemOnWindowResize(UInt32 Width, UInt32 Height);
  * @param Name The name of the view.
  * @return A pointer to a view if found; otherwise 0.
  */
-RenderView* RenderViewSystemGet(const char* Name);
+FAPI RenderView* RenderViewSystemGet(const char* Name);
 
 /**
  * @brief Builds a render view packet using the provided view and meshes.
  *
  * @param View A pointer to the view to use.
+ * @param FrameAllocator An allocator used this frame to build a packet.
  * @param Data Freeform data used to build the packet.
  * @param Packet A pointer to hold the generated packet.
  * @return True on success; otherwise false.
  */
-Bool8 RenderViewSystemBuildPacket(const RenderView* View, void* Data, struct RenderViewPacket* Packet);
+FAPI Bool8 RenderViewSystemBuildPacket(const RenderView* View, struct LinearAllocator* FrameAllocator, void* Data, struct RenderViewPacket* Packet);
 
 /**
  * @brief Uses the given view and packet to render the contents therein.
@@ -83,6 +84,6 @@ Bool8 RenderViewSystemBuildPacket(const RenderView* View, void* Data, struct Ren
  * @param RenderTargetIndex The current render target index for renderers that use multiple render targets at once (i.e. Vulkan).
  * @return True on success; otherwise false.
  */
-Bool8 RenderViewSystemOnRender(const RenderView* View, const RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex);
+FAPI Bool8 RenderViewSystemOnRender(const RenderView* View, const RenderViewPacket* Packet, UInt64 FrameNumber, UInt64 RenderTargetIndex);
 
-void RenderViewSystemRegenerateRenderTargets(RenderView* View);
+FAPI void RenderViewSystemRegenerateRenderTargets(RenderView* View);

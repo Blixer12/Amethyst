@@ -67,6 +67,7 @@ static MaterialSystemState* StatePtr = 0;
 Bool8 CreateDefaultMaterial(MaterialSystemState* State);
 Bool8 LoadMaterial(MaterialConfig Config, Material* M);
 void DestroyMaterial(Material* M);
+void CacheBuiltinShaderLocations(MaterialSystemState* State, const char* ShaderName, Shader* ShaderPtr);
 
 Bool8 MaterialSystemInitialize(UInt64* MemoryRequirement, void* State, MaterialSystemConfig Config)
 {
@@ -139,6 +140,16 @@ Bool8 MaterialSystemInitialize(UInt64* MemoryRequirement, void* State, MaterialS
     {
         FLFATAL("Failed to create default material, Application cannot run!");
         return false;
+    }
+
+    Shader* MaterialShader = ShaderSystemGet("Shader.Builtin.Material");
+    if (MaterialShader) {
+        CacheBuiltinShaderLocations(StatePtr, "Shader.Builtin.Material", MaterialShader);
+    }
+
+    Shader* UIShader = ShaderSystemGet("Shader.Builtin.UI");
+    if (UIShader) {
+        CacheBuiltinShaderLocations(StatePtr, "Shader.Builtin.UI", UIShader);
     }
 
     return true;
@@ -230,29 +241,7 @@ Material* MaterialSystemAcquireFromConfig(MaterialConfig Config)
             }
 
             // Get the uniform indices.
-            Shader* ShaderPtr = ShaderSystemGetByID(M->ShaderID);
-            // Save off the locations for known types for quick lookups.
-            if (StatePtr->MaterialShaderID == InvalidID && StringsEqual(Config.ShaderName, "Shader.Builtin.Material")) {
-                StatePtr->MaterialShaderID = ShaderPtr->ID;
-                StatePtr->MaterialLocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
-                StatePtr->MaterialLocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
-                StatePtr->MaterialLocations.AmbientColor = ShaderSystemUniformIndex(ShaderPtr, "AmbientColor");
-                StatePtr->MaterialLocations.ViewPosition = ShaderSystemUniformIndex(ShaderPtr, "ViewPosition");
-                StatePtr->MaterialLocations.DiffuseColor = ShaderSystemUniformIndex(ShaderPtr, "DiffuseColor");
-                StatePtr->MaterialLocations.DiffuseTexture = ShaderSystemUniformIndex(ShaderPtr, "DiffuseTexture");
-                StatePtr->MaterialLocations.SpecularTexture = ShaderSystemUniformIndex(ShaderPtr, "SpecularTexture");
-                StatePtr->MaterialLocations.NormalTexture = ShaderSystemUniformIndex(ShaderPtr, "NormalTexture");
-                StatePtr->MaterialLocations.Shininess = ShaderSystemUniformIndex(ShaderPtr, "Shininess");
-                StatePtr->MaterialLocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
-                StatePtr->MaterialLocations.RenderMode = ShaderSystemUniformIndex(ShaderPtr, "RenderMode");
-            } else if (StatePtr->UIShaderID == InvalidID && StringsEqual(Config.ShaderName, "Shader.Builtin.UI")) {
-                StatePtr->UIShaderID = ShaderPtr->ID;
-                StatePtr->UILocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
-                StatePtr->UILocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
-                StatePtr->UILocations.DiffuseColor = ShaderSystemUniformIndex(ShaderPtr, "DiffuseColor");
-                StatePtr->UILocations.DiffuseTexture = ShaderSystemUniformIndex(ShaderPtr, "DiffuseTexture");
-                StatePtr->UILocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
-            }
+            CacheBuiltinShaderLocations(StatePtr, Config.ShaderName, ShaderSystemGetByID(M->ShaderID));
 
             if (M->Generation == InvalidID) {
                 M->Generation = 0;
@@ -568,4 +557,32 @@ Bool8 CreateDefaultMaterial(MaterialSystemState* State)
     State->DefaultMaterial.ShaderID = Shader->ID;
 
     return true;
+}
+
+void CacheBuiltinShaderLocations(MaterialSystemState* State, const char* ShaderName, Shader* ShaderPtr) {
+    if (!State || !ShaderPtr || ShaderPtr->ID == InvalidID) {
+        return;
+    }
+
+    if (State->MaterialShaderID == InvalidID && StringsEqual(ShaderName, "Shader.Builtin.Material")) {
+        State->MaterialShaderID = ShaderPtr->ID;
+        State->MaterialLocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
+        State->MaterialLocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
+        State->MaterialLocations.AmbientColor = ShaderSystemUniformIndex(ShaderPtr, "AmbientColor");
+        State->MaterialLocations.ViewPosition = ShaderSystemUniformIndex(ShaderPtr, "ViewPosition");
+        State->MaterialLocations.DiffuseColor = ShaderSystemUniformIndex(ShaderPtr, "DiffuseColor");
+        State->MaterialLocations.DiffuseTexture = ShaderSystemUniformIndex(ShaderPtr, "DiffuseTexture");
+        State->MaterialLocations.SpecularTexture = ShaderSystemUniformIndex(ShaderPtr, "SpecularTexture");
+        State->MaterialLocations.NormalTexture = ShaderSystemUniformIndex(ShaderPtr, "NormalTexture");
+        State->MaterialLocations.Shininess = ShaderSystemUniformIndex(ShaderPtr, "Shininess");
+        State->MaterialLocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
+        State->MaterialLocations.RenderMode = ShaderSystemUniformIndex(ShaderPtr, "RenderMode");
+    } else if (State->UIShaderID == InvalidID && StringsEqual(ShaderName, "Shader.Builtin.UI")) {
+        State->UIShaderID = ShaderPtr->ID;
+        State->UILocations.Projection = ShaderSystemUniformIndex(ShaderPtr, "Projection");
+        State->UILocations.View = ShaderSystemUniformIndex(ShaderPtr, "View");
+        State->UILocations.DiffuseColor = ShaderSystemUniformIndex(ShaderPtr, "DiffuseColor");
+        State->UILocations.DiffuseTexture = ShaderSystemUniformIndex(ShaderPtr, "DiffuseTexture");
+        State->UILocations.Model = ShaderSystemUniformIndex(ShaderPtr, "Model");
+    }
 }

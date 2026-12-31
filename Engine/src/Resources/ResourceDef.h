@@ -374,14 +374,6 @@ typedef struct Mesh {
     Transform Transform;
 } Mesh;
 
-typedef struct Skybox {
-    TextureMap CubeMap;
-    Geometry* Geometry;
-    UInt32 InstanceID;
-    /** @brief Synced to the renderer's current frame number when the material has been applied that frame. */
-    UInt64 RenderFrameNumber;
-} Skybox;
-
 // --------
 //  Shader
 // --------

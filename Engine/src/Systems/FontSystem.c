@@ -308,7 +308,6 @@ Bool8 FontSystemLoadBitmapFont(BitmapFontConfig* Config) {
 }
 
 Bool8 FontSystemAcquire(const char* FontName, UInt16 FontSize, struct UIText* Text) {
-    (void)FontSize;
     if (Text->Type == UI_TEXT_TYPE_BITMAP) {
         UInt16 ID = InvalidIDUInt16;
         if (!HashtableGet(&StatePtr->BitmapFontLookup, FontName, &ID)) {

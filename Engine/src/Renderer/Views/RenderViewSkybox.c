@@ -5,6 +5,7 @@
 #include "Core/Event.h"
 #include "Math/FMath.h"
 #include "Math/Transform.h"
+#include "Resources/Skybox.h"
 #include "Containers/Vector.h"
 #include "Systems/ResourceSystem.h"
 #include "Systems/MaterialSystem.h"
@@ -121,8 +122,9 @@ void RenderViewSkyboxOnResize(struct RenderView* Self, UInt32 Width, UInt32 Heig
     }
 }
 
-Bool8 RenderViewSkyboxOnBuildPacket(const struct RenderView* Self, void* Data, struct RenderViewPacket* Packet) {
-    if (!Self || !Data || !Packet) {
+Bool8 RenderViewSkyboxOnBuildPacket(const struct RenderView* Self, struct LinearAllocator* FrameAllocator, void* Data, struct RenderViewPacket* OutPacket) {
+    (void)FrameAllocator;
+    if (!Self || !Data || !OutPacket) {
         FLWARN("RenderViewSkyboxOnBuildPacket requires valid pointer to view, packet, and data.");
         return false;
     }
@@ -130,15 +132,15 @@ Bool8 RenderViewSkyboxOnBuildPacket(const struct RenderView* Self, void* Data, s
     SkyboxPacketData* SkyboxData = (SkyboxPacketData*)Data;
     RenderViewSkyboxInternalData* InternalData = (RenderViewSkyboxInternalData*)Self->InternalData;
 
-    Packet->View = Self;
+    OutPacket->View = Self;
 
     // Set matrices, etc.
-    Packet->ProjectionMatrix = InternalData->ProjectionMatrix;
-    Packet->ViewMatrix = CameraViewGet(InternalData->WorldCamera);
-    Packet->ViewPosition = CameraPositionGet(InternalData->WorldCamera);
+    OutPacket->ProjectionMatrix = InternalData->ProjectionMatrix;
+    OutPacket->ViewMatrix = CameraViewGet(InternalData->WorldCamera);
+    OutPacket->ViewPosition = CameraPositionGet(InternalData->WorldCamera);
 
     // Just set the extended data to the skybox data
-    Packet->ExtendedData = SkyboxData;
+    OutPacket->ExtendedData = SkyboxData;
     return true;
 }
 

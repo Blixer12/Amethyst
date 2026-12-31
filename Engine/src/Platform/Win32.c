@@ -453,7 +453,7 @@ LRESULT CALLBACK Win32ProcessMessage(HWND HWindow, UInt32 Message, WPARAM WordPa
 
             case WM_CLOSE:
                 EventContext Data = {0};
-                EventFire(EVENT_APP_QUIT, 0, Data);
+                EventFire(EVENT_APPLICATION_QUIT, 0, Data);
                 return true;
 
             case WM_DESTROY:

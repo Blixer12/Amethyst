@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "Core/App.h"
+#include "Core/Application.h"
 #include "Core/Logger.h"
 #include "GameInstance.h"
 
@@ -44,14 +44,14 @@ if (!CreateGame(&Instance))
      return -2;
  }
 
-if (!AppCreate(&Instance))
+if (!ApplicationCreate(&Instance))
 {
     FLFATAL("Application failed to create!");
     return -3;
 }
 
 // Begins the Game Loop
-if (!AppRun())
+if (!ApplicationRun())
 {
     FLWARN("The Application did not shutdown properly!");
     return -4;

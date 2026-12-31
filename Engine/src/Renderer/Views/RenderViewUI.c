@@ -5,7 +5,9 @@
 #include "Core/Event.h"
 #include "Math/FMath.h"
 #include "Math/Transform.h"
+#include "Memory/LinearAllocator.h"
 #include "Containers/Vector.h"
+#include "Renderer/CrystalDef.inl"
 #include "Systems/ResourceSystem.h"
 #include "Systems/MaterialSystem.h"
 #include "Systems/ShaderSystem.h"
@@ -115,8 +117,8 @@ void RenderViewUIOnResize(struct RenderView* Self, UInt32 Width, UInt32 Height) 
     }
 }
 
-Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, void* Data, struct RenderViewPacket* Packet) {
-    if (!Self || !Data || !Packet) {
+Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, struct LinearAllocator* FrameAllocator, void* Data, struct RenderViewPacket* OutPacket) {
+    if (!Self || !Data || !OutPacket) {
         FLWARN("RenderViewUIOnBuildPacket requires valid pointer to view, packet, and data.");
         return false;
     }
@@ -125,15 +127,16 @@ Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, void* Data, struc
     RenderViewUIInternalData* InternalData = (RenderViewUIInternalData*)Self->InternalData;
 
     // TODO: This needs to stop, prob should get somewhere else
-    Packet->Geometries = VectorCreate(GeometryRenderData);
-    Packet->View = Self;
+    OutPacket->Geometries = VectorCreate(GeometryRenderData);
+    OutPacket->View = Self;
 
     // Set matrices, etc.
-    Packet->ProjectionMatrix = InternalData->ProjectionMatrix;
-    Packet->ViewMatrix = InternalData->ViewMatrix;
+    OutPacket->ProjectionMatrix = InternalData->ProjectionMatrix;
+    OutPacket->ViewMatrix = InternalData->ViewMatrix;
 
     // TODO: temp set extended data to the test text objects for now.
-    Packet->ExtendedData = Data;
+    OutPacket->ExtendedData = LinearAllocatorAllocate(FrameAllocator, sizeof(UIPacketData));
+    FMCopyMemory(OutPacket->ExtendedData, PacketData, sizeof(UIPacketData));
 
     // Obtain all geometries from the current scene.
     // Iterate all meshes and add them to the packet's geometries collection
@@ -143,8 +146,8 @@ Bool8 RenderViewUIOnBuildPacket(const struct RenderView* Self, void* Data, struc
             GeometryRenderData RenderData;
             RenderData.Geometry = MeshPtr->Geometries[j];
             RenderData.Model = TransformGetWorld(&MeshPtr->Transform);
-            VectorAppend(Packet->Geometries, RenderData);
-            Packet->GeometryCount++;
+            VectorAppend(OutPacket->Geometries, RenderData);
+            OutPacket->GeometryCount++;
         }
     }
 

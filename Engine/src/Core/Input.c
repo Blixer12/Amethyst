@@ -69,7 +69,7 @@ void InputProcessKey(Keys Key, Bool8 Pressed)
         // Fire off an event for immediate processing.
         EventContext Context;
         Context.Data.UInt16[0] = Key;
-        EventFire(Pressed ? EVENT_KEY_DOWN : EVENT_KEY_UP, 0, Context);
+        EventFire(Pressed ? EVENT_KEY_PRESSED : EVENT_KEY_RELEASED, 0, Context);
     }
 }
 

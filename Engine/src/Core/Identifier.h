@@ -22,7 +22,7 @@
  * @param Owner The owner of the identifier.
  * @return The new identifier.
  */
-UInt32 IdentifierAcquireNewID(void* Owner);
+FAPI UInt32 IdentifierAcquireNewID(void* Owner);
 
 /**
  * @brief Releases the given identifier, which can then be used
@@ -30,4 +30,4 @@ UInt32 IdentifierAcquireNewID(void* Owner);
  *
  * @param ID The identifier to be released.
  */
-void IdentifierReleaseID(UInt32 ID);
+FAPI void IdentifierReleaseID(UInt32 ID);

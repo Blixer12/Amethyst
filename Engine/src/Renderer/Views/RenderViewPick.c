@@ -7,6 +7,7 @@
 #include "Core/UUID.h"
 #include "Math/FMath.h"
 #include "Math/Transform.h"
+#include "Memory/LinearAllocator.h"
 #include "Containers/Vector.h"
 #include "Systems/ResourceSystem.h"
 #include "Systems/ShaderSystem.h"
@@ -45,9 +46,9 @@ typedef struct RenderViewPickInternalData {
     // UInt32 RenderMode;
 } RenderViewPickInternalData;
 
-Bool8 OnMouseMoved(UInt16 Code, void* Sender, void* RecieverInst, EventContext EventData) {
+Bool8 OnMouseMoved(UInt16 Code, void* Sender, void* ReceiverInst, EventContext EventData) {
     if (Code == EVENT_MOUSE_MOVED) {
-        RenderView* Self = (RenderView*)RecieverInst;
+        RenderView* Self = (RenderView*)ReceiverInst;
         RenderViewPickInternalData* Data = (RenderViewPickInternalData*)Self->InternalData;
 
         // Update position and regenerate the projection matrix.
@@ -244,7 +245,7 @@ void RenderViewPickOnResize(struct RenderView* Self, UInt32 Width, UInt32 Height
     }
 }
 
-Bool8 RenderViewPickOnBuildPacket(const struct RenderView* Self, void* Data, struct RenderViewPacket* OutPacket) {
+Bool8 RenderViewPickOnBuildPacket(const struct RenderView* Self, struct LinearAllocator* FrameAllocator, void* Data, struct RenderViewPacket* OutPacket) {
     if (!Self || !Data || !OutPacket) {
         FLWARN("RenderViewPickOnBuildPacket requires valid pointer to view, packet, and data.");
         return false;
@@ -263,7 +264,7 @@ Bool8 RenderViewPickOnBuildPacket(const struct RenderView* Self, void* Data, str
     // Set the pick packet data to extended data.
     PacketData->WorldGeometryCount = 0;
     PacketData->UIGeometryCount = 0;
-    OutPacket->ExtendedData = Data;
+    OutPacket->ExtendedData = LinearAllocatorAllocate(FrameAllocator, sizeof(PickPacketData));
 
     Int32 HighestInstanceID = 0;
     // Iterate all meshes in world data.
@@ -319,6 +320,9 @@ Bool8 RenderViewPickOnBuildPacket(const struct RenderView* Self, void* Data, str
             AcquireShaderInstances(Self);
         }
     }
+
+    // Copy over the packet data.
+    FMCopyMemory(OutPacket->ExtendedData, PacketData, sizeof(PickPacketData));
 
     return true;
 }

@@ -212,9 +212,9 @@ RenderView* RenderViewSystemGet(const char* Name) {
     return nullptr;
 }
 
-Bool8 RenderViewSystemBuildPacket(const RenderView* View, void* Data, struct RenderViewPacket* Packet) {
+Bool8 RenderViewSystemBuildPacket(const RenderView* View, struct LinearAllocator* FrameAllocator, void* Data, struct RenderViewPacket* Packet) {
     if (View && Packet) {
-        return View->OnBuildPacket(View, Data, Packet);
+        return View->OnBuildPacket(View, FrameAllocator, Data, Packet);
     }
 
     FLERROR("RenderViewSystemBuildPacket requires valid pointers to a view and a packet.");
