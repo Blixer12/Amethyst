@@ -67,10 +67,12 @@ Hopefully these features will be in place
 * UI System
 * Events
 * Standard input
+* OpenXR Support
 
 ## Goal
 I want to be able to make games, and more than games
 With this engine, i might even do other cool things!
+I also hope to make this engine reach Unity 5 Quality and to more
 
 ## Other projects
 I Do want to make an Operating System (calling it Quartz)
