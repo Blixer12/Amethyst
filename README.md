@@ -88,4 +88,6 @@ linux function.
 > **Note:** Although this project is very similar to the Kohi codebase right now, I am actively building on top of it to make Fractal Engine my own! 
 > The Kohi %Game Engine series is a fantastic resource if you want to learn how to build an engine from scratch. Like how i am!
 
-Check out the [Kohi Game Engine Series on YouTube](https://www.youtube.com/playlist?list=PLv8Ddw9K0JPg1BEO-RS-0MYs423cvLVtj) by Travis Vroman, and don't be afraid to ask me for help, because hopefully i will be the master at codding a game engine!
+Check out the [Kohi Game Engine Series on YouTube](https://www.youtube.com/playlist?list=PLv8Ddw9K0JPg1BEO-RS-0MYs423cvLVtj) by Travis Vroman, and don't be afraid to ask me for help, because hopefully i will be the master at coding a game engine!
+
+Happy new years
