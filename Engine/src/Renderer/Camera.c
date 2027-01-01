@@ -64,7 +64,7 @@ Mat4 CameraViewGet(Camera* CameraPtr) {
 Vec3 CameraForward(Camera* CameraPtr) {
     if (CameraPtr) {
         Mat4 View = CameraViewGet(CameraPtr);
-        return Mat4Forward(&View);
+        return Mat4Forward(View);
     }
     return Vec3Zero();
 }
@@ -72,7 +72,7 @@ Vec3 CameraForward(Camera* CameraPtr) {
 Vec3 CameraBackward(Camera* CameraPtr) {
     if (CameraPtr) {
         Mat4 View = CameraViewGet(CameraPtr);
-        return Mat4Backward(&View);
+        return Mat4Backward(View);
     }
     return Vec3Zero();
 }
@@ -80,7 +80,7 @@ Vec3 CameraBackward(Camera* CameraPtr) {
 Vec3 CameraLeft(Camera* CameraPtr) {
     if (CameraPtr) {
         Mat4 View = CameraViewGet(CameraPtr);
-        return Mat4Left(&View);
+        return Mat4Left(View);
     }
     return Vec3Zero();
 }
@@ -88,7 +88,23 @@ Vec3 CameraLeft(Camera* CameraPtr) {
 Vec3 CameraRight(Camera* CameraPtr) {
     if (CameraPtr) {
         Mat4 View = CameraViewGet(CameraPtr);
-        return Mat4Right(&View);
+        return Mat4Right(View);
+    }
+    return Vec3Zero();
+}
+
+Vec3 CameraUp(Camera* CameraPtr) {
+    if (CameraPtr) {
+        Mat4 View = CameraViewGet(CameraPtr);
+        return Mat4Up(View);
+    }
+    return Vec3Zero();
+}
+
+Vec3 CameraDown(Camera* CameraPtr) {
+    if (CameraPtr) {
+        Mat4 View = CameraViewGet(CameraPtr);
+        return Mat4Down(View);
     }
     return Vec3Zero();
 }

@@ -254,3 +254,13 @@ typedef struct Transform {
     /** @brief A pointer to a parent transform if one is assigned. Can also be null. */
     struct Transform* Parent;
 } Transform;
+
+typedef struct Plane3D {
+    Vec3 Normal;
+    Float32 Distance;
+} Plane3D;
+
+typedef struct Frustum {
+    // Top, bottom, right, left, far, near
+    Plane3D Sides[6];
+} Frustum;

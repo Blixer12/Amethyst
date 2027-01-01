@@ -200,48 +200,48 @@ Bool8 GameInitialize(Game* Instance) {
 
     UInt8 MeshCount = 0;
 
-    // // Load up a cube configuration, and load geometry from it.
-    // Mesh* CubeMesh = &State->Meshes[MeshCount];
-    // CubeMesh->GeometryCount = 1;
-    // CubeMesh->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh->GeometryCount, MEMORY_TAG_ARRAY);
-    // GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "DefaultMaterial");
-    // CubeMesh->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
-    // CubeMesh->Transform = TransformCreate();
-    // MeshCount++;
-    // CubeMesh->Generation = 0;
-    // CubeMesh->UniqueID = IdentifierAcquireNewID(CubeMesh);
-    // // Clean up the allocations for the geometry config.
-    // GeometrySystemConfigDispose(&GConfig);
+    // Load up a cube configuration, and load geometry from it.
+    Mesh* CubeMesh = &State->Meshes[MeshCount];
+    CubeMesh->GeometryCount = 1;
+    CubeMesh->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh->GeometryCount, MEMORY_TAG_ARRAY);
+    GeometryConfig GConfig = GeometrySystemGenerateCubeConfig(10.0f, 10.0f, 10.0f, 1.0f, 1.0f, "Test Cube", "DefaultMaterial");
+    CubeMesh->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
+    CubeMesh->Transform = TransformCreate();
+    MeshCount++;
+    CubeMesh->Generation = 0;
+    CubeMesh->UniqueID = IdentifierAcquireNewID(CubeMesh);
+    // Clean up the allocations for the geometry config.
+    GeometrySystemConfigDispose(&GConfig);
 
-    // // A second cube
-    // Mesh* CubeMesh2 = &State->Meshes[MeshCount];
-    // CubeMesh2->GeometryCount = 1;
-    // CubeMesh2->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh2->GeometryCount, MEMORY_TAG_ARRAY);
-    // GConfig = GeometrySystemGenerateCubeConfig(5.0f, 5.0f, 5.0f, 1.0f, 1.0f, "Test Cube 2", "DefaultMaterial");
-    // CubeMesh2->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
-    // CubeMesh2->Transform = TransformFromPosition((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f});
-    // // Set the first cube as the parent to the second.
-    // TransformSetParent(&CubeMesh2->Transform, &CubeMesh->Transform);
-    // CubeMesh2->Generation = 0;
-    // MeshCount++;
-    // CubeMesh2->UniqueID = IdentifierAcquireNewID(CubeMesh2);
-    // // Clean up the allocations for the geometry config.
-    // GeometrySystemConfigDispose(&GConfig);
+    // A second cube
+    Mesh* CubeMesh2 = &State->Meshes[MeshCount];
+    CubeMesh2->GeometryCount = 1;
+    CubeMesh2->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh2->GeometryCount, MEMORY_TAG_ARRAY);
+    GConfig = GeometrySystemGenerateCubeConfig(5.0f, 5.0f, 5.0f, 1.0f, 1.0f, "Test Cube 2", "DefaultMaterial");
+    CubeMesh2->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
+    CubeMesh2->Transform = TransformFromPosition((Vec3){.x = 10.0f, .y = 0.0f, .z = 1.0f});
+    // Set the first cube as the parent to the second.
+    TransformSetParent(&CubeMesh2->Transform, &CubeMesh->Transform);
+    CubeMesh2->Generation = 0;
+    MeshCount++;
+    CubeMesh2->UniqueID = IdentifierAcquireNewID(CubeMesh2);
+    // Clean up the allocations for the geometry config.
+    GeometrySystemConfigDispose(&GConfig);
 
-    // // A third cube!
-    // Mesh* CubeMesh3 = &State->Meshes[MeshCount];
-    // CubeMesh3->GeometryCount = 1;
-    // CubeMesh3->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh3->GeometryCount, MEMORY_TAG_ARRAY);
-    // GConfig = GeometrySystemGenerateCubeConfig(2.0f, 2.0f, 2.0f, 1.0f, 1.0f, "Test Cube 3", "DefaultMaterial");
-    // CubeMesh3->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
-    // CubeMesh3->Transform = TransformFromPosition((Vec3){.x = 5.0f, .y = 0.0f, .z = 1.0f});
-    // // Set the first cube as the parent to the second.
-    // TransformSetParent(&CubeMesh3->Transform, &CubeMesh2->Transform);
-    // MeshCount++;
-    // CubeMesh3->Generation = 0;
-    // CubeMesh3->UniqueID = IdentifierAcquireNewID(CubeMesh3);
-    // // Clean up the allocations for the geometry config.
-    // GeometrySystemConfigDispose(&GConfig);
+    // A third cube!
+    Mesh* CubeMesh3 = &State->Meshes[MeshCount];
+    CubeMesh3->GeometryCount = 1;
+    CubeMesh3->Geometries = FMAllocate(sizeof(Mesh*) * CubeMesh3->GeometryCount, MEMORY_TAG_ARRAY);
+    GConfig = GeometrySystemGenerateCubeConfig(2.0f, 2.0f, 2.0f, 1.0f, 1.0f, "Test Cube 3", "DefaultMaterial");
+    CubeMesh3->Geometries[0] = GeometrySystemAcquireFromConfig(GConfig, true);
+    CubeMesh3->Transform = TransformFromPosition((Vec3){.x = 5.0f, .y = 0.0f, .z = 1.0f});
+    // Set the first cube as the parent to the second.
+    TransformSetParent(&CubeMesh3->Transform, &CubeMesh2->Transform);
+    MeshCount++;
+    CubeMesh3->Generation = 0;
+    CubeMesh3->UniqueID = IdentifierAcquireNewID(CubeMesh3);
+    // Clean up the allocations for the geometry config.
+    GeometrySystemConfigDispose(&GConfig);
 
     State->CarMesh = &State->Meshes[MeshCount];
     State->CarMesh->UniqueID = IdentifierAcquireNewID(State->CarMesh);
@@ -316,6 +316,8 @@ Bool8 GameInitialize(Game* Instance) {
     EventRegister(EVENT_KEY_PRESSED, Instance, GameOnKey);
     EventRegister(EVENT_KEY_RELEASED, Instance, GameOnKey);
 
+    FMZeroMemory(&Instance->FrameData, sizeof(GameFrameData));
+
     return true;
 }
 
@@ -347,8 +349,18 @@ static Float32 WrapDegrees180(Float32 Degrees) {
 }
 
 Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
+    // Ensure this is cleaned up to avoid leaking memory.
+    // TODO: Need a version of this that uses the frame allocator.
+    if (Instance->FrameData.WorldGeometries) {
+        VectorDestroy(Instance->FrameData.WorldGeometries);
+        Instance->FrameData.WorldGeometries = 0;
+    }
+
     // Reset the frame allocator
     LinearAllocatorFreeAll(&Instance->FrameAllocator);
+
+    // Clear frame data
+    FMZeroMemory(&Instance->FrameData, sizeof(GameFrameData));
 
     static UInt64 AllocationCount = 0;
     UInt64 PreviousAllocationCount = AllocationCount;
@@ -447,15 +459,15 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
     }
     // TODO: end temp
 
-    // // Perform a small rotation on the first mesh.
-    // Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
-    // TransformRotate(&State->Meshes[0].Transform, Rotation);
+    // Perform a small rotation on the first mesh.
+    Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
+    TransformRotate(&State->Meshes[0].Transform, Rotation);
 
-    // // Perform a similar rotation on the second mesh, if it exists.
-    // TransformRotate(&State->Meshes[1].Transform, Rotation);
+    // Perform a similar rotation on the second mesh, if it exists.
+    TransformRotate(&State->Meshes[1].Transform, Rotation);
 
-    // // Perform a similar rotation on the third mesh, if it exists.
-    // TransformRotate(&State->Meshes[2].Transform, Rotation);
+    // Perform a similar rotation on the third mesh, if it exists.
+    TransformRotate(&State->Meshes[2].Transform, Rotation);
 
     // Update the bitmap text with camera position. NOTE: just using the default camera for now.
     Camera* WorldCamera = CameraSystemGetDefault();
@@ -475,13 +487,86 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
     Float64 FPS, FrameTime;
     MetricsFrame(&FPS, &FrameTime);
 
+    // Update the frustum
+    Vec3 Forward = CameraForward(State->WorldCamera);
+    Vec3 Right = CameraRight(State->WorldCamera);
+    Vec3 Up = CameraUp(State->WorldCamera);
+    // TODO: get camera fov, aspect, etc.
+    State->CameraFrustum = FrustumCreate(&State->WorldCamera->Position, &Forward, &Right, &Up, (Float32)State->Width / State->Height, DegreesToRadians(70.0f), 0.001f, 1000.0f);
+
+    // NOTE: starting at a reasonable default to avoid too many reallocs.
+    Instance->FrameData.WorldGeometries = VectorReserve(GeometryRenderData, 512);
+    UInt32 DrawCount = 0;
+    for (UInt32 i = 0; i < 10; i++) {
+        Mesh* MeshPtr = &State->Meshes[i];
+        if (MeshPtr->Generation != InvalidIDUInt8) {
+            Mat4 Model = TransformGetWorld(&MeshPtr->Transform);
+
+            for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
+                Geometry* GeometryPtr = MeshPtr->Geometries[j];
+
+                // // Bounding sphere calculation.
+                // {
+                //     // Translate/scale the extents.
+                //     Vec3 ExtentsMin = Vec3MulMat4(GeometryPtr->Extents.Min, Model);
+                //     Vec3 ExtentsMax = Vec3MulMat4(GeometryPtr->Extents.Max, Model);
+
+                //     Float32 Min = FMIN(FMIN(ExtentsMin.x, ExtentsMin.y), ExtentsMin.z);
+                //     Float32 Max = FMAX(FMAX(ExtentsMax.x, ExtentsMax.y), ExtentsMax.z);
+                //     Float32 Difference = Fabs(Max - Min);
+                //     Float32 Radius = Difference * 0.5f;
+
+                //     // Translate/scale the center.
+                //     Vec3 Center = Vec3MulMat4(GeometryPtr->Center, Model);
+
+                //     if (FrustumIntersectsSphere(&State->CameraFrustum, &Center, Radius)) {
+                //         // Add it to the list to be rendered.
+                //         GeometryRenderData Data = {0};
+                //         Data.Model = Model;
+                //         Data.Geometry = GeometryPtr;
+                //         Data.UniqueID = MeshPtr->UniqueID;
+                //         VectorAppend(Instance->FrameData.WorldGeometries, Data);
+
+                //         DrawCount++;
+                //     }
+                // }
+
+                // AABB calculation
+                {
+                    // Translate/scale the extents.
+                    // vec3 extents_min = vec3_mul_mat4(g->extents.min, model);
+                    Vec3 ExtentsMax = Vec3MulMat4(GeometryPtr->Extents.Max, Model);
+
+                    // Translate/scale the center.
+                    Vec3 Center = Vec3MulMat4(GeometryPtr->Center, Model);
+                    Vec3 HalfExtents = {
+                        .x = Fabs(ExtentsMax.x - Center.x),
+                        .y = Fabs(ExtentsMax.y - Center.y),
+                        .z = Fabs(ExtentsMax.z - Center.z),
+                    };
+
+                    if (FrustumIntersectsAABB(&State->CameraFrustum, &Center, &HalfExtents)) {
+                        // Add it to the list to be rendered.
+                        GeometryRenderData Data = {0};
+                        Data.Model = Model;
+                        Data.Geometry = GeometryPtr;
+                        Data.UniqueID = MeshPtr->UniqueID;
+                        VectorAppend(Instance->FrameData.WorldGeometries, Data);
+
+                        DrawCount++;
+                    }
+                }
+            }
+        }
+    }
+
     char TextBuffer[256];
     StringFormat(
         TextBuffer,
         "\
 FPS: %5.1f(%4.1fms) Position: [%7.3f %7.3f %7.3f] Rotation: [%7.3f, %7.3f, %7.3f]\n\
 Mouse: (%-5d, %-5d) L=%s R=%s NDC: (%.6f, %.6f)\n\
-Hovered: %s%u",
+Drawn: %-5u Hovered: %s%u",
         FPS,
         FrameTime,
         Position.x, Position.y, Position.z,
@@ -491,6 +576,7 @@ Hovered: %s%u",
         RightDown ? "Y" : "N",
         MouseXNDC,
         MouseYNDC,
+        DrawCount,
         State->HoveredObjectID == InvalidID ? "None" : "",
         State->HoveredObjectID == InvalidID ? 0 : State->HoveredObjectID);
     UITextSetText(&State->TestText, TextBuffer);
@@ -519,24 +605,8 @@ Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime)
     }
     
     // World
-    MeshPacketData* WorldMeshData = LinearAllocatorAllocate(&Instance->FrameAllocator, sizeof(MeshPacketData));
-    FMZeroMemory(WorldMeshData, sizeof(MeshPacketData));
-    
-    UInt32 MeshCount = 0;
-    const UInt32 MaxMeshes = 10;
-    Mesh** Meshes = LinearAllocatorAllocate(&Instance->FrameAllocator, sizeof(Mesh*) * MaxMeshes);
-    // TODO: flexible size array
-    for (UInt32 i = 0; i < MaxMeshes; ++i) {
-        if (State->Meshes[i].Generation != InvalidIDUInt8) {
-            Meshes[MeshCount] = &State->Meshes[i];
-            MeshCount++;
-        }
-    }
-    WorldMeshData->MeshCount = MeshCount;
-    WorldMeshData->Meshes = Meshes;
-    
     // TODO: performs a lookup on every frame.
-    if (!RenderViewSystemBuildPacket(RenderViewSystemGet("World"), &Instance->FrameAllocator, WorldMeshData, &Packet->Views[1])) {
+    if (!RenderViewSystemBuildPacket(RenderViewSystemGet("World"), &Instance->FrameAllocator, Instance->FrameData.WorldGeometries, &Packet->Views[1])) {
         FLERROR("Failed to build packet for view 'World'.");
         return false;
     }
@@ -573,7 +643,7 @@ Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime)
     PickPacketData* PickPacket = LinearAllocatorAllocate(&Instance->FrameAllocator, sizeof(PickPacketData));
     FMZeroMemory(PickPacket, sizeof(PickPacketData));
     PickPacket->UIMeshData = UIPacket->MeshData;
-    PickPacket->WorldMeshData = *WorldMeshData;
+    PickPacket->WorldGeometryData = Instance->FrameData.WorldGeometries;
     PickPacket->Texts = UIPacket->Texts;
     PickPacket->TextCount = UIPacket->TextCount;
     

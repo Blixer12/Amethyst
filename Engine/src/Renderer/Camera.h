@@ -138,6 +138,22 @@ FAPI Vec3 CameraLeft(Camera* CameraPtr);
 FAPI Vec3 CameraRight(Camera* CameraPtr);
 
 /**
+ * @brief Returns a copy of the camera's up vector.
+ *
+ * @param CameraPtr A pointer to a camera.
+ * @return A copy of the camera's up vector.
+ */
+FAPI Vec3 CameraUp(Camera* CameraPtr);
+
+/**
+ * @brief Returns a copy of the camera's down vector.
+ *
+ * @param CameraPtr A pointer to a camera.
+ * @return A copy of the camera's down vector.
+ */
+FAPI Vec3 CameraDown(Camera* CameraPtr);
+
+/**
  * @brief Moves the camera forward by the given amount.
  *
  * @param CameraPtr A pointer to a camera.

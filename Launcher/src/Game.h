@@ -11,7 +11,9 @@
 
 typedef struct GameState {
     Float32 DeltaTime;
+
     Camera* WorldCamera;
+    Frustum CameraFrustum;
 
     UInt16 Width, Height;
 

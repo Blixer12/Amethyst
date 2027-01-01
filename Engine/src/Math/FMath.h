@@ -947,14 +947,14 @@ FINLINE Mat4 Mat4EulerXYZ(Float32 XRadians, Float32 YRadians, Float32 ZRadians) 
 /**
  * @brief Returns a forward vector relative to the provided matrix.
  *
- * @param Matrix A pointer to the base matrix.
+ * @param Matrix The matrix from which to base the vector.
  * @return A 3-component directional vector.
  */
-FINLINE Vec3 Mat4Forward(const Mat4* Matrix) {
+FINLINE Vec3 Mat4Forward(Mat4 Matrix) {
     Vec3 Forward;
-    Forward.x = -Matrix->Data[2];
-    Forward.y = -Matrix->Data[6];
-    Forward.z = -Matrix->Data[10];
+    Forward.x = -Matrix.Data[2];
+    Forward.y = -Matrix.Data[6];
+    Forward.z = -Matrix.Data[10];
     Vec3Normalize(&Forward);
     return Forward;
 }
@@ -962,14 +962,14 @@ FINLINE Vec3 Mat4Forward(const Mat4* Matrix) {
 /**
  * @brief Returns a backward vector relative to the provided matrix.
  *
- * @param Matrix A pointer to the base matrix.
+ * @param Matrix The matrix from which to base the vector.
  * @return A 3-component directional vector.
  */
-FINLINE Vec3 Mat4Backward(const Mat4* Matrix) {
+FINLINE Vec3 Mat4Backward(Mat4 Matrix) {
     Vec3 Backward;
-    Backward.x = Matrix->Data[2];
-    Backward.y = Matrix->Data[6];
-    Backward.z = Matrix->Data[10];
+    Backward.x = Matrix.Data[2];
+    Backward.y = Matrix.Data[6];
+    Backward.z = Matrix.Data[10];
     Vec3Normalize(&Backward);
     return Backward;
 }
@@ -977,14 +977,14 @@ FINLINE Vec3 Mat4Backward(const Mat4* Matrix) {
 /**
  * @brief Returns an upward vector relative to the provided matrix.
  *
- * @param Matrix A pointer to the base matrix.
+ * @param Matrix The matrix from which to base the vector.
  * @return A 3-component directional vector.
  */
-FINLINE Vec3 Mat4Up(const Mat4* Matrix) {
+FINLINE Vec3 Mat4Up(Mat4 Matrix) {
     Vec3 Up;
-    Up.x = Matrix->Data[1];
-    Up.y = Matrix->Data[5];
-    Up.z = Matrix->Data[9];
+    Up.x = Matrix.Data[1];
+    Up.y = Matrix.Data[5];
+    Up.z = Matrix.Data[9];
     Vec3Normalize(&Up);
     return Up;
 }
@@ -992,14 +992,14 @@ FINLINE Vec3 Mat4Up(const Mat4* Matrix) {
 /**
  * @brief Returns a downward vector relative to the provided matrix.
  *
- * @param Matrix A pointer to the base matrix.
+ * @param Matrix The matrix from which to base the vector.
  * @return A 3-component directional vector.
  */
-FINLINE Vec3 Mat4Down(const Mat4* Matrix) {
+FINLINE Vec3 Mat4Down(Mat4 Matrix) {
     Vec3 Down;
-    Down.x = -Matrix->Data[1];
-    Down.y = -Matrix->Data[5];
-    Down.z = -Matrix->Data[9];
+    Down.x = -Matrix.Data[1];
+    Down.y = -Matrix.Data[5];
+    Down.z = -Matrix.Data[9];
     Vec3Normalize(&Down);
     return Down;
 }
@@ -1007,14 +1007,14 @@ FINLINE Vec3 Mat4Down(const Mat4* Matrix) {
 /**
  * @brief Returns a left vector relative to the provided matrix.
  *
- * @param Matrix A pointer to the base matrix.
+ * @param Matrix The matrix from which to base the vector.
  * @return A 3-component directional vector.
  */
-FINLINE Vec3 Mat4Left(const Mat4* Matrix) {
+FINLINE Vec3 Mat4Left(Mat4 Matrix) {
     Vec3 Left;
-    Left.x = -Matrix->Data[0];
-    Left.y = -Matrix->Data[4];
-    Left.z = -Matrix->Data[8];
+    Left.x = -Matrix.Data[0];
+    Left.y = -Matrix.Data[4];
+    Left.z = -Matrix.Data[8];
     Vec3Normalize(&Left);
     return Left;
 }
@@ -1022,14 +1022,14 @@ FINLINE Vec3 Mat4Left(const Mat4* Matrix) {
 /**
  * @brief Returns a right vector relative to the provided matrix.
  *
- * @param Matrix A pointer to the base matrix.
+ * @param Matrix The matrix from which to base the vector.
  * @return A 3-component directional vector.
  */
-FINLINE Vec3 Mat4Right(const Mat4* Matrix) {
+FINLINE Vec3 Mat4Right(Mat4 Matrix) {
     Vec3 Right;
-    Right.x = Matrix->Data[0];
-    Right.y = Matrix->Data[4];
-    Right.z = Matrix->Data[8];
+    Right.x = Matrix.Data[0];
+    Right.y = Matrix.Data[4];
+    Right.z = Matrix.Data[8];
     Vec3Normalize(&Right);
     return Right;
 }
@@ -1129,6 +1129,64 @@ FINLINE Mat4 Mat4Transposed(Mat4 Matrix) {
         },
     };
     return OutMatrix;
+}
+
+/**
+ * @brief Performs m * v
+ *
+ * @param Matrix The matrix to be multiplied.
+ * @param Vector The vector to multiply by.
+ * @return The transformed vector.
+ */
+FINLINE Vec3 Mat4MulVec3(Mat4 Matrix, Vec3 Vector) {
+    return (Vec3){
+        .x = Vector.x * Matrix.Data[0] + Vector.y * Matrix.Data[1] + Vector.z * Matrix.Data[2] + Matrix.Data[3],
+        .y = Vector.x * Matrix.Data[4] + Vector.y * Matrix.Data[5] + Vector.z * Matrix.Data[6] + Matrix.Data[7],
+        .z = Vector.x * Matrix.Data[8] + Vector.y * Matrix.Data[9] + Vector.z * Matrix.Data[10] + Matrix.Data[11]};
+}
+
+/**
+ * @brief Performs v * m
+ *
+ * @param Vector The vector to be multiplied.
+ * @param Matrix The matrix to be multiply by.
+ * @return The transformed vector.
+ */
+FINLINE Vec3 Vec3MulMat4(Vec3 Vector, Mat4 Matrix) {
+    return (Vec3){
+        .x = Vector.x * Matrix.Data[0] + Vector.y * Matrix.Data[4] + Vector.z * Matrix.Data[8] + Matrix.Data[12],
+        .y = Vector.x * Matrix.Data[1] + Vector.y * Matrix.Data[5] + Vector.z * Matrix.Data[9] + Matrix.Data[13],
+        .z = Vector.x * Matrix.Data[2] + Vector.y * Matrix.Data[6] + Vector.z * Matrix.Data[10] + Matrix.Data[14]};
+}
+
+/**
+ * @brief Performs m * v
+ *
+ * @param Matrix The matrix to be multiplied.
+ * @param Vector The vector to multiply by.
+ * @return The transformed vector.
+ */
+FINLINE Vec4 Mat4MulVec4(Mat4 Matrix, Vec4 Vector) {
+    return (Vec4){
+        .x = Vector.x * Matrix.Data[0] + Vector.y * Matrix.Data[1] + Vector.z * Matrix.Data[2] + Vector.w * Matrix.Data[3],
+        .y = Vector.x * Matrix.Data[4] + Vector.y * Matrix.Data[5] + Vector.z * Matrix.Data[6] + Vector.w * Matrix.Data[7],
+        .z = Vector.x * Matrix.Data[8] + Vector.y * Matrix.Data[9] + Vector.z * Matrix.Data[10] + Vector.w * Matrix.Data[11],
+        .w = Vector.x * Matrix.Data[12] + Vector.y * Matrix.Data[13] + Vector.z * Matrix.Data[14] + Vector.w * Matrix.Data[15]};
+}
+
+/**
+ * @brief Performs v * m
+ *
+ * @param Vector The vector to be multiplied.
+ * @param Matrix The matrix to be multiplied by.
+ * @return The transformed vector.
+ */
+FINLINE Vec4 Vec4MulMat4(Vec4 Vector, Mat4 Matrix) {
+    return (Vec4){
+        .x = Vector.x * Matrix.Data[0] + Vector.y * Matrix.Data[4] + Vector.z * Matrix.Data[8] + Vector.w * Matrix.Data[12],
+        .y = Vector.x * Matrix.Data[1] + Vector.y * Matrix.Data[5] + Vector.z * Matrix.Data[9] + Vector.w * Matrix.Data[13],
+        .z = Vector.x * Matrix.Data[2] + Vector.y * Matrix.Data[6] + Vector.z * Matrix.Data[10] + Vector.w * Matrix.Data[14],
+        .w = Vector.x * Matrix.Data[3] + Vector.y * Matrix.Data[7] + Vector.z * Matrix.Data[11] + Vector.w * Matrix.Data[15]};
 }
 
 // ------------------------------------------
@@ -1463,3 +1521,77 @@ FINLINE void Vec3ToRGBUInt32(Vec3 V, UInt32* OutR, UInt32* OutG, UInt32* OutB) {
     *OutG = (UInt32)(V.g * 255);
     *OutB = (UInt32)(V.b * 255);
 }
+
+/**
+ * @brief Creates and returns a plane in 3D space based off the provided Origin and Normal
+ * 
+ * @param Origin The point in space where the plane should be created
+ * @param Normal The normal of the plane
+ * @return The newly created Plane3D
+ */
+FAPI Plane3D Plane3DCreate(Vec3 Origin, Vec3 Normal);
+
+/**
+ * @brief Creates and returns a frustum based on the provided position, direction vectors, aspect, field of view,
+ * and near/far clipping planes (typically obtained from a camera). This is typically used for frustum culling.
+ *
+ * @param Position A constant pointer to the position to be used.
+ * @param Forward A constant pointer to the forward vector to be used.
+ * @param Right A constant pointer to the right vector to be used.
+ * @param Up A constant pointer to the up vector to be used.
+ * @param Aspect The aspect ratio.
+ * @param FOV The vertical field of view.
+ * @param Near The near clipping plane distance.
+ * @param Far The far clipping plane distance.
+ * @return A shiny new frustum.
+ */
+FAPI Frustum FrustumCreate(const Vec3* Position, const Vec3* Forward, const Vec3* Right, const Vec3* Up, Float32 Aspect, Float32 FOV, Float32 Near, Float32 Far);
+
+/**
+ * @brief Obtains the signed distance between the plane p and the provided position.
+ *
+ * @param Plane A constant pointer to a plane.
+ * @param Position A constant pointer to a position.
+ * @return The signed distance from the point to the plane.
+ */
+FAPI Float32 PlaneSignedDistance(const Plane3D* Plane, const Vec3* Position);
+
+/**
+ * @brief Indicates if plane p intersects a sphere constructed via center and radius.
+ *
+ * @param Plane A constant pointer to a plane.
+ * @param Center A constant pointer to a position representing the center of a sphere.
+ * @param Radius The radius of the sphere.
+ * @return True if the sphere intersects the plane; otherwise false.
+ */
+FAPI Bool8 PlaneIntersectsSphere(const Plane3D* Plane, const Vec3* Center, Float32 Radius);
+
+/**
+ * @brief Indicates if the frustum intersects (or contains) a sphere constructed via center and radius.
+ *
+ * @param FrustumPtr A constant pointer to a frustum.
+ * @param Center A constant pointer to a position representing the center of a sphere.
+ * @param Radius The radius of the sphere.
+ * @return True if the sphere is intersected by or contained within the frustum; otherwise false.
+ */
+FAPI Bool8 FrustumIntersectsSphere(const Frustum* FrustumPtr, const Vec3* Center, Float32 Radius);
+
+/**
+ * @brief Indicates if plane p intersects an axis-aligned bounding box constructed via center and extents.
+ *
+ * @param Plane A constant pointer to a plane.
+ * @param Center A constant pointer to a position representing the center of an axis-aligned bounding box.
+ * @param Extents The half-extents of an axis-aligned bounding box.
+ * @return True if the axis-aligned bounding box intersects the plane; otherwise false.
+ */
+FAPI Bool8 PlaneIntersectsAABB(const Plane3D* Plane, const Vec3* Center, const Vec3* Extents);
+
+/**
+ * @brief Indicates if frustum f intersects an axis-aligned bounding box constructed via center and extents.
+ *
+ * @param FrustumPtr A constant pointer to a frustum.
+ * @param Center A constant pointer to a position representing the center of an axis-aligned bounding box.
+ * @param Extents The half-extents of an axis-aligned bounding box.
+ * @return True if the axis-aligned bounding box is intersected by or contained within the frustum; otherwise false.
+ */
+FAPI Bool8 FrustumIntersectsAABB(const Frustum* FrustumPtr, const Vec3* Center, const Vec3* Extents);

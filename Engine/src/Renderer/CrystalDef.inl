@@ -862,8 +862,8 @@ typedef struct UIPacketData {
 } UIPacketData;
 
 typedef struct PickPacketData {
-    MeshPacketData WorldMeshData;
-    UInt32 WorldGeometryCount;
+    // Copy of frame data vector ptr
+    GeometryRenderData* WorldGeometryData;
     MeshPacketData UIMeshData;
     UInt32 UIGeometryCount;
     // TODO: temp

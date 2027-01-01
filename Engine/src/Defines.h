@@ -221,3 +221,6 @@ FINLINE UInt64 GetAligned(UInt64 Operand, UInt64 Granularity) {
 FINLINE Range GetAlignedRange(UInt64 Offset, UInt64 Size, UInt64 Granularity) {
     return (Range){GetAligned(Offset, Granularity), GetAligned(Size, Granularity)};
 }
+
+#define FMIN(X, Y) (X < Y ? X : Y)
+#define FMAX(X, Y) (X > Y ? X : Y)

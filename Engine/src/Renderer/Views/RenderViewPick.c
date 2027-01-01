@@ -178,9 +178,9 @@ Bool8 RenderViewPickOnCreate(struct RenderView* Self) {
         Data->WorldShaderInfo.ViewLocation = ShaderSystemUniformIndex(Data->WorldShaderInfo.Shader, "View");
 
         // Default World properties
-        Data->WorldShaderInfo.NearClip = 0.1f;
+        Data->WorldShaderInfo.NearClip = 0.001f;
         Data->WorldShaderInfo.FarClip = 1000.0f;
-        Data->WorldShaderInfo.FOV = DegreesToRadians(45.0f);
+        Data->WorldShaderInfo.FOV = DegreesToRadians(70.0f);
         Data->WorldShaderInfo.Projection = Mat4Perspective(Data->WorldShaderInfo.FOV, 1280 / 720.0f, Data->WorldShaderInfo.NearClip, Data->WorldShaderInfo.FarClip);
         Data->WorldShaderInfo.View = Mat4Identity();
 
@@ -262,26 +262,19 @@ Bool8 RenderViewPickOnBuildPacket(const struct RenderView* Self, struct LinearAl
     InternalData->WorldShaderInfo.View = CameraViewGet(WorldCamera);
 
     // Set the pick packet data to extended data.
-    PacketData->WorldGeometryCount = 0;
     PacketData->UIGeometryCount = 0;
     OutPacket->ExtendedData = LinearAllocatorAllocate(FrameAllocator, sizeof(PickPacketData));
 
+    UInt32 WorldGeometryCount = VectorSize(PacketData->WorldGeometryData);
+
     Int32 HighestInstanceID = 0;
-    // Iterate all meshes in world data.
-    for (UInt32 i = 0; i < PacketData->WorldMeshData.MeshCount; ++i) {
-        Mesh* MeshPtr = PacketData->WorldMeshData.Meshes[i];
-        for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
-            GeometryRenderData RenderData;
-            RenderData.Geometry = MeshPtr->Geometries[j];
-            RenderData.Model = TransformGetWorld(&MeshPtr->Transform);
-            RenderData.UniqueID = MeshPtr->UniqueID;
-            VectorAppend(OutPacket->Geometries, RenderData);
-            OutPacket->GeometryCount++;
-            PacketData->WorldGeometryCount++;
-        }
+    // Iterate all geometries in world data.
+    for (UInt32 i = 0; i < WorldGeometryCount; ++i) {
+        VectorAppend(OutPacket->Geometries, PacketData->WorldGeometryData[i]);
+
         // Count all geometries as a single id.
-        if (MeshPtr->UniqueID > HighestInstanceID) {
-            HighestInstanceID = MeshPtr->UniqueID;
+        if (PacketData->WorldGeometryData[i].UniqueID > HighestInstanceID) {
+            HighestInstanceID = PacketData->WorldGeometryData[i].UniqueID;
         }
     }
 
@@ -370,7 +363,8 @@ Bool8 RenderViewPickOnRender(const struct RenderView* Self, const struct RenderV
         ShaderSystemApplyGlobal();
 
         // Draw geometries. Start from 0 since world geometries are added first, and stop at the world geometry count.
-        for (UInt32 i = 0; i < PacketData->WorldGeometryCount; ++i) {
+        UInt32 WorldGeometryCount = VectorSize(PacketData->WorldGeometryData);
+        for (UInt32 i = 0; i < WorldGeometryCount; ++i) {
             GeometryRenderData* GeometryData = &Packet->Geometries[i];
             CurrentInstanceID = GeometryData->UniqueID;
 
@@ -428,7 +422,7 @@ Bool8 RenderViewPickOnRender(const struct RenderView* Self, const struct RenderV
         ShaderSystemApplyGlobal();
 
         // Draw geometries. Start off where world geometries left off.
-        for (UInt32 i = PacketData->WorldGeometryCount; i < Packet->GeometryCount; ++i) {
+        for (UInt32 i = WorldGeometryCount; i < Packet->GeometryCount; ++i) {
             GeometryRenderData* GeometryData = &Packet->Geometries[i];
             CurrentInstanceID = GeometryData->UniqueID;
 

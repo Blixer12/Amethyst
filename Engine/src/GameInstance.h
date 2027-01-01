@@ -16,6 +16,11 @@
 
 struct RenderPacket;
 
+typedef struct GameFrameData {
+    // A vector of world geometries to be rendered this frame.
+    GeometryRenderData* WorldGeometries;
+} GameFrameData;
+
 /**
  * @brief Represents the basic game state in a game.
  * Called for creation by the application.
@@ -84,4 +89,7 @@ typedef struct Game {
      * at the beginning of the frame.
      */
     LinearAllocator FrameAllocator;
+
+    /** @brief Data which is built up, used and discarded every frame. */
+    GameFrameData FrameData;
 } Game;

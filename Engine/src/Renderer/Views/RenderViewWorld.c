@@ -176,7 +176,7 @@ Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, struct LinearA
         return false;
     }
 
-    MeshPacketData* MeshData = (MeshPacketData*)Data;
+    GeometryRenderData* GeometryData = (GeometryRenderData*)Data;
     RenderViewWorldInternalData* InternalData = (RenderViewWorldInternalData*)Self->InternalData;
 
     OutPacket->Geometries = VectorCreate(GeometryRenderData);
@@ -192,32 +192,31 @@ Bool8 RenderViewWorldOnBuildPacket(const struct RenderView* Self, struct LinearA
     
     GeometryDistance* GeometryDistances = VectorCreate(GeometryDistance);
     
-    for (UInt32 i = 0; i < MeshData->MeshCount; ++i) {
-        Mesh* MeshPtr = MeshData->Meshes[i];
-        Mat4 Model = TransformGetWorld(&MeshPtr->Transform);
-        for (UInt32 j = 0; j < MeshPtr->GeometryCount; ++j) {
-            GeometryRenderData RenderData;
-            RenderData.Geometry = MeshPtr->Geometries[j];
-            RenderData.Model = Model;
-            // TODO: Add something to material to check for transparency.
-            if ((MeshPtr->Geometries[j]->Material->BaseColorMap.Texture->Flags & TEXTURE_FLAG_HAS_TRANSPARENCY) == 0) {
-                // Only add meshes with _no_ transparency.
-                VectorAppend(OutPacket->Geometries, RenderData);
-                OutPacket->GeometryCount++;
-            } else {
-                // For meshes _with_ transparency, add them to a separate list to be sorted by distance later.
-                // Get the center, extract the global position from the model matrix and add it to the center,
-                // then calculate the distance between it and the camera, and finally save it to a list to be sorted.
-                // NOTE: This isn't perfect for translucent meshes that intersect, but is enough for our purposes now.
-                Vec3 Center = Vec3Transform(RenderData.Geometry->Center, Model);
-                Float32 Distance = Vec3Distance(Center, InternalData->WorldCamera->Position);
+    UInt32 GeometryDataCount = VectorSize(GeometryData);
+    for (UInt32 i = 0; i < GeometryDataCount; ++i) {
+        GeometryRenderData* GeometryDataPtr = &GeometryData[i];
+        if (!GeometryDataPtr->Geometry) {
+            continue;
+        }
 
-                GeometryDistance GDist;
-                GDist.Distance = Fabs(Distance);
-                GDist.GData = RenderData;
+        // TODO: Add something to material to check for transparency.
+        if ((GeometryDataPtr->Geometry->Material->BaseColorMap.Texture->Flags & TEXTURE_FLAG_HAS_TRANSPARENCY) == 0) {
+            // Only add meshes with _no_ transparency.
+            VectorAppend(OutPacket->Geometries, GeometryData[i]);
+            OutPacket->GeometryCount++;
+        } else {
+            // For meshes _with_ transparency, add them to a separate list to be sorted by distance later.
+            // Get the center, extract the global position from the model matrix and add it to the center,
+            // then calculate the distance between it and the camera, and finally save it to a list to be sorted.
+            // NOTE: This isn't perfect for translucent meshes that intersect, but is enough for our purposes now.
+            Vec3 Center = Vec3Transform(GeometryDataPtr->Geometry->Center, GeometryDataPtr->Model);
+            Float32 Distance = Vec3Distance(Center, InternalData->WorldCamera->Position);
 
-                VectorAppend(GeometryDistances, GDist);
-            }
+            GeometryDistance GDist;
+            GDist.Distance = Fabs(Distance);
+            GDist.GData = GeometryData[i];
+
+            VectorAppend(GeometryDistances, GDist);
         }
     }
 

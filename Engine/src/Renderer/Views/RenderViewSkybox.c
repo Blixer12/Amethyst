@@ -73,7 +73,7 @@ Bool8 RenderViewSkyboxOnCreate(struct RenderView* Self) {
         Data->CubeMapLocation = ShaderSystemUniformIndex(Data->Shader, "CubeTexture");
 
         // TODO: Set from configuration.
-        Data->NearClip = 0.1f;
+        Data->NearClip = 0.001f;
         Data->FarClip = 1000.0f;
         Data->FOV = DegreesToRadians(70.0f);
 
