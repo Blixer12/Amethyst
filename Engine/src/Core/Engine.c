@@ -22,6 +22,8 @@
 
 // Systems
 #include "Core/Console.h"
+#include "Core/FVar.h"
+
 #include "Resources/ResourceDef.h"
 #include "Systems/TextureSystem.h"
 #include "Systems/MaterialSystem.h"
@@ -47,6 +49,9 @@ typedef struct EngineState {
     // Core
     UInt64 ConsoleMemoryRequirement;
     void* ConsoleState;
+
+    UInt64 FVarMemoryRequirement;
+    void* FVarState;
 
     UInt64 EventSystemMemoryRequirement;
     void* EventState;
@@ -146,6 +151,11 @@ Bool8 EngineCreate(Application* Instance)
     EventSystemInitialize(&EngineStatePtr->EventSystemMemoryRequirement, 0);
     EngineStatePtr->EventState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->EventSystemMemoryRequirement);
     EventSystemInitialize(&EngineStatePtr->EventSystemMemoryRequirement, EngineStatePtr->EventState);
+
+    // KVars
+    FVarInitialize(&EngineStatePtr->FVarMemoryRequirement, 0);
+    EngineStatePtr->FVarState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->FVarMemoryRequirement);
+    FVarInitialize(&EngineStatePtr->FVarMemoryRequirement, EngineStatePtr->FVarState);
 
     // Logging
     LogCreate(&EngineStatePtr->LogSystemMemoryRequirement, 0);

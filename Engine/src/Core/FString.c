@@ -234,7 +234,7 @@ void StringMid(char* Dest, const char* Source, Int32 Start, Int32 Length)
     }
 }
 
-Int32 StringIndexOf(char* String, char C)
+Int32 StringIndexOf(const char* String, char C)
 {
     if (!String)
     {
@@ -255,7 +255,7 @@ Int32 StringIndexOf(char* String, char C)
     return -1;
 }
 
-Bool8 StringToVec4(char* String, Vec4* Vector)
+Bool8 StringToVec4(const char* String, Vec4* Vector)
 {
     if (!String)
     {
@@ -267,7 +267,7 @@ Bool8 StringToVec4(char* String, Vec4* Vector)
     return Result != -1;
 }
 
-Bool8 StringToVec3(char* String, Vec3* Vector)
+Bool8 StringToVec3(const char* String, Vec3* Vector)
 {
     if (!String)
     {
@@ -279,7 +279,7 @@ Bool8 StringToVec3(char* String, Vec3* Vector)
     return Result != -1;
 }
 
-Bool8 StringToVec2(char* String, Vec2* Vector)
+Bool8 StringToVec2(const char* String, Vec2* Vector)
 {
     if (!String)
     {
@@ -291,7 +291,7 @@ Bool8 StringToVec2(char* String, Vec2* Vector)
     return Result != -1;
 }
 
-Bool8 StringToFloat32(char* String, Float32* Float)
+Bool8 StringToFloat32(const char* String, Float32* Float)
 {
     if (!String)
     {
@@ -303,7 +303,7 @@ Bool8 StringToFloat32(char* String, Float32* Float)
     return Result != -1;
 }
 
-Bool8 StringToFloat64(char* String, Float64* Float)
+Bool8 StringToFloat64(const char* String, Float64* Float)
 {
     if (!String)
     {
@@ -315,7 +315,7 @@ Bool8 StringToFloat64(char* String, Float64* Float)
     return Result != -1;
 }
 
-Bool8 StringToInt8(char* String, Int8* Integer)
+Bool8 StringToInt8(const char* String, Int8* Integer)
 {
     if (!String)
     {
@@ -327,7 +327,7 @@ Bool8 StringToInt8(char* String, Int8* Integer)
     return Result != -1;
 }
 
-Bool8 StringToInt16(char* String, Int16* Integer)
+Bool8 StringToInt16(const char* String, Int16* Integer)
 {
     if (!String)
     {
@@ -339,7 +339,7 @@ Bool8 StringToInt16(char* String, Int16* Integer)
     return Result != -1;
 }
 
-Bool8 StringToInt32(char* String, Int32* Integer)
+Bool8 StringToInt32(const char* String, Int32* Integer)
 {
     if (!String)
     {
@@ -351,7 +351,7 @@ Bool8 StringToInt32(char* String, Int32* Integer)
     return Result != -1;
 }
 
-Bool8 StringToInt64(char* String, Int64* Integer)
+Bool8 StringToInt64(const char* String, Int64* Integer)
 {
     if (!String)
     {
@@ -363,7 +363,7 @@ Bool8 StringToInt64(char* String, Int64* Integer)
     return Result != -1;
 }
 
-Bool8 StringToUInt8(char* String, UInt8* UnsignedInteger)
+Bool8 StringToUInt8(const char* String, UInt8* UnsignedInteger)
 {
     if (!String)
     {
@@ -375,7 +375,7 @@ Bool8 StringToUInt8(char* String, UInt8* UnsignedInteger)
     return Result != -1;
 }
 
-Bool8 StringToUInt16(char* String, UInt16* UnsignedInteger)
+Bool8 StringToUInt16(const char* String, UInt16* UnsignedInteger)
 {
     if (!String)
     {
@@ -387,7 +387,7 @@ Bool8 StringToUInt16(char* String, UInt16* UnsignedInteger)
     return Result != -1;
 }
 
-Bool8 StringToUInt32(char* String, UInt32* UnsignedInteger)
+Bool8 StringToUInt32(const char* String, UInt32* UnsignedInteger)
 {
     if (!String)
     {
@@ -399,7 +399,7 @@ Bool8 StringToUInt32(char* String, UInt32* UnsignedInteger)
     return Result != -1;
 }
 
-Bool8 StringToUInt64(char* String, UInt64* UnsignedInteger)
+Bool8 StringToUInt64(const char* String, UInt64* UnsignedInteger)
 {
     if (!String)
     {
@@ -411,7 +411,7 @@ Bool8 StringToUInt64(char* String, UInt64* UnsignedInteger)
     return Result != -1;
 }
 
-Bool8 StringToBool(char* String, Bool8* Boolean)
+Bool8 StringToBool(const char* String, Bool8* Boolean)
 {
     if (!String)
     {

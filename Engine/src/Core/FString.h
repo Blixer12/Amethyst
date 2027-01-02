@@ -166,7 +166,7 @@ FAPI void StringMid(char* Dest, const char* Source, Int32 Start, Int32 Length);
  * @param C The character to search for
  * @return The index of the first occurance of C, otherwise -1 if not dount
  */
-FAPI Int32 StringIndexOf(char* String, char C);
+FAPI Int32 StringIndexOf(const char* String, char C);
 
 /**
  * @brief Attempts to parse a vector from the provided string
@@ -175,7 +175,7 @@ FAPI Int32 StringIndexOf(char* String, char C);
  * @param Vector A pointer to the vector to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToVec4(char* String, Vec4* Vector);
+FAPI Bool8 StringToVec4(const char* String, Vec4* Vector);
 
 /**
  * @brief Attempts to parse a vector from the provided string
@@ -184,7 +184,7 @@ FAPI Bool8 StringToVec4(char* String, Vec4* Vector);
  * @param Vector A pointer to the vector to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToVec3(char* String, Vec3* Vector);
+FAPI Bool8 StringToVec3(const char* String, Vec3* Vector);
 
 /**
  * @brief Attempts to parse a vector from the provided string
@@ -193,7 +193,7 @@ FAPI Bool8 StringToVec3(char* String, Vec3* Vector);
  * @param Vector A pointer to the vector to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToVec2(char* String, Vec2* Vector);
+FAPI Bool8 StringToVec2(const char* String, Vec2* Vector);
 
 /**
  * @brief Attempts to parse a Float32 from the provided string
@@ -202,7 +202,7 @@ FAPI Bool8 StringToVec2(char* String, Vec2* Vector);
  * @param Float A pointer to the Float to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToFloat32(char* String, Float32* Float);
+FAPI Bool8 StringToFloat32(const char* String, Float32* Float);
 
 /**
  * @brief Attempts to parse a Float64 from the provided string
@@ -211,7 +211,7 @@ FAPI Bool8 StringToFloat32(char* String, Float32* Float);
  * @param Float A pointer to the Float to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToFloat64(char* String, Float64* Float);
+FAPI Bool8 StringToFloat64(const char* String, Float64* Float);
 
 /**
  * @brief Attempts to parse a 8-bit Integer from the provided string
@@ -220,7 +220,7 @@ FAPI Bool8 StringToFloat64(char* String, Float64* Float);
  * @param Integer A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToInt8(char* String, Int8* Integer);
+FAPI Bool8 StringToInt8(const char* String, Int8* Integer);
 
 /**
  * @brief Attempts to parse a 16-bit Integer from the provided string
@@ -229,7 +229,7 @@ FAPI Bool8 StringToInt8(char* String, Int8* Integer);
  * @param Integer A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToInt16(char* String, Int16* Integer);
+FAPI Bool8 StringToInt16(const char* String, Int16* Integer);
 
 /**
  * @brief Attempts to parse a 32-bit Integer from the provided string
@@ -238,7 +238,7 @@ FAPI Bool8 StringToInt16(char* String, Int16* Integer);
  * @param Integer A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToInt32(char* String, Int32* Integer);
+FAPI Bool8 StringToInt32(const char* String, Int32* Integer);
 
 /**
  * @brief Attempts to parse a 64-bit Integer from the provided string
@@ -247,7 +247,7 @@ FAPI Bool8 StringToInt32(char* String, Int32* Integer);
  * @param Integer A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToInt64(char* String, Int64* Integer);
+FAPI Bool8 StringToInt64(const char* String, Int64* Integer);
 
 /**
  * @brief Attempts to parse a 8-bit Unsigned Integer from the provided string
@@ -256,7 +256,7 @@ FAPI Bool8 StringToInt64(char* String, Int64* Integer);
  * @param UnsignedInteger A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToUInt8(char* String, UInt8* UnsignedInteger);
+FAPI Bool8 StringToUInt8(const char* String, UInt8* UnsignedInteger);
 
 /**
  * @brief Attempts to parse a 16-bit Unsigned Integer from the provided string
@@ -265,7 +265,7 @@ FAPI Bool8 StringToUInt8(char* String, UInt8* UnsignedInteger);
  * @param UnsignedInteger A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToUInt16(char* String, UInt16* UnsignedInteger);
+FAPI Bool8 StringToUInt16(const char* String, UInt16* UnsignedInteger);
 
 /**
  * @brief Attempts to parse a 32-bit Unsigned Integer from the provided string
@@ -274,7 +274,7 @@ FAPI Bool8 StringToUInt16(char* String, UInt16* UnsignedInteger);
  * @param UnsignedInteger A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToUInt32(char* String, UInt32* UnsignedInteger);
+FAPI Bool8 StringToUInt32(const char* String, UInt32* UnsignedInteger);
 
 /**
  * @brief Attempts to parse a 64-bit Unsigned Integer from the provided string
@@ -283,7 +283,7 @@ FAPI Bool8 StringToUInt32(char* String, UInt32* UnsignedInteger);
  * @param UnsignedInteger A pointer to the Integer to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToUInt64(char* String, UInt64* UnsignedInteger);
+FAPI Bool8 StringToUInt64(const char* String, UInt64* UnsignedInteger);
 
 /**
  * @brief Attempts to parse a vector from the provided string
@@ -292,7 +292,7 @@ FAPI Bool8 StringToUInt64(char* String, UInt64* UnsignedInteger);
  * @param Boolean A pointer to the Boolean to write to
  * @return True if parsed successfully; otherwise false
  */
-FAPI Bool8 StringToBool(char* String, Bool8* Boolean);
+FAPI Bool8 StringToBool(const char* String, Bool8* Boolean);
 
 /**
  * @brief Splits the given string by the delimiter provided and stores in the

@@ -36,7 +36,7 @@ Bool8 DebugConsoleConsumerWrite(void* Instance, LogLevel Level, const char* Mess
         // here because the strings need to live on so that they can
         // be accessed by this debug console. Ordinarily a cleanup
         // via StringCleanupSplitArray would be warranted.
-        char** SplitMessage = VectorCreate(SplitMessage);
+        char** SplitMessage = VectorCreate(char*);
         UInt32 Count = StringSplit(Message, '\n', &SplitMessage, true, false);
         // Push each to the array as a new line.
         for (UInt32 Index = 0; Index < Count; ++Index) {
@@ -90,22 +90,48 @@ static Bool8 DebugConsoleOnKey(UInt16 Code, void* Sender, void* Receiver, EventC
                     // NOTE: this handles US standard keyboard layouts.
                     // Will need to handle other layouts as well.
                     switch (KeyCode) {
-                        case Num0Key: CharCode = ')'; break;
-                        case Num1Key: CharCode = '!'; break;
-                        case Num2Key: CharCode = '@'; break;
-                        case Num3Key: CharCode = '#'; break;
-                        case Num4Key: CharCode = '$'; break;
-                        case Num5Key: CharCode = '%'; break;
-                        case Num6Key: CharCode = '^'; break;
-                        case Num7Key: CharCode = '&'; break;
-                        case Num8Key: CharCode = '*'; break;
-                        case Num9Key: CharCode = '('; break;
+                        case Num0Key:
+                            CharCode = ')';
+                            break;
+                        case Num1Key:
+                            CharCode = '!';
+                            break;
+                        case Num2Key:
+                            CharCode = '@';
+                            break;
+                        case Num3Key:
+                            CharCode = '#';
+                            break;
+                        case Num4Key:
+                            CharCode = '$';
+                            break;
+                        case Num5Key:
+                            CharCode = '%';
+                            break;
+                        case Num6Key:
+                            CharCode = '^';
+                            break;
+                        case Num7Key:
+                            CharCode = '&';
+                            break;
+                        case Num8Key:
+                            CharCode = '*';
+                            break;
+                        case Num9Key:
+                            CharCode = '(';
+                            break;
                     }
                 }
             } else {
                 switch (KeyCode) {
                     case SpaceKey:
                         CharCode = (char)KeyCode;
+                        break;
+                    case MinusKey:
+                        CharCode = ShiftHeld ? '_' : '-';
+                        break;
+                    case EqualKey:
+                        CharCode = ShiftHeld ? '+' : '=';
                         break;
                     default:
                         // Not valid for entry, use 0
