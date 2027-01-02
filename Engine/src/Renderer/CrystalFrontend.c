@@ -60,6 +60,8 @@ Bool8 CrystalInitialize(UInt64* MemoryRequirement, void* State, const char* AppN
 
     CrystalBackendConfig CrystalConfig = {0};
     CrystalConfig.ApplicationName = AppName;
+    // TODO: expose this to the application to configure.
+    CrystalConfig.Flags = CRYSTAL_CONFIG_FLAG_VSYNC_ENABLED_BIT | CRYSTAL_CONFIG_FLAG_POWER_SAVING_BIT;
     
     // Initialize the Backend
     if (!StatePtr->Backend.Initialize(&StatePtr->Backend, &CrystalConfig, &StatePtr->WindowRenderTargetCount)) {
@@ -350,6 +352,14 @@ void CrystalRenderpassDestroy(Renderpass* Renderpass) {
 
 Bool8 CrystalIsMultithreaded() {
     return StatePtr->Backend.IsMultithreaded();
+}
+
+Bool8 CrystalFlagEnabled(CrystalConfigFlags Flag) {
+    return StatePtr->Backend.FlagEnabled(Flag);
+}
+
+void CrystalFlagSetEnabled(CrystalConfigFlags Flag, Bool8 Enabled) {
+    StatePtr->Backend.FlagSetEnabled(Flag, Enabled);
 }
 
 Bool8 CrystalRenderbufferCreate(RenderbufferType Type, UInt64 TotalSize, Bool8 UseFreelist, Renderbuffer* OutBuffer) {

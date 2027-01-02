@@ -194,7 +194,7 @@ Bool8 FontSystemLoadSystemFont(SystemFontConfig* Config) {
         if (ID != InvalidIDUInt16) {
             FLWARN("A font named '%s' already exists and will not be loaded again.", Config->Name);
             // Not a hard error, return success since it already exists and can be used.
-            return true;
+            continue;
         }
 
         // Get a new id

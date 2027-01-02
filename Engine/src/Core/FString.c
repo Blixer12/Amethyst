@@ -431,7 +431,7 @@ UInt32 StringSplit(const char* String, char Delimiter, char*** StringVector, Boo
     UInt32 TrimmedLength = 0;
     UInt32 EntryCount = 0;
     UInt32 Length = StringLength(String);
-    char Buffer[16384];  // If a single entry goes beyond this, well... just don't do that.
+    char Buffer[16384] = {0};  // If a single entry goes beyond this, well... just don't do that.
     UInt32 CurrentLength = 0;
     // Iterate each character until a delimiter is reached.
     for (UInt32 i = 0; i < Length; ++i) {
@@ -571,4 +571,95 @@ void StringFilenameNoExtensionFromPath(char* Dest, const char* Path) {
     }
 
     StringMid(Dest, Path, Start, End - Start);
+}
+
+// ----------------------
+// FString implementation
+// ----------------------
+
+/**
+ * @brief
+ *
+ * @param String
+ * @param Length The string length not including the null terminator.
+ */
+void FStringEnsureAllocated(FString* String, UInt32 Length) {
+    if (String) {
+        if (String->Allocated < Length + 1) {
+            char* NewData = FMAllocate(sizeof(char) * Length + 1, MEMORY_TAG_STRING);
+            if (String->Data) {
+                // Copy over data if there is data to copy.
+                if (String->Length > 0) {
+                    StringNcopy(NewData, String->Data, String->Length);
+                }
+                // Clean up old data
+                FMFree(String->Data, sizeof(char) * String->Length + 1, MEMORY_TAG_STRING);
+            }
+
+            String->Data = NewData;
+            String->Length = Length;
+            String->Allocated = Length + 1;
+        }
+    }
+}
+
+void FStringCreate(FString* OutString) {
+    if (!OutString) {
+        FLERROR("FStringCreate requires a valid pointer to a string.");
+        return;
+    }
+
+    FMZeroMemory(OutString, sizeof(FString));
+
+    FStringEnsureAllocated(OutString, 0);
+    OutString->Data[0] = 0;  // Null terminator.
+}
+
+void FStringFromCString(const char* Source, FString* OutString){
+    if (!OutString) {
+        FLERROR("FStringFromCString requires a valid pointer to a string.");
+        return;
+    }
+
+    UInt32 SourceLength = StringLength(Source);
+    FMZeroMemory(OutString, sizeof(FString));
+
+    FStringEnsureAllocated(OutString, SourceLength);
+
+    StringNcopy(OutString->Data, Source, SourceLength);
+    OutString->Data[SourceLength] = 0;
+}
+
+void FStringDestroy(FString* String) {
+    if (String) {
+        FMFree(String->Data, sizeof(char) * String->Allocated, MEMORY_TAG_STRING);
+        FMZeroMemory(String, sizeof(FString));
+    }
+}
+
+UInt32 FStringLength(const FString* String) {
+    return String ? String->Length : 0;
+}
+
+UInt32 FStringUTF8Length(const FString* String) {
+    return String ? StringUTF8Length(String->Data) : 0;
+}
+
+void FStringAppendString(FString* String, const char* Source) {
+    if (String && Source) {
+        UInt32 Length = StringLength(Source);
+        FStringEnsureAllocated(String, String->Length + Length);
+        StringNcopy(String->Data + String->Length, Source, Length);
+        String->Data[String->Length + Length] = 0;
+        String->Length = String->Length + Length;
+    }
+}
+
+void FStringAppendFString(FString* String, const FString* Source) {
+    if (String && Source) {
+        FStringEnsureAllocated(String, String->Length + Source->Length);
+        StringNcopy(String->Data + String->Length, Source->Data, Source->Length);
+        String->Data[String->Length + Source->Length] = 0;
+        String->Length = String->Length + Source->Length;
+    }
 }

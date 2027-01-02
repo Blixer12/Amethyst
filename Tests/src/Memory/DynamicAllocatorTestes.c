@@ -571,29 +571,29 @@ UInt8 DynamicAllocatorMultipleAllocAlignedDifferentAlignmentsRandom() {
     ExpectShouldBe(TotalAllocatorSize, FreeSpace);
 
     // Allocate randomly until all have been allocated.
-    UInt32 AllocCount = 0;
-    while (AllocCount != AllocDataCount) {
+    UInt32 AllocationCount = 0;
+    while (AllocationCount != AllocDataCount) {
         UInt32 Index = (UInt32)FRandomInRange(0, AllocDataCount - 1);
         if (AllocateDatas[Index].Block == 0) {
             if (!UtilAllocate(&Alloc, &AllocateDatas[Index], &CurrentlyAllocated, HeaderSize, TotalAllocatorSize)) {
                 FLERROR("UtilAllocate failed on index: %u.", Index);
                 return false;
             }
-            AllocCount++;
+            AllocationCount++;
         }
     }
 
-    FLTRACE("Randomly allocated %u times. Freeing randomly...", AllocCount);
+    FLTRACE("Randomly allocated %u times. Freeing randomly...", AllocationCount);
 
     // Should all be allocated at this point, free randomly.
-    while (AllocCount > 0) {
+    while (AllocationCount > 0) {
         UInt32 Index = (UInt32)FRandomInRange(0, AllocDataCount - 1);
         if (AllocateDatas[Index].Block != 0) {
             if (!UtilFree(&Alloc, &AllocateDatas[Index], &CurrentlyAllocated, HeaderSize, TotalAllocatorSize)) {
                 FLERROR("UtilFree failed on index: %u.", Index);
                 return false;
             }
-            AllocCount--;
+            AllocationCount--;
         }
     }
 
@@ -640,10 +640,10 @@ UInt8 DynamicAllocatorMultipleAllocAndFreeAlignedDifferentAlignmentsRandom() {
 
     UInt32 OpCount = 0;
     const UInt32 MaxOpCount = 10000000;
-    UInt32 AllocCount = 0;
+    UInt32 AllocationCount = 0;
     while (OpCount < MaxOpCount) {
         // If there are no allocations, or we "roll" high, allocate. Otherwise deallocate.
-        if (AllocCount == 0 || FRandomInRange(0, 99) > 50) {
+        if (AllocationCount == 0 || FRandomInRange(0, 99) > 50) {
             while (true) {
                 UInt32 Index = (UInt32)FRandomInRange(0, AllocDataCount - 1);
                 if (AllocateDatas[Index].Block == 0) {
@@ -651,7 +651,7 @@ UInt8 DynamicAllocatorMultipleAllocAndFreeAlignedDifferentAlignmentsRandom() {
                         FLERROR("UtilAllocate failed on index: %u.", Index);
                         return false;
                     }
-                    AllocCount++;
+                    AllocationCount++;
                     break;
                 }
             }
@@ -664,7 +664,7 @@ UInt8 DynamicAllocatorMultipleAllocAndFreeAlignedDifferentAlignmentsRandom() {
                         FLERROR("UtilFree failed on index: %u.", Index);
                         return false;
                     }
-                    AllocCount--;
+                    AllocationCount--;
                     break;
                 }
             }

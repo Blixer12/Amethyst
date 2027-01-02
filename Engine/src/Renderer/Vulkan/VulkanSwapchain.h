@@ -20,12 +20,14 @@
  * @param Context A pointer to the Vulkan context.
  * @param Width The initial width of the surface area.
  * @param Height The initial height of the surface area.
+ * @param Flags Indicates how the swapchain should operate
  * @param Swapchain A pointer to the newly-created swapchain.
  */
 void VulkanSwapchainCreate(
-    VulkanContext* Context, 
-    UInt32 Width, 
-    UInt32 Height, 
+    VulkanContext* Context,
+    UInt32 Width,
+    UInt32 Height,
+    CrystalConfigFlags Flags,
     VulkanSwapchain* Swapchain);
 
 

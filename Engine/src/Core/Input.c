@@ -2,6 +2,8 @@
 #include "Core/Event.h"
 #include "Core/Memory.h"
 #include "Core/Logger.h"
+#include "Core/Keymap.h"
+#include "Containers/Stack.h"
 
 typedef struct KeyboardState {
     Bool8 Keys[256];
@@ -18,9 +20,15 @@ typedef struct InputState {
     KeyboardState KeyboardPrevious;
     MouseState MouseCurrent;
     MouseState MousePrevious;
+
+    Stack KeymapStack;
+    // Keymap ActiveKeymap;
 } InputState;
 
+// Internal input state pointer
 static InputState* StatePtr;
+
+Bool8 CheckModifiers(KeymapModifier Modifiers);
 
 void InputSystemInitialize(UInt64* MemoryRequirement, void* State) 
 {
@@ -32,6 +40,10 @@ void InputSystemInitialize(UInt64* MemoryRequirement, void* State)
 
     FMZeroMemory(State, sizeof(InputState));
     StatePtr = State;
+
+    // Create the keymap stack and an active keymap to apply to.
+    StackCreate(&StatePtr->KeymapStack, sizeof(Keymap));
+    // StatePtr->ActiveKeymap = KeymapCreate();
 
     (void)MemoryRequirement;
 
@@ -53,18 +65,101 @@ void InputUpdate(Float64 DeltaTime)
         return;
     }
 
+    // Handle hold bindings.
+    for (UInt32 k = 0; k < MaxKeys; ++k) {
+        Keys Key = (Keys)k;
+        if (InputIsKeyDown(Key) && InputWasKeyDown(Key)) {
+            UInt32 MapCount = StatePtr->KeymapStack.ElementCount;
+            Keymap* Maps = (Keymap*)StatePtr->KeymapStack.Memory;
+            for (Int32 M = (Int32)MapCount - 1; M >= 0; --M) {
+                Keymap* Map = &Maps[M];
+                KeymapBinding* Binding = Map->Entries[Key].Bindings;
+                Bool8 Unset = false;
+                while (Binding) {
+                    // If an unset is detected, stop processing.
+                    if (Binding->Type == KEYMAP_BIND_TYPE_UNSET) {
+                        Unset = true;
+                        break;
+                    } else if (Binding->Type == KEYMAP_BIND_TYPE_HOLD) {
+                        if (Binding->Callback && CheckModifiers(Binding->Modifiers)) {
+                            Binding->Callback(Key, Binding->Type, Binding->Modifiers, Binding->UserData);
+                        }
+                    }
+
+                    Binding = Binding->Next;
+                }
+                // If an unset is detected or the map is marked to override all, stop processing.
+                if (Unset || Map->OverridesAll) {
+                    break;
+                }
+            }
+        }
+    }
+
     // Copies current state into Previous
     FMCopyMemory(&StatePtr->KeyboardPrevious, &StatePtr->KeyboardCurrent, sizeof(KeyboardState));
     FMCopyMemory(&StatePtr->MousePrevious, &StatePtr->MouseCurrent, sizeof(MouseState));
 }
 
-void InputProcessKey(Keys Key, Bool8 Pressed)
-{
+Bool8 CheckModifiers(KeymapModifier Modifiers) {
+    if (Modifiers & KEYMAP_MODIFIER_SHIFT_BIT) {
+        if (!InputIsKeyDown(ShiftKey) && !InputIsKeyDown(LShiftKey) && !InputIsKeyDown(RShiftKey)) {
+            return false;
+        }
+    }
+    if (Modifiers & KEYMAP_MODIFIER_CONTROL_BIT) {
+        if (!InputIsKeyDown(ControlKey) && !InputIsKeyDown(LControlKey) && !InputIsKeyDown(RControlKey)) {
+            return false;
+        }
+    }
+    if (Modifiers & KEYMAP_MODIFIER_ALT_BIT) {
+        if (!!InputIsKeyDown(LAltKey) && !InputIsKeyDown(RAltKey)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void InputProcessKey(Keys Key, Bool8 Pressed) {
+    // KeymapEntry* MapEntry = &StatePtr->ActiveKeymap.Entries[Key];
+
     // Only handle this if the state actually changed.
     if (StatePtr->KeyboardCurrent.Keys[Key] != Pressed)
     {
         // Update internal state.
         StatePtr->KeyboardCurrent.Keys[Key] = Pressed;
+
+        // Check for key bindings
+        // Iterate keymaps top-down on the stack.
+        UInt32 MapCount = StatePtr->KeymapStack.ElementCount;
+        Keymap* Maps = (Keymap*)StatePtr->KeymapStack.Memory;
+        for (Int32 m = MapCount - 1; m >= 0; --m) {
+            Keymap* Map = &Maps[m];
+            KeymapBinding* Binding = &Map->Entries[Key].Bindings[0];
+            Bool8 Unset = false;
+            while (Binding) {
+                // If an unset is detected, stop processing.
+                if (Binding->Type == KEYMAP_BIND_TYPE_UNSET) {
+                    Unset = true;
+                    break;
+                } else if (Pressed && Binding->Type == KEYMAP_BIND_TYPE_PRESS) {
+                    if (Binding->Callback && CheckModifiers(Binding->Modifiers)) {
+                        Binding->Callback(Key, Binding->Type, Binding->Modifiers, Binding->UserData);
+                    }
+                } else if (!Pressed && Binding->Type == KEYMAP_BIND_TYPE_RELEASE) {
+                    if (Binding->Callback && CheckModifiers(Binding->Modifiers)) {
+                        Binding->Callback(Key, Binding->Type, Binding->Modifiers, Binding->UserData);
+                    }
+                }
+
+                Binding = Binding->Next;
+            }
+            // If an unset is detected or the map is marked to override all, stop processing.
+            if (Unset || Map->OverridesAll) {
+                break;
+            }
+        }
 
         // Fire off an event for immediate processing.
         EventContext Context;
@@ -478,6 +573,27 @@ const char* InputKeycodeString(Keys Key) {
             return "]";
 
         default:
-            return "undefined";
+            return "Undefined";
+    }
+}
+
+void InputKeymapAppend(const Keymap* Map) {
+    if (StatePtr && Map) {
+        // Add the keymap to the stack, then apply it.
+        if (!StackAppend(&StatePtr->KeymapStack, (void*)Map)) {
+            FLERROR("Failed to append keymap!");
+            return;
+        }
+    }
+}
+
+void InputKeymapRemove() {
+    if (StatePtr) {
+        // Remove the keymap from the stack, then re-apply the stack.
+        Keymap Removed;
+        if (!StackRemove(&StatePtr->KeymapStack, &Removed)) {
+            FLERROR("Failed to remove keymap!");
+            return;
+        }
     }
 }

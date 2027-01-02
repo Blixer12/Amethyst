@@ -19,7 +19,7 @@ typedef struct JobThread {
 
 typedef struct JobResultEntry {
     UInt16 ID;
-    PFNJobOnComplete Callback;
+    PFN_JobOnComplete Callback;
     UInt32 ParamSize;
     void* Params;
 } JobResultEntry;
@@ -48,7 +48,7 @@ typedef struct JobSystemState {
 
 static JobSystemState* StatePtr;
 
-static void StoreResult(PFNJobOnComplete Callback, UInt32 ParamSize, void* Params) {
+static void StoreResult(PFN_JobOnComplete Callback, UInt32 ParamSize, void* Params) {
     // Create the new entry.
     JobResultEntry Entry;
     Entry.ID = InvalidIDUInt16;
@@ -374,15 +374,15 @@ void JobSystemSubmit(JobInfo Info) {
     FLTRACE("Job queued.");
 }
 
-JobInfo JobCreate(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, PFNJobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize) {
+JobInfo JobCreate(PFN_JobStart EntryPoint, PFN_JobOnComplete OnSuccess, PFN_JobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize) {
     return JobCreatePriority(EntryPoint, OnSuccess, OnFail, ParamData, ParamDataSize, ResultDataSize, JOB_TYPE_GENERAL, JOB_PRIORITY_NORMAL);
 }
 
-JobInfo JobCreateType(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, PFNJobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type) {
+JobInfo JobCreateType(PFN_JobStart EntryPoint, PFN_JobOnComplete OnSuccess, PFN_JobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type) {
     return JobCreatePriority(EntryPoint, OnSuccess, OnFail, ParamData, ParamDataSize, ResultDataSize, Type, JOB_PRIORITY_NORMAL);
 }
 
-JobInfo JobCreatePriority(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, PFNJobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type, JobPriority Priority) {
+JobInfo JobCreatePriority(PFN_JobStart EntryPoint, PFN_JobOnComplete OnSuccess, PFN_JobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type, JobPriority Priority) {
     JobInfo Job;
     Job.EntryPoint = EntryPoint;
     Job.OnSuccess = OnSuccess;

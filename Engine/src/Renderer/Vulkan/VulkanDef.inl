@@ -200,6 +200,7 @@ typedef enum VulkanRenderPassState {
 
 // Should be unused since this engine is Vulkan 1.3+, however i don't feel like going off course
 // from the kohi game engine series, i am trying to get this to work
+// Also framebuffers...
 /**
  * @brief A representation of the Vulkan renderpass.
  */
@@ -229,6 +230,10 @@ typedef struct VulkanSwapchain {
      * Typically one less than the total number of images available.
      */
     UInt8 MaxFramesInFlight;
+
+    /** @brief Indicates various flags used for swapchain instantiation. */
+    CrystalConfigFlags Flags;
+
     /** @brief The swapchain internal handle. */
     VkSwapchainKHR Handle;
     /** @brief The number of swapchain images. */
@@ -601,7 +606,10 @@ typedef struct VulkanContext {
     /** @brief The current frame. */
     UInt32 CurrentFrame;
 
+    /** @brief Indicates if the swapchain is currently being recreated. */
     Bool8 RecreateSwapchain;
+
+    Bool8 RenderFlagChanged;
 
     /** @brief The framebuffer's current width. */
     UInt32 FramebufferWidth;

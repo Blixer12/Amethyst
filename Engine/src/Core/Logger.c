@@ -3,6 +3,7 @@
 #include "FString.h"
 #include "Platform/Platform.h"
 #include "Platform/Filesystem.h"
+#include "Console.h"
 
 //NOTE: Temporary
 #include <stdarg.h>
@@ -62,14 +63,18 @@ void LogOutput(LogLevel Level, const char* Message, ...)
     char MessageBuffer[MessageLength];
     // temp_buffer[0] = '\0';
 
-    va_list arg_ptr;
-    va_start(arg_ptr, Message);
-    StringFormatV(MessageBuffer, Message, arg_ptr);
-    va_end(arg_ptr);
+    va_list ArgumentPtr;
+    va_start(ArgumentPtr, Message);
+    StringFormatV(MessageBuffer, Message, ArgumentPtr);
+    va_end(ArgumentPtr);
 
+    // Prepend log level to message
     StringFormat(MessageBuffer, "%s%s\n", LevelStrings[Level], MessageBuffer);
 
-    //Platform Specific Output
+    // Pass along to console consumers.
+    ConsoleWriteLine(Level, MessageBuffer);
+
+    // Platform Specific Output
     if (IsError) {
         PlatformConsoleWriteError(MessageBuffer, Level);
     } else {

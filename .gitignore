@@ -8,6 +8,7 @@
 *.log
 .clangd
 .d
+**/.DS_Store
 
 # =========================
 #       File Paths

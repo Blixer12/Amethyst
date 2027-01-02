@@ -174,10 +174,22 @@ typedef struct Renderbuffer {
     void* InternalData;
 } Renderbuffer;
 
+
+typedef enum CrystalConfigFlagBits {
+    /** @brief Indicates that vsync should be enabled. */
+    CRYSTAL_CONFIG_FLAG_VSYNC_ENABLED_BIT = 0x1,
+    /** @brief Configures the Crystal backend in a way that conserves power where possible. */
+    CRYSTAL_CONFIG_FLAG_POWER_SAVING_BIT = 0x2,
+} CrystalConfigFlagBits;
+
+typedef UInt32 CrystalConfigFlags;
+
 /** @brief The generic configuration for the crystal backend. */
 typedef struct CrystalBackendConfig {
     /** @brief The name of the application */
     const char* ApplicationName;
+    /** @brief Various configuration flags for crystal backend setup. */
+    CrystalConfigFlags Flags;
 } CrystalBackendConfig;
 
 /**
@@ -553,9 +565,27 @@ typedef struct CrystalBackend {
     UInt8 (*WindowAttachmentCountGet)();
 
     /**
-     * @brief Indicates if the renderer is capable of multi-threading.
+     * @brief Indicates if Crystal is capable of multi-threading.
      */
     Bool8 (*IsMultithreaded)();
+
+    /**
+     * @brief Indicates if the provided flag is enabled. If multiple
+     * flags are passed, all must be set for this to return true.
+     *
+     * @param Flag The flag to be checked.
+     * @return True if the flag(s) set; otherwise false.
+     */
+    Bool8 (*FlagEnabled)(CrystalConfigFlags Flag);
+
+    /**
+     * @brief Sets whether the included flag(s) are enabled or not. If multiple flags
+     * are passed, multiple are set at once.
+     *
+     * @param Flag The flag to be checked.
+     * @param Enabled Indicates whether or not to enable the flag(s).
+     */
+    void (*FlagSetEnabled)(CrystalConfigFlags Flag, Bool8 Enabled);
 
     /**
      * @brief Creates and assigns the renderer-backend-specific buffer.

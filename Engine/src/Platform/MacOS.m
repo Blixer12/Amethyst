@@ -870,7 +870,7 @@ Keys TranslateKeycode(UInt32 NSKeycode) {
         case 0x2C:
             return SlashKey;
         case 0x0A:
-            return KeysCount; // ?
+            return MaxKeys; // ?
 
         case 0x33:
             return BackspaceKey;
@@ -941,13 +941,13 @@ Keys TranslateKeycode(UInt32 NSKeycode) {
         case 0x37:
             return LSuperKey;
         case 0x6E:
-            return KeysCount; // Menu
+            return MaxKeys; // Menu
         case 0x47:
             return NumLockKey;
         case 0x79:
-            return KeysCount; // Page down
+            return MaxKeys; // Page down
         case 0x74:
-            return KeysCount; // Page up
+            return MaxKeys; // Page up
         case 0x7C:
             return RightKey;
         case 0x3D:
@@ -981,7 +981,7 @@ Keys TranslateKeycode(UInt32 NSKeycode) {
             return SubtractKey;
 
         default:
-            return KeysCount;
+            return MaxKeys;
     }
 }
 

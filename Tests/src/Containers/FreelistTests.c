@@ -360,10 +360,10 @@ UInt8 FreelistMultipleAllocateAndFreeRandom() {
     UInt64 CurrentlyAllocated = 0;
     UInt32 OpCount = 0;
     const UInt32 MaxOpCount = 100000;
-    UInt32 AllocCount = 0;
+    UInt32 AllocationCount = 0;
     while (OpCount < MaxOpCount) {
         // If there are no allocations, or we "roll" high, allocate. Otherwise deallocate.
-        if (AllocCount == 0 || FRandomInRange(0, 99) > 50) {
+        if (AllocationCount == 0 || FRandomInRange(0, 99) > 50) {
             while (true) {
                 UInt32 Index = (UInt32)FRandomInRange(0, AllocDataCount - 1);
                 // Look for an un-allocated block.
@@ -372,7 +372,7 @@ UInt8 FreelistMultipleAllocateAndFreeRandom() {
                         FLERROR("UtilFreelistAllocate failed on index: %u.", Index);
                         return false;
                     }
-                    AllocCount++;
+                    AllocationCount++;
                     break;
                 }
             }
@@ -386,7 +386,7 @@ UInt8 FreelistMultipleAllocateAndFreeRandom() {
                         FLERROR("UtilFreelistFree failed on index: %u.", Index);
                         return false;
                     }
-                    AllocCount--;
+                    AllocationCount--;
                     break;
                 }
             }

@@ -86,6 +86,9 @@ UInt8 VulkanRendererWindowAttachmentCountGet();
 
 Bool8 VulkanRendererIsMultithreaded();
 
+Bool8 VulkanRendererFlagEnabled(CrystalConfigFlags Flag);
+void VulkanRendererFlagSetEnabled(CrystalConfigFlags Flag, Bool8 Enabled);
+
 Bool8 VulkanBufferCreateInternal(Renderbuffer* Buffer);
 void VulkanBufferDestroyInternal(Renderbuffer* Buffer);
 Bool8 VulkanBufferResize(Renderbuffer* Buffer, UInt64 NewSize);

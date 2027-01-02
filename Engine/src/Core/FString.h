@@ -384,3 +384,32 @@ FAPI void StringFilenameFromPath(char* Dest, const char* Path);
  * @param Path The full path to extract from.
  */
 FAPI void StringFilenameNoExtensionFromPath(char* Dest, const char* Path);
+
+// ----------------------
+// FString implementation
+// ----------------------
+
+/**
+ * @brief A FString is a managed string for higher-level logic to use. It is
+ * safer and, in some cases quicker than a typical CString because it maintains
+ * length/allocation information and doesn't have to use strlen on most of its
+ * internal operations. (derived from kstring)
+ */
+typedef struct FString {
+    /** @brief The current length of the string in bytes. */
+    UInt32 Length;
+    /** @brief The amount of currently allocated memory. Always accounts for a null terminator. */
+    UInt32 Allocated;
+    /** @brief The raw string data. */
+    char* Data;
+} FString;
+
+FAPI void FStringCreate(FString* OutString);
+FAPI void FStringFromCString(const char* Source, FString* OutString);
+FAPI void FStringDestroy(FString* String);
+
+FAPI UInt32 FStringLength(const FString* String);
+FAPI UInt32 FStringUTF8Length(const FString* String);
+
+FAPI void FStringAppendString(FString* String, const char* Source);
+FAPI void FStringAppendFString(FString* String, const FString* Source);

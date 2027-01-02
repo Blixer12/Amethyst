@@ -3,10 +3,10 @@
 #include "Defines.h"
 
 /** @brief A function pointer definition for jobs. */
-typedef Bool8 (*PFNJobStart)(void*, void*);
+typedef Bool8 (*PFN_JobStart)(void*, void*);
 
 /** @brief A function pointer definition for completion of a job. */
-typedef void (*PFNJobOnComplete)(void*);
+typedef void (*PFN_JobOnComplete)(void*);
 
 /** @brief Describes a type of job. */
 typedef enum JobType {
@@ -55,13 +55,13 @@ typedef struct JobInfo {
     JobPriority Priority;
 
     /** @brief A function pointer to be invoked when the job starts. Required. */
-    PFNJobStart EntryPoint;
+    PFN_JobStart EntryPoint;
 
     /** @brief A function pointer to be invoked when the job successfully completes. Optional. */
-    PFNJobOnComplete OnSuccess;
+    PFN_JobOnComplete OnSuccess;
 
     /** @brief A function pointer to be invoked when the job successfully fails. Optional. */
-    PFNJobOnComplete OnFail;
+    PFN_JobOnComplete OnFail;
 
     /** @brief Data to be passed to the entry point upon execution. */
     void* ParamData;
@@ -114,7 +114,7 @@ FAPI void JobSystemSubmit(JobInfo Info);
  * @param ResultDataSize The size of result data to be passed on to success callback. Pass 0 if not used.
  * @returns The newly created job information to be submitted for execution.
  */
-FAPI JobInfo JobCreate(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, PFNJobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize);
+FAPI JobInfo JobCreate(PFN_JobStart EntryPoint, PFN_JobOnComplete OnSuccess, PFN_JobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize);
 
 /**
  * @brief Creates a new job with default priority (Normal).
@@ -127,7 +127,7 @@ FAPI JobInfo JobCreate(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, PFNJo
  * @param Type The type of job. Used to determine which thread the job executes on.
  * @returns The newly created job information to be submitted for execution.
  */
-FAPI JobInfo JobCreateType(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, PFNJobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type);
+FAPI JobInfo JobCreateType(PFN_JobStart EntryPoint, PFN_JobOnComplete OnSuccess, PFN_JobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type);
 
 /**
  * @brief Creates a new job with the provided priority.
@@ -141,4 +141,4 @@ FAPI JobInfo JobCreateType(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, P
  * @param Priority The priority of this job. Higher priority jobs obviously run sooner.
  * @returns The newly created job information to be submitted for execution.
  */
-FAPI JobInfo JobCreatePriority(PFNJobStart EntryPoint, PFNJobOnComplete OnSuccess, PFNJobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type, JobPriority Priority);
+FAPI JobInfo JobCreatePriority(PFN_JobStart EntryPoint, PFN_JobOnComplete OnSuccess, PFN_JobOnComplete OnFail, void* ParamData, UInt32 ParamDataSize, UInt32 ResultDataSize, JobType Type, JobPriority Priority);

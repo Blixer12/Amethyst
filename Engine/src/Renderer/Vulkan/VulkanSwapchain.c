@@ -9,18 +9,19 @@
 #include "Systems/TextureSystem.h"
 
 // Helper function to create a swapchain
-void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain* Swapchain);
+void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, CrystalConfigFlags Flags, VulkanSwapchain* Swapchain);
 
 // Helper function to destroy a swapchain
 void Destroy(VulkanContext* Context, VulkanSwapchain* Swapchain);
 
 void VulkanSwapchainCreate(
-    VulkanContext* Context, 
-    UInt32 Width, 
-    UInt32 Height, 
+    VulkanContext* Context,
+    UInt32 Width,
+    UInt32 Height,
+    CrystalConfigFlags Flags,
     VulkanSwapchain* Swapchain)
     {
-        Create(Context, Width, Height, Swapchain);
+        Create(Context, Width, Height, Flags, Swapchain);
     }
 
 void VulkanSwapchainRecreate(
@@ -30,7 +31,7 @@ void VulkanSwapchainRecreate(
     VulkanSwapchain* Swapchain)
     {
         Destroy(Context, Swapchain);
-        Create(Context, Width, Height, Swapchain);
+        Create(Context, Width, Height, Swapchain->Flags, Swapchain);
     }
 
 void VulkanSwapchainDestroy(
@@ -93,7 +94,7 @@ void VulkanSwapchainPresent(
 
     }
 
-void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain* Swapchain)
+void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, CrystalConfigFlags Flags, VulkanSwapchain* Swapchain)
 {
     VkExtent2D SwapchainExtent = {Width, Height};
 
@@ -170,29 +171,45 @@ void Create(VulkanContext* Context, UInt32 Width, UInt32 Height, VulkanSwapchain
             Swapchain->IsFormatUnorm = false;
         }
 
-    VkPresentModeKHR PresentMode = VK_PRESENT_MODE_FIFO_KHR; // The absolute fallback guaranteed by Vulkan spec
-
-    // Rank modes in order of preference
+    // FIFO and MAILBOX support vsync; IMMEDIATE does not.
+    // TODO: vsync seems to hold up the game update for some reason.
+    // It theoretically should be post-update and pre-render where that happens.
+    Swapchain->Flags = Flags;
+    VkPresentModeKHR PresentMode = VK_PRESENT_MODE_FIFO_KHR; // Guaranteed by Vulkan spec
+        
+    // Scan available presentation modes.
     Bool8 MailboxSupported = false;
     Bool8 FIFOLatestSupported = false;
     Bool8 FIFORelaxedSupported = false;
     Bool8 ImmediateSupported = false;
-
-    for (UInt32 i = 0; i < Context->Device.SwapchainSupport.PresentModeCount; ++i) {
-        VkPresentModeKHR Mode = Context->Device.SwapchainSupport.PresentModes[i];
-
-        if (Mode == VK_PRESENT_MODE_MAILBOX_KHR) MailboxSupported = true;
-        else if (Mode == VK_PRESENT_MODE_FIFO_LATEST_READY_KHR) FIFOLatestSupported = true;
-        else if (Mode == VK_PRESENT_MODE_FIFO_RELAXED_KHR) FIFORelaxedSupported = true;
-        else if (Mode == VK_PRESENT_MODE_IMMEDIATE_KHR) ImmediateSupported = true;
+        
+    for (UInt32 Index = 0; Index < Context->Device.SwapchainSupport.PresentModeCount; ++Index) {
+        VkPresentModeKHR Mode = Context->Device.SwapchainSupport.PresentModes[Index];
+    
+        if (Mode == VK_PRESENT_MODE_MAILBOX_KHR) {
+            MailboxSupported = true;
+        } else if (Mode == VK_PRESENT_MODE_FIFO_LATEST_READY_KHR) {
+            FIFOLatestSupported = true;
+        } else if (Mode == VK_PRESENT_MODE_FIFO_RELAXED_KHR) {
+            FIFORelaxedSupported = true;
+        } else if (Mode == VK_PRESENT_MODE_IMMEDIATE_KHR) {
+            ImmediateSupported = true;
+        }
     }
-
-    if (MailboxSupported) {
-        PresentMode = VK_PRESENT_MODE_MAILBOX_KHR;
-    } else if (Context->Preferences.PresentModeFifoLatestReady && FIFOLatestSupported) {
-        PresentMode = VK_PRESENT_MODE_FIFO_LATEST_READY_KHR;
-    } else if (FIFORelaxedSupported) {
-        PresentMode = VK_PRESENT_MODE_FIFO_RELAXED_KHR;
+    
+    if ((Flags & CRYSTAL_CONFIG_FLAG_VSYNC_ENABLED_BIT) != 0) {
+        Bool8 PowerSaving = (Flags & CRYSTAL_CONFIG_FLAG_POWER_SAVING_BIT) != 0;
+    
+        // Prefer MAILBOX unless power-saving mode is active.
+        if (!PowerSaving && MailboxSupported) {
+            PresentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+        } else if (Context->Preferences.PresentModeFifoLatestReady && FIFOLatestSupported) {
+            PresentMode = VK_PRESENT_MODE_FIFO_LATEST_READY_KHR;
+        } else if (FIFORelaxedSupported) {
+            PresentMode = VK_PRESENT_MODE_FIFO_RELAXED_KHR;
+        } else {
+            PresentMode = VK_PRESENT_MODE_FIFO_KHR;
+        }
     } else if (ImmediateSupported) {
         PresentMode = VK_PRESENT_MODE_IMMEDIATE_KHR;
     }

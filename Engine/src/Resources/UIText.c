@@ -94,7 +94,7 @@ void UITextDestroy(UIText* Text) {
         IdentifierReleaseID(Text->UniqueID);
         if (Text->Text) {
             UInt32 TextLength = StringLength(Text->Text);
-            FMFree(Text->Text, sizeof(char) * TextLength, MEMORY_TAG_STRING);
+            FMFree(Text->Text, sizeof(char) * (TextLength + 1), MEMORY_TAG_STRING);
             Text->Text = 0;
         }
 
@@ -123,7 +123,7 @@ void UITextSetText(UIText* UIText, const char* Text) {
         }
 
         UInt32 TextLength = StringLength(UIText->Text);
-        FMFree(UIText->Text, sizeof(char) * TextLength, MEMORY_TAG_STRING);
+        FMFree(UIText->Text, sizeof(char) * (TextLength + 1), MEMORY_TAG_STRING);
         UIText->Text = StringDuplicate(Text);
 
         // Verify atlas has the glyphs needed.
@@ -138,14 +138,16 @@ void UITextSetText(UIText* UIText, const char* Text) {
 void UITextDraw(UIText* UIText) {
     // TODO: utf8 length
     UInt32 TextLength = StringLength(UIText->Text);
-    static const UInt64 QuadVertCount = 4;
-    if (!CrystalRenderbufferDraw(&UIText->VertexBuffer, 0, TextLength * QuadVertCount, true)) {
-        FLERROR("Failed to draw UI font vertex buffer.");
-    }
+    if (TextLength > 0) {
+        static const UInt64 QuadVertCount = 4;
+        if (!CrystalRenderbufferDraw(&UIText->VertexBuffer, 0, TextLength * QuadVertCount, true)) {
+            FLERROR("Failed to draw UI font vertex buffer.");
+        }
 
-    static const UInt8 QuadIndexCount = 6;
-    if (!CrystalRenderbufferDraw(&UIText->IndexBuffer, 0, TextLength * QuadIndexCount, false)) {
-        FLERROR("Failed to draw UI font index buffer.");
+        static const UInt8 QuadIndexCount = 6;
+        if (!CrystalRenderbufferDraw(&UIText->IndexBuffer, 0, TextLength * QuadIndexCount, false)) {
+            FLERROR("Failed to draw UI font index buffer.");
+        }
     }
 }
 
@@ -154,6 +156,11 @@ void RegenerateGeometry(UIText* Text) {
     UInt32 TextLengthUTF8 = StringUTF8Length(Text->Text);
     // Also get the length in characters.
     UInt32 CharLength = StringLength(Text->Text);
+
+    // Don't try to regenerate geometry for something that doesn't have any text.
+    if (TextLengthUTF8 < 1) {
+        return;
+    }
 
     // Calculate buffer sizes.
     static const UInt64 VertsPerQuad = 4;

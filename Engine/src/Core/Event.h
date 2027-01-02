@@ -166,7 +166,7 @@ typedef enum SystemEventCode {
      */
     EVENT_RESIZED      = 0x08,
 
-    /** @brief Change the renderer mode, for debugging purposes
+    /** @brief Change the render mode, for debugging purposes
      * Context usage:
      * Int32 Mode = Context.Data.Int32[0]
      */
@@ -194,7 +194,7 @@ typedef enum SystemEventCode {
     EVENT_OBJECT_HOVER_ID_CHANGED = 0x15,
 
     /** 
-     * @brief An event fired by the renderer backend to indicate when any render targets
+     * @brief An event fired by the Crystal backend to indicate when any render targets
      * associated with the default window resources need to be refreshed (i.e. a window resize)
      */
     EVENT_DEFAULT_RENDERTARGET_REFRESH_REQUIRED = 0x16,

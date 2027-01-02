@@ -16,6 +16,8 @@
 
 #include "Defines.h"
 
+struct Keymap;
+
 /**
  * @brief Represents available mouse buttons.
  */
@@ -324,7 +326,7 @@ typedef enum Keys {
     RBracketKey = 0xDD,
 
     /** @brief Total count of available keys. */
-    KeysCount = 0xFF
+    MaxKeys = 0xFF
 } Keys;
 
 /**
@@ -453,3 +455,7 @@ void InputProcessMouseWheel(Int8 WheelDelta);
  * @return const char*
  */
 FAPI const char* InputKeycodeString(Keys Key);
+
+FAPI void InputKeymapAppend(const struct Keymap* Map);
+
+FAPI void InputKeymapRemove();

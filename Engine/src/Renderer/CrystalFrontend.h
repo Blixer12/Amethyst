@@ -363,9 +363,27 @@ Bool8 CrystalRenderpassCreate(const RenderpassConfig* Config, Renderpass* Render
 void CrystalRenderpassDestroy(Renderpass* Renderpass);
 
 /**
- * @brief Indicates if the renderer is capable of multi-threading.
+ * @brief Indicates if Crystal is capable of multi-threading.
  */
 Bool8 CrystalIsMultithreaded();
+
+/**
+ * @brief Indicates if the provided flag is enabled. If multiple
+ * flags are passed, all must be set for this to return true.
+ *
+ * @param Flag The flag to be checked.
+ * @return True if the flag(s) set; otherwise false.
+ */
+FAPI Bool8 CrystalFlagEnabled(CrystalConfigFlags Flag);
+
+/**
+ * @brief Sets whether the included flag(s) are enabled or not. If multiple flags
+ * are passed, multiple are set at once.
+ *
+ * @param Flag The flag to be checked.
+ * @param Enabled Indicates whether or not to enable the flag(s).
+ */
+FAPI void CrystalFlagSetEnabled(CrystalConfigFlags Flag, Bool8 Enabled);
 
 /**
  * @brief Creates a new renderbuffer to hold data for a given purpose/use. Backed by a

@@ -313,7 +313,7 @@ typedef struct MaterialConfig {
 typedef struct Material {
     /** @brief The material id. */
     UInt32 ID;
-    /** @brief The internal material id. Used by the renderer backend to map to internal resources. */
+    /** @brief The internal material id. Used by the Crystal backend to map to internal resources. */
     UInt32 InternalID;
     /** @brief The material generation. Incremented every time the material is changed. */
     UInt32 Generation;
@@ -352,7 +352,7 @@ constexpr UInt32 GeometryNameMaxLength = 256;
 typedef struct Geometry {
     /** @brief The geometry identifier. */
     UInt32 ID;
-    /** @brief The internal geometry identifier, used by the renderer backend to map to internal resources. */
+    /** @brief The internal geometry identifier, used by the Crystal backend to map to internal resources. */
     UInt32 InternalID;
     /** @brief The geometry generation. Incremented every time the geometry changes. */
     UInt16 Generation;

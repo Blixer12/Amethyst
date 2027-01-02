@@ -531,7 +531,7 @@ Bool8 SelectPhysicalDevice(VulkanContext* Context)
     }
 
     // Combined clean final evaluation output
-    FLINFO("--> Successfully elected physical system GPU: %s (Type: %s, Score: %d)", 
+    FLINFO("Successfully elected physical system GPU: %s (Type: %s, Score: %d)", 
     BestProperties.deviceName, 
     DeviceTypeString, 
     BestScore);

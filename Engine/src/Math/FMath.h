@@ -42,6 +42,9 @@ static constexpr Float32 F_DEG2RAD_MULTIPLIER = F_PI / 180.0f;
 /** @brief A multiplier used to convert radians to degrees. */
 static constexpr Float32 F_RAD2DEG_MULTIPLIER = 180.0f / F_PI;
 
+/** @brief The multiplier to convert seconds to microseconds. */
+static constexpr Float32 F_SEC_TO_US_MULTIPLIER = (1000.0f * 1000.0f);
+
 /** @brief The multiplier to convert seconds to milliseconds. */
 static constexpr Float32 F_SEC_TO_MS_MULTIPLIER = 1000.0f;
 
@@ -1464,7 +1467,7 @@ FINLINE Float32 RadiansToDegrees(Float32 Radians) {
  * @param NewMax The maximum value from the new range.
  * @return The converted value.
  */
-FINLINE Float32 RangeConvertF32(Float32 Value, Float32 OldMin, Float32 OldMax, Float32 NewMin, Float32 NewMax) {
+FINLINE Float32 RangeConvertFloat32(Float32 Value, Float32 OldMin, Float32 OldMax, Float32 NewMin, Float32 NewMax) {
     return (((Value - OldMin) * (NewMax - NewMin)) / (OldMax - OldMin)) + NewMin;
 }
 

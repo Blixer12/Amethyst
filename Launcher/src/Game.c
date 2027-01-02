@@ -7,6 +7,8 @@
 #include <Core/Input.h>
 #include <Core/Event.h>
 #include <Core/Metrics.h>
+#include <Core/Clock.h>
+#include <Core/Console.h>
 
 #include <Containers/Vector.h>
 
@@ -23,6 +25,9 @@
 #include <Systems/GeometrySystem.h>
 #include <Systems/MaterialSystem.h>
 #include <Systems/RenderViewSystem.h>
+#include "DebugConsole.h"
+#include "GameCommands.h"
+#include "GameKeybinds.h"
 // TODO: end temp
 
 Bool8 ConfigureRenderViews(ApplicationConfig* Config);
@@ -93,36 +98,41 @@ Bool8 GameOnDebugEvent(UInt16 Code, void* Sender, void* Receiver, EventContext D
 }
 
 Bool8 GameOnKey(UInt16 Code, void* Sender, void* Receiver, EventContext Context) {
+    (void)Code;
+    (void)Sender;
     (void)Receiver;
-    if (Code == EVENT_KEY_PRESSED) {
-        UInt16 KeyCode = Context.Data.UInt16[0];
-        if (KeyCode == EscapeKey) {
-            // NOTE: Technically firing an event to itself, but there may be other listeners.
-            EventContext Data = {0};
-            EventFire(EVENT_APPLICATION_QUIT, 0, Data);
-
-            // Block anything else from processing this.
-            return true;
-        } else if (KeyCode == AKey) {
-            // Example on checking for a key
-            // FLDEBUG("Explicit - A key pressed!");
-        } else {
-            // FLDEBUG("'%s' key pressed in window.", InputKeycodeString(KeyCode));
-        }
-    } else if (Code == EVENT_KEY_RELEASED) {
-        UInt16 KeyCode = Context.Data.UInt16[0];
-        if (KeyCode == BKey) {
-            // Example on checking for a key
-            // FLDEBUG("Explicit - B key released!");
-        } else {
-            // FLDEBUG("'%s' key released in window.", InputKeycodeString(KeyCode));
-        }
-    }
+    (void)Context;
+    //if (Code == EVENT_KEY_PRESSED) {
+    //    UInt16 KeyCode = Context.Data.UInt16[0];
+    //    if (KeyCode == EscapeKey) {
+    //        // NOTE: Technically firing an event to itself, but there may be other listeners.
+    //        EventContext Data = {0};
+    //        EventFire(EVENT_APPLICATION_QUIT, 0, Data);
+    //
+    //        // Block anything else from processing this.
+    //        return true;
+    //    } else if (KeyCode == AKey) {
+    //        // Example on checking for a key
+    //        // FLDEBUG("Explicit - A key pressed!");
+    //    } else {
+    //        // FLDEBUG("'%s' key pressed in window.", InputKeycodeString(KeyCode));
+    //    }
+    //} else if (Code == EVENT_KEY_RELEASED) {
+    //    UInt16 KeyCode = Context.Data.UInt16[0];
+    //    if (KeyCode == BKey) {
+    //        // Example on checking for a key
+    //        // FLDEBUG("Explicit - B key released!");
+    //    } else {
+    //        // FLDEBUG("'%s' key released in window.", InputKeycodeString(KeyCode));
+    //    }
+    //}
     return false;
 }
 
 Bool8 GameBoot(struct Game *Instance) {
     FLINFO("Booting Launcher");
+
+    DebugConsoleCreate();
 
     // Setup the frame allocator.
     LinearAllocatorCreate(MEBIBYTES(64), 0, &Instance->FrameAllocator);
@@ -159,11 +169,18 @@ Bool8 GameBoot(struct Game *Instance) {
         return false;
     }
 
+    // Keymaps
+    GameSetupKeymaps(Instance);
+    // Console commands
+    GameSetupCommands(Instance);
+
     return true;
 }
 
 Bool8 GameInitialize(Game* Instance) {
     FLDEBUG("GameInitialized() called!");
+
+    DebugConsoleLoad();
 
     GameState* State = (GameState*)Instance->State;
 
@@ -179,11 +196,11 @@ Bool8 GameInitialize(Game* Instance) {
     // Move debug text to bottom of screen
     UITextSetPosition(&State->TestText, Vec3Create(20, State->Height - 164, 0));
 
-    if (!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 64, "Hello!\nこんにちは、", &State->TestSysText)) {
+    if (!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 48, "Hello!\nこんにちは、", &State->TestSysText)) {
         FLERROR("Failed to load basic UI system text.");
         return false;
     }
-    UITextSetPosition(&State->TestSysText, Vec3Create(20, 84, 0));
+    UITextSetPosition(&State->TestSysText, Vec3Create(500, 550, 0));
 
     // Skybox
     if (!SkyboxCreate("BlueSky", &State->Skybox)) {
@@ -301,6 +318,11 @@ Bool8 GameInitialize(Game* Instance) {
     State->UIMeshes[0].Transform = TransformCreate();
     State->UIMeshes[0].Generation = 0;
 
+    // Move it and rotate it some
+    // Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 0, .z = 1}, DegreesToRadians(-45.0f), false);
+    // TransformTranslateRotate(&State->UIMeshes[0].Transform, (Vec3){.x = 5, .y = 5, .z = 0}, Rotation);
+    TransformTranslate(&State->UIMeshes[0].Transform, (Vec3){.x = 650, .y = 20, .z = 0});
+
     // State->TestGeometry = GeometrySystemGetDefault();
     // TODO: end temp
 
@@ -317,6 +339,9 @@ Bool8 GameInitialize(Game* Instance) {
     EventRegister(EVENT_KEY_RELEASED, Instance, GameOnKey);
 
     FMZeroMemory(&Instance->FrameData, sizeof(GameFrameData));
+
+    FMZeroMemory(&State->UpdateClock, sizeof(Clock));
+    FMZeroMemory(&State->RenderClock, sizeof(Clock));
 
     return true;
 }
@@ -338,6 +363,8 @@ void GameShutdown(Game* Instance) {
 
     EventUnregister(EVENT_KEY_PRESSED, Instance, GameOnKey);
     EventUnregister(EVENT_KEY_RELEASED, Instance, GameOnKey);
+
+    DebugConsoleDestroy();
 }
 
 static Float32 WrapDegrees180(Float32 Degrees) {
@@ -362,102 +389,14 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
     // Clear frame data
     FMZeroMemory(&Instance->FrameData, sizeof(GameFrameData));
 
-    static UInt64 AllocationCount = 0;
-    UInt64 PreviousAllocationCount = AllocationCount;
-    AllocationCount = GetMemoryAllocationCount();
-    if (InputIsKeyUp('M') && InputWasKeyDown('M')) {
-        char* Usage = GetMemoryUsageString();
-        FLDEBUG(Usage);
-        StringFree(Usage);
-        FLDEBUG("Allocations: %llu (%llu this frame)", AllocationCount, AllocationCount - PreviousAllocationCount);
-    }
-
-    // NOTE: Temporary
-    if (InputIsKeyUp(TKey) && InputWasKeyDown(TKey)) {
-        FLDEBUG("Swapping texture!");
-        EventContext Context = {0};
-        EventFire(EVENT_DEBUG0, Instance, Context);
-    }
-    // NOTE: End temporary
-
     GameState* State = (GameState*)Instance->State;
 
-    static const Float32 TemporaryMoveSpeed = 50.0f;
+    ClockStart(&State->UpdateClock);
+    State->DeltaTime = DeltaTime;
 
-    if (InputIsKeyDown(WKey)) {
-        CameraMoveForward(State->WorldCamera, TemporaryMoveSpeed * DeltaTime);
-    }
-
-    if (InputIsKeyDown(AKey)) {
-        CameraMoveLeft(State->WorldCamera, TemporaryMoveSpeed * DeltaTime);
-    }
-
-    if (InputIsKeyDown(SKey)) {
-        CameraMoveBackward(State->WorldCamera, TemporaryMoveSpeed * DeltaTime);
-    }
-
-    if (InputIsKeyDown(DKey)) {
-        CameraMoveRight(State->WorldCamera, TemporaryMoveSpeed * DeltaTime);
-    }
-
-    if (InputIsKeyDown(SpaceKey)) {
-        CameraMoveUp(State->WorldCamera, TemporaryMoveSpeed * DeltaTime);
-    }
-
-    if (InputIsKeyDown(XKey)) {
-        CameraMoveDown(State->WorldCamera, TemporaryMoveSpeed * DeltaTime);
-    }
-
-    if (InputIsKeyDown(QKey) || InputIsKeyDown(LeftKey)) {
-        CameraYaw(State->WorldCamera, 2.0f * DeltaTime);
-    }
-
-    if (InputIsKeyDown(EKey) || InputIsKeyDown(RightKey)) {
-        CameraYaw(State->WorldCamera, -2.0f * DeltaTime);
-    }
-
-    if (InputIsKeyDown(UpKey)) {
-        CameraPitch(State->WorldCamera, 2.0f * DeltaTime);
-    }
-
-    if (InputIsKeyDown(DownKey)) {
-        CameraPitch(State->WorldCamera, -2.0f * DeltaTime);
-    }
-
-    if (InputIsKeyUp(PKey) && InputWasKeyDown(PKey)) {
-        FLDEBUG(
-            "Position:[%.2f, %.2f, %.2f]",
-            State->WorldCamera->Position.x,
-            State->WorldCamera->Position.y,
-            State->WorldCamera->Position.z);
-    }
-
-    // RENDERER DEBUG FUNCTIONS
-    if (InputIsKeyUp('1') && InputWasKeyDown('1')) {
-        EventContext Data = {0};
-        Data.Data.Int32[0] = RENDERER_VIEW_MODE_LIGHTING;
-        EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
-    }
-
-    if (InputIsKeyUp('2') && InputWasKeyDown('2')) {
-        EventContext Data = {0};
-        Data.Data.Int32[0] = RENDERER_VIEW_MODE_NORMALS;
-        EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
-    }
-
-    if (InputIsKeyUp('0') && InputWasKeyDown('0')) {
-        EventContext Data = {0};
-        Data.Data.Int32[0] = RENDERER_VIEW_MODE_DEFAULT;
-        EventFire(EVENT_SET_RENDER_MODE, Instance, Data);
-    }
-
-    // TODO: temp
-    // Bind a key to load up some data.
-    if (InputIsKeyUp('L') && InputWasKeyDown('L')) {
-        EventContext Data = {0};
-        EventFire(EVENT_DEBUG1, Instance, Data);
-    }
-    // TODO: end temp
+    // Track allocation differences.
+    State->PreviousAllocationCount = State->AllocationCount;
+    State->AllocationCount = GetMemoryAllocationCount();
 
     // Perform a small rotation on the first mesh.
     Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 1, .z = 0}, 0.5f * DeltaTime, false);
@@ -481,8 +420,8 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
     InputGetMousePosition(&MouseX, &MouseY);
 
     // Convert to NDC
-    Float32 MouseXNDC = RangeConvertF32((Float32)MouseX, 0.0f, (Float32)State->Width, -1.0f, 1.0f);
-    Float32 MouseYNDC = RangeConvertF32((Float32)MouseY, 0.0f, (Float32)State->Height, -1.0f, 1.0f);
+    Float32 MouseXNDC = RangeConvertFloat32((Float32)MouseX, 0.0f, (Float32)State->Width, -1.0f, 1.0f);
+    Float32 MouseYNDC = RangeConvertFloat32((Float32)MouseY, 0.0f, (Float32)State->Height, -1.0f, 1.0f);
 
     Float64 FPS, FrameTime;
     MetricsFrame(&FPS, &FrameTime);
@@ -560,26 +499,35 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
         }
     }
 
-    char TextBuffer[256];
+    char* VSyncText = CrystalFlagEnabled(CRYSTAL_CONFIG_FLAG_VSYNC_ENABLED_BIT) ? "Yes" : "No";
+    char TextBuffer[2048];
     StringFormat(
         TextBuffer,
         "\
 FPS: %5.1f(%4.1fms) Position: [%7.3f %7.3f %7.3f] Rotation: [%7.3f, %7.3f, %7.3f]\n\
-Mouse: (%-5d, %-5d) L=%s R=%s NDC: (%.6f, %.6f)\n\
-Drawn: %-5u Hovered: %s%u",
+Update: %8.3fus, Render: %8.3fus Mouse: (%-5d, %-5d) L=%s R=%s NDC: (%.6f, %.6f)\n\
+VSync: %s Drawn: %-5u Hovered: %s%u",
         FPS,
         FrameTime,
         Position.x, Position.y, Position.z,
         WrapDegrees180(RadiansToDegrees(EulerRotation.x)), WrapDegrees180(RadiansToDegrees(EulerRotation.y)), WrapDegrees180(RadiansToDegrees(EulerRotation.z)),
+        State->LastUpdateElapsed * F_SEC_TO_US_MULTIPLIER,
+        State->RenderClock.Elapsed * F_SEC_TO_US_MULTIPLIER,
         MouseX, MouseY,
-        LeftDown ? "Y" : "N",
-        RightDown ? "Y" : "N",
+        LeftDown ? "Yes" : "No",
+        RightDown ? "Yes" : "No",
         MouseXNDC,
         MouseYNDC,
+        VSyncText,
         DrawCount,
         State->HoveredObjectID == InvalidID ? "None" : "",
-        State->HoveredObjectID == InvalidID ? 0 : State->HoveredObjectID);
+        State->HoveredObjectID == InvalidID ? '\0' : State->HoveredObjectID);
     UITextSetText(&State->TestText, TextBuffer);
+
+    DebugConsoleUpdate();
+
+    ClockUpdate(&State->UpdateClock);
+    State->LastUpdateElapsed = State->UpdateClock.Elapsed;
 
     return true;
 }
@@ -587,6 +535,8 @@ Drawn: %-5u Hovered: %s%u",
 Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime) {
     (void)DeltaTime;
     GameState* State = (GameState*)Instance->State;
+
+    ClockStart(&State->RenderClock);
 
     // TODO: temp
 
@@ -630,9 +580,18 @@ Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime)
     UIPacket->MeshData.MeshCount = UIMeshCount;
     UIPacket->MeshData.Meshes = UIMeshes;
     UIPacket->TextCount = 2;
+    UIText* DebugConsoleText = DebugConsoleGetText();
+    Bool8 RenderDebugConole = DebugConsoleText && DebugConsoleVisible();
+    if (RenderDebugConole) {
+        UIPacket->TextCount += 2;
+    }
     UIText** Texts = LinearAllocatorAllocate(&Instance->FrameAllocator, sizeof(UIText*) * UIPacket->TextCount);
     Texts[0] = &State->TestText;
     Texts[1] = &State->TestSysText;
+    if (RenderDebugConole) {
+        Texts[2] = DebugConsoleText;
+        Texts[3] = DebugConsoleGetEntryText();
+    }
     UIPacket->Texts = Texts;
     if (!RenderViewSystemBuildPacket(RenderViewSystemGet("UI"), &Instance->FrameAllocator, UIPacket, &Packet->Views[2])) {
         FLERROR("Failed to build packet for view 'UI'.");
@@ -653,6 +612,8 @@ Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime)
     }
 
     // TODO: end temp/Move
+
+    ClockUpdate(&State->RenderClock);
 
     return true;
 }

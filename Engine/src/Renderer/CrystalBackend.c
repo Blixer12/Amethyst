@@ -68,6 +68,9 @@ Bool8 CrystalBackendCreate(CrystalBackendType Type, CrystalBackend* Backend)
 
         Backend->IsMultithreaded = VulkanRendererIsMultithreaded;
 
+        Backend->FlagEnabled = VulkanRendererFlagEnabled;
+        Backend->FlagSetEnabled = VulkanRendererFlagSetEnabled;
+
         Backend->RenderbufferCreateInternal = VulkanBufferCreateInternal;
         Backend->RenderbufferDestroyInternal = VulkanBufferDestroyInternal;
 

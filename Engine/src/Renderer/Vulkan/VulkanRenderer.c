@@ -241,6 +241,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const CrystalBackendConf
 {
     // Function Pointers
     Context.FindMemoryIndex = FindMemoryIndex;
+    Context.RenderFlagChanged = false;
 
     // NOTE: Custom allocator.
     #if FVULKAN_USE_CUSTOM_ALLOCATOR == 1
@@ -270,7 +271,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const CrystalBackendConf
     const char** RequiredExtensions = VectorCreate(const char*);
     VectorAppend(RequiredExtensions, &VK_KHR_SURFACE_EXTENSION_NAME);
     PlatformGetRequiredExtensions(&RequiredExtensions);
-    UInt32 RequiredExtensionCount = VectorSize(RequiredExtensions);;
+    UInt32 RequiredExtensionCount = VectorSize(RequiredExtensions);
 
     #if defined(_DEBUG)
     VectorAppend(RequiredExtensions, &VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
@@ -428,7 +429,7 @@ Bool8 VulkanRendererInitialize(CrystalBackend* Backend, const CrystalBackendConf
         return false;
     }
 
-    VulkanSwapchainCreate(&Context, Context.FramebufferWidth, Context.FramebufferHeight, &Context.Swapchain);
+    VulkanSwapchainCreate(&Context, Context.FramebufferWidth, Context.FramebufferHeight, Config->Flags, &Context.Swapchain);
 
     // Save off the number of Render Targets
     *WindowRenderTargetCount = Context.Swapchain.ImageCount;
@@ -596,11 +597,17 @@ Bool8 VulkanRendererBeginFrame(CrystalBackend* Backend, Float32 DeltaTime)
         return false;
     }
 
-    if (Context.FramebufferCurrentGeneration != Context.FramebufferLastGeneration) {
+    // Check if the framebuffer has been resized. If so, a new swapchain must be created.
+    // Also include a vsync changed check.
+    if (Context.FramebufferCurrentGeneration != Context.FramebufferLastGeneration || Context.RenderFlagChanged) {
         VkResult Result = vkDeviceWaitIdle(Device->LogicalDevice);
         if (!VulkanResultIsSuccess(Result)) {
             FLERROR("VulkanRendererBeginFrame vkDeviceWaitIdle (2) failed: '%s'", VulkanResultString(Result, true));
             return false;
+        }
+
+        if (Context.RenderFlagChanged) {
+            Context.RenderFlagChanged = false;
         }
 
         if (!RecreateSwapchain(Backend)) {
@@ -2491,6 +2498,15 @@ UInt8 VulkanRendererWindowAttachmentCountGet() {
 
 Bool8 VulkanRendererIsMultithreaded() {
     return Context.MultithreadingEnabled;
+}
+
+Bool8 VulkanRendererFlagEnabled(CrystalConfigFlags Flag) {
+    return (Context.Swapchain.Flags & Flag);
+}
+
+void VulkanRendererFlagSetEnabled(CrystalConfigFlags Flag, Bool8 Enabled) {
+    Context.Swapchain.Flags = (Enabled ? (Context.Swapchain.Flags | Flag) : (Context.Swapchain.Flags & ~Flag));
+    Context.RenderFlagChanged = true;
 }
 
 // NOTE: Begin vulkan buffer.

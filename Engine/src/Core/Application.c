@@ -21,6 +21,7 @@
 #include "Renderer/CrystalFrontend.h"
 
 // Systems
+#include "Core/Console.h"
 #include "Resources/ResourceDef.h"
 #include "Systems/TextureSystem.h"
 #include "Systems/MaterialSystem.h"
@@ -44,6 +45,9 @@ typedef struct ApplicationState {
     LinearAllocator SystemsAllocator;
 
     // Core
+    UInt64 ConsoleMemoryRequirement;
+    void* ConsoleState;
+
     UInt64 EventSystemMemoryRequirement;
     void* EventState;
 
@@ -140,6 +144,11 @@ Bool8 ApplicationCreate(Game* Instance)
     
 
     // Initializes Subsystems
+
+    // Console
+    ConsoleInitialize(&AppState->ConsoleMemoryRequirement, 0);
+    AppState->ConsoleState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->ConsoleMemoryRequirement);
+    ConsoleInitialize(&AppState->ConsoleMemoryRequirement, AppState->ConsoleState);
 
     // Events
     EventSystemInitialize(&AppState->EventSystemMemoryRequirement, 0);
@@ -469,6 +478,8 @@ Bool8 ApplicationRun()
     PlatformSystemShutdown(&AppState->PlatformState);
 
     EventSystemShutdown(AppState->EventState);
+
+    ConsoleShutdown(AppState->ConsoleState);
 
     MemorySystemShutdown();
 
