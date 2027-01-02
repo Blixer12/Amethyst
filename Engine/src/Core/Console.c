@@ -44,7 +44,7 @@ void ConsoleInitialize(UInt64* MemoryRequirement, void* Memory) {
 }
 
 void ConsoleShutdown(void* State) {
-    if (State) {
+    if (StatePtr) {
         VectorDestroy(StatePtr->RegisteredCommands);
 
         FMZeroMemory(State, sizeof(ConsoleState) + (sizeof(ConsoleConsumer) * MAX_CONSUMER_COUNT));

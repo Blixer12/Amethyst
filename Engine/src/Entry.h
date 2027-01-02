@@ -1,5 +1,5 @@
 /**
- * @file EntryPoint.h
+ * @file Entry.h
  * @author Blixer12
  * @brief This file contains the main entry point to the application. 
  * It also contains a reference to an externally defined CreateGame
@@ -16,25 +16,25 @@
 
 #pragma once
 
-#include "Core/Application.h"
+#include "Core/Engine.h"
 #include "Core/Logger.h"
-#include "GameInstance.h"
+#include "AppInstance.h"
 
 /** @brief Externally-defined function to create a game, provided by the consumer
  * of this library.
  * @param TargetGame A pointer which holds the created game object as provided by the consumer.
  * @returns True on successful creation; otherwise false.
  */
-extern Bool8 CreateGame(Game* TargetGame);
+extern Bool8 CreateApplication(Application* TargetGame);
 
 int main()
 {
 
-Game Instance;
+Application Instance;
 // Initalization
-if (!CreateGame(&Instance))
+if (!CreateApplication(&Instance))
 {
-    FLFATAL("Couldn't Create Game!");
+    FLFATAL("Couldn't Create Application!");
     return -1;
 }
 
@@ -44,14 +44,14 @@ if (!CreateGame(&Instance))
      return -2;
  }
 
-if (!ApplicationCreate(&Instance))
+if (!EngineCreate(&Instance))
 {
     FLFATAL("Application failed to create!");
     return -3;
 }
 
-// Begins the Game Loop
-if (!ApplicationRun())
+// Begins the Application Loop
+if (!EngineRun())
 {
     FLWARN("The Application did not shutdown properly!");
     return -4;

@@ -1,5 +1,5 @@
-#include "Application.h"
-#include "GameInstance.h"
+#include "Engine.h"
+#include "AppInstance.h"
 
 #include "Platform/Platform.h"
 
@@ -34,8 +34,8 @@
 #include "Systems/FontSystem.h"
 
 /** @brief The Application state while running. */
-typedef struct ApplicationState {
-    Game* Instance;
+typedef struct EngineState {
+    Application* Instance;
     Bool8 IsRunning;
     Bool8 IsSuspended;
     Int16 Width;
@@ -91,26 +91,18 @@ typedef struct ApplicationState {
 
     UInt64 FontSystemMemoryRequirement;
     void* FontState;
-} ApplicationState;
+} EngineState;
 
-static ApplicationState* AppState;
+static EngineState* EngineStatePtr;
 
-void ApplicationGetWindowSize(UInt32* Width, UInt32* Height) 
+Bool8 EngineOnEvent(UInt16 Code, void* Sender, void* Receiver, EventContext Context);
+Bool8 EngineOnResize(UInt16 Code, void* Sender, void* Receiver, EventContext Context);
+
+Bool8 EngineCreate(Application* Instance)
 {
-    if (Width && Height) {
-        *Width = AppState->Width;
-        *Height = AppState->Height;
-    }
-}
-
-Bool8 ApplicationOnEvent(UInt16 Code, void* Sender, void* Receiver, EventContext Context);
-Bool8 ApplicationOnResize(UInt16 Code, void* Sender, void* Receiver, EventContext Context);
-
-Bool8 ApplicationCreate(Game* Instance)
-{
-    if (Instance->ApplicationState)
+    if (Instance->EngineState)
     {
-        FLFATAL("ApplicationCreate() function was called more than once");
+        FLFATAL("EngineCreate() function was called more than once");
         return false;
     }
 
@@ -132,51 +124,51 @@ Bool8 ApplicationCreate(Game* Instance)
     // Allocate the game state.
     Instance->State = FMAllocate(Instance->StateMemoryRequirement, MEMORY_TAG_GAME);
 
-    Instance->ApplicationState = FMAllocate(sizeof(ApplicationState), MEMORY_TAG_APPLICATION);
-    AppState = Instance->ApplicationState;
-    AppState->Instance = Instance;
-    AppState->IsRunning = false;
-    AppState->IsSuspended = false;
+    Instance->EngineState = FMAllocate(sizeof(EngineState), MEMORY_TAG_ENGINE);
+    EngineStatePtr = Instance->EngineState;
+    EngineStatePtr->Instance = Instance;
+    EngineStatePtr->IsRunning = false;
+    EngineStatePtr->IsSuspended = false;
 
     UInt64 SystemAllocatorTotalSize = 64 * 1024 * 1024; // 64MB
-    LinearAllocatorCreate(SystemAllocatorTotalSize, 0, &AppState->SystemsAllocator);
+    LinearAllocatorCreate(SystemAllocatorTotalSize, 0, &EngineStatePtr->SystemsAllocator);
         
     
 
     // Initializes Subsystems
 
     // Console
-    ConsoleInitialize(&AppState->ConsoleMemoryRequirement, 0);
-    AppState->ConsoleState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->ConsoleMemoryRequirement);
-    ConsoleInitialize(&AppState->ConsoleMemoryRequirement, AppState->ConsoleState);
+    ConsoleInitialize(&EngineStatePtr->ConsoleMemoryRequirement, 0);
+    EngineStatePtr->ConsoleState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->ConsoleMemoryRequirement);
+    ConsoleInitialize(&EngineStatePtr->ConsoleMemoryRequirement, EngineStatePtr->ConsoleState);
 
     // Events
-    EventSystemInitialize(&AppState->EventSystemMemoryRequirement, 0);
-    AppState->EventState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->EventSystemMemoryRequirement);
-    EventSystemInitialize(&AppState->EventSystemMemoryRequirement, AppState->EventState);
+    EventSystemInitialize(&EngineStatePtr->EventSystemMemoryRequirement, 0);
+    EngineStatePtr->EventState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->EventSystemMemoryRequirement);
+    EventSystemInitialize(&EngineStatePtr->EventSystemMemoryRequirement, EngineStatePtr->EventState);
 
     // Logging
-    LogCreate(&AppState->LogSystemMemoryRequirement, 0);
-    AppState->LogState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->LogSystemMemoryRequirement);
+    LogCreate(&EngineStatePtr->LogSystemMemoryRequirement, 0);
+    EngineStatePtr->LogState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->LogSystemMemoryRequirement);
 
-    if (!LogCreate(&AppState->LogSystemMemoryRequirement, AppState->LogState))
+    if (!LogCreate(&EngineStatePtr->LogSystemMemoryRequirement, EngineStatePtr->LogState))
     {
         FLERROR("Failed to Create Log system: Shutting Down...");
         return false;
     }
 
-    InputSystemInitialize(&AppState->InputSystemMemoryRequirement, 0);
-    AppState->InputState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->InputSystemMemoryRequirement);
-    InputSystemInitialize(&AppState->InputSystemMemoryRequirement, AppState->InputState);
+    InputSystemInitialize(&EngineStatePtr->InputSystemMemoryRequirement, 0);
+    EngineStatePtr->InputState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->InputSystemMemoryRequirement);
+    InputSystemInitialize(&EngineStatePtr->InputSystemMemoryRequirement, EngineStatePtr->InputState);
 
-    EventRegister(EVENT_APPLICATION_QUIT, 0, ApplicationOnEvent);
-    EventRegister(EVENT_RESIZED, 0, ApplicationOnResize);
+    EventRegister(EVENT_APPLICATION_QUIT, 0, EngineOnEvent);
+    EventRegister(EVENT_RESIZED, 0, EngineOnResize);
 
-    PlatformSystemStartup(&AppState->PlatformSystemMemoryRequirement, 0, 0, 0, 0, 0, 0);
-    AppState->PlatformState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->PlatformSystemMemoryRequirement);
+    PlatformSystemStartup(&EngineStatePtr->PlatformSystemMemoryRequirement, 0, 0, 0, 0, 0, 0);
+    EngineStatePtr->PlatformState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->PlatformSystemMemoryRequirement);
     if (!PlatformSystemStartup(
-        &AppState->PlatformSystemMemoryRequirement,
-        AppState->PlatformState, 
+        &EngineStatePtr->PlatformSystemMemoryRequirement,
+        EngineStatePtr->PlatformState, 
         Instance->AppConfig.Name, 
         Instance->AppConfig.StartX, 
         Instance->AppConfig.StartY, 
@@ -191,10 +183,10 @@ Bool8 ApplicationCreate(Game* Instance)
     ResourceSysConfig.AssetBasePath = "../Assets";
     ResourceSysConfig.MaxLoaderCount = 32;
 
-    ResourceSystemInitialize(&AppState->ResourceSystemMemoryRequirement, 0, ResourceSysConfig);
-    AppState->ResourceState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->ResourceSystemMemoryRequirement);
+    ResourceSystemInitialize(&EngineStatePtr->ResourceSystemMemoryRequirement, 0, ResourceSysConfig);
+    EngineStatePtr->ResourceState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->ResourceSystemMemoryRequirement);
 
-    if (!ResourceSystemInitialize(&AppState->ResourceSystemMemoryRequirement, AppState->ResourceState, ResourceSysConfig)) {
+    if (!ResourceSystemInitialize(&EngineStatePtr->ResourceSystemMemoryRequirement, EngineStatePtr->ResourceState, ResourceSysConfig)) {
         FLFATAL("Failed to initialize Resource system. Application cannot continue.");
         return false;
     }
@@ -205,17 +197,17 @@ Bool8 ApplicationCreate(Game* Instance)
     ShaderSysConfig.MaxUniformCount = 128;
     ShaderSysConfig.MaxGlobalTextures = 31;
     ShaderSysConfig.MaxInstanceTextures = 31;
-    ShaderSystemInitialize(&AppState->ShaderSystemMemoryRequirement, 0, ShaderSysConfig);
-    AppState->ShaderState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->ShaderSystemMemoryRequirement);
-    if (!ShaderSystemInitialize(&AppState->ShaderSystemMemoryRequirement, AppState->ShaderState, ShaderSysConfig)) {
+    ShaderSystemInitialize(&EngineStatePtr->ShaderSystemMemoryRequirement, 0, ShaderSysConfig);
+    EngineStatePtr->ShaderState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->ShaderSystemMemoryRequirement);
+    if (!ShaderSystemInitialize(&EngineStatePtr->ShaderSystemMemoryRequirement, EngineStatePtr->ShaderState, ShaderSysConfig)) {
         FLFATAL("Failed to initialize shader system. Aborting application.");
         return false;
     }
     
     // Crystal system
-    CrystalInitialize(&AppState->CrystalSystemMemoryRequirement, 0, 0);
-    AppState->CrystalState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->CrystalSystemMemoryRequirement);
-    if (!CrystalInitialize(&AppState->CrystalSystemMemoryRequirement, AppState->CrystalState, Instance->AppConfig.Name)) {
+    CrystalInitialize(&EngineStatePtr->CrystalSystemMemoryRequirement, 0, 0);
+    EngineStatePtr->CrystalState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->CrystalSystemMemoryRequirement);
+    if (!CrystalInitialize(&EngineStatePtr->CrystalSystemMemoryRequirement, EngineStatePtr->CrystalState, Instance->AppConfig.Name)) {
         FLFATAL("Failed to initialize crystal system. Aborting application.");
         return false;
     }
@@ -266,9 +258,9 @@ Bool8 ApplicationCreate(Game* Instance)
         JobThreadTypes[1] = JOB_TYPE_RESOURCE_LOAD;
     }
 
-    JobSystemInitialize(&AppState->JobSystemMemoryRequirement, 0, 0, 0);
-    AppState->JobState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->JobSystemMemoryRequirement);
-    if (!JobSystemInitialize(&AppState->JobSystemMemoryRequirement, AppState->JobState, ThreadCount, JobThreadTypes)) {
+    JobSystemInitialize(&EngineStatePtr->JobSystemMemoryRequirement, 0, 0, 0);
+    EngineStatePtr->JobState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->JobSystemMemoryRequirement);
+    if (!JobSystemInitialize(&EngineStatePtr->JobSystemMemoryRequirement, EngineStatePtr->JobState, ThreadCount, JobThreadTypes)) {
         FLFATAL("Failed to initialize job system. Aborting application.");
         return false;
     }
@@ -277,18 +269,18 @@ Bool8 ApplicationCreate(Game* Instance)
     TextureSystemConfig TextureSysConfig;
     TextureSysConfig.MaxTextureCount = 65536;
 
-    TextureSystemInitialize(&AppState->TextureSystemMemoryRequirement, 0, TextureSysConfig);
-    AppState->TextureState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->TextureSystemMemoryRequirement);
+    TextureSystemInitialize(&EngineStatePtr->TextureSystemMemoryRequirement, 0, TextureSysConfig);
+    EngineStatePtr->TextureState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->TextureSystemMemoryRequirement);
 
-    if (!TextureSystemInitialize(&AppState->TextureSystemMemoryRequirement, AppState->TextureState, TextureSysConfig)) {
+    if (!TextureSystemInitialize(&EngineStatePtr->TextureSystemMemoryRequirement, EngineStatePtr->TextureState, TextureSysConfig)) {
         FLFATAL("Failed to initialize texture system. Application cannot continue.");
         return false;
     }
 
     // Font system.
-    FontSystemInitialize(&AppState->FontSystemMemoryRequirement, 0, &Instance->AppConfig.FontConfig);
-    AppState->FontState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->FontSystemMemoryRequirement);
-    if (!FontSystemInitialize(&AppState->FontSystemMemoryRequirement, AppState->FontState, &Instance->AppConfig.FontConfig)) {
+    FontSystemInitialize(&EngineStatePtr->FontSystemMemoryRequirement, 0, &Instance->AppConfig.FontConfig);
+    EngineStatePtr->FontState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->FontSystemMemoryRequirement);
+    if (!FontSystemInitialize(&EngineStatePtr->FontSystemMemoryRequirement, EngineStatePtr->FontState, &Instance->AppConfig.FontConfig)) {
         FLFATAL("Failed to initialize font system. Application cannot continue.");
         return false;
     }
@@ -296,18 +288,18 @@ Bool8 ApplicationCreate(Game* Instance)
     // Camera
     CameraSystemConfig CameraSysConfig;
     CameraSysConfig.MaxCameraCount = 64;
-    CameraSystemInitialize(&AppState->CameraSystemMemoryRequirement, 0, CameraSysConfig);
-    AppState->CameraState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->CameraSystemMemoryRequirement);
-    if (!CameraSystemInitialize(&AppState->CameraSystemMemoryRequirement, AppState->CameraState, CameraSysConfig)) {
+    CameraSystemInitialize(&EngineStatePtr->CameraSystemMemoryRequirement, 0, CameraSysConfig);
+    EngineStatePtr->CameraState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->CameraSystemMemoryRequirement);
+    if (!CameraSystemInitialize(&EngineStatePtr->CameraSystemMemoryRequirement, EngineStatePtr->CameraState, CameraSysConfig)) {
         FLFATAL("Failed to initialize camera system. Application cannot continue.");
         return false;
     }
 
     RenderViewSystemConfig RenderViewSysConfig = {0};
     RenderViewSysConfig.MaxViewCount = 351;
-    RenderViewSystemInitialize(&AppState->RendererViewSystemMemoryRequirement, 0, RenderViewSysConfig);
-    AppState->RendererViewState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->RendererViewSystemMemoryRequirement);
-    if (!RenderViewSystemInitialize(&AppState->RendererViewSystemMemoryRequirement, AppState->RendererViewState, RenderViewSysConfig)) {
+    RenderViewSystemInitialize(&EngineStatePtr->RendererViewSystemMemoryRequirement, 0, RenderViewSysConfig);
+    EngineStatePtr->RendererViewState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->RendererViewSystemMemoryRequirement);
+    if (!RenderViewSystemInitialize(&EngineStatePtr->RendererViewSystemMemoryRequirement, EngineStatePtr->RendererViewState, RenderViewSysConfig)) {
         FLFATAL("Failed to initialize render view system. Aborting application.");
         return false;
     }
@@ -326,10 +318,10 @@ Bool8 ApplicationCreate(Game* Instance)
     MaterialSystemConfig MaterialSysConfig;
     MaterialSysConfig.MaxMaterialCount = 4096;
 
-    MaterialSystemInitialize(&AppState->MaterialSystemMemoryRequirement, 0, MaterialSysConfig);
-    AppState->MaterialState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->MaterialSystemMemoryRequirement);
+    MaterialSystemInitialize(&EngineStatePtr->MaterialSystemMemoryRequirement, 0, MaterialSysConfig);
+    EngineStatePtr->MaterialState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->MaterialSystemMemoryRequirement);
 
-    if (!MaterialSystemInitialize(&AppState->MaterialSystemMemoryRequirement, AppState->MaterialState, MaterialSysConfig)) {
+    if (!MaterialSystemInitialize(&EngineStatePtr->MaterialSystemMemoryRequirement, EngineStatePtr->MaterialState, MaterialSysConfig)) {
         FLFATAL("Failed to initialize material system. Application cannot continue.");
         return false;
     }
@@ -338,33 +330,33 @@ Bool8 ApplicationCreate(Game* Instance)
     GeometrySystemConfig GeometrySysConfig;
     GeometrySysConfig.MaxGeometryCount = 4096;
 
-    GeometrySystemInitialize(&AppState->GeometrySystemMemoryRequirement, 0, GeometrySysConfig);
-    AppState->GeometryState = LinearAllocatorAllocate(&AppState->SystemsAllocator, AppState->GeometrySystemMemoryRequirement);
+    GeometrySystemInitialize(&EngineStatePtr->GeometrySystemMemoryRequirement, 0, GeometrySysConfig);
+    EngineStatePtr->GeometryState = LinearAllocatorAllocate(&EngineStatePtr->SystemsAllocator, EngineStatePtr->GeometrySystemMemoryRequirement);
 
-    if (!GeometrySystemInitialize(&AppState->GeometrySystemMemoryRequirement, AppState->GeometryState, GeometrySysConfig)) {
+    if (!GeometrySystemInitialize(&EngineStatePtr->GeometrySystemMemoryRequirement, EngineStatePtr->GeometryState, GeometrySysConfig)) {
         FLFATAL("Failed to initialize geometry system. Application cannot continue.");
         return false;
     }
 
     // Initialize the game
-    if (!AppState->Instance->Initialize(AppState->Instance)) {
+    if (!EngineStatePtr->Instance->Initialize(EngineStatePtr->Instance)) {
         FLFATAL("Game Failed to Initalize");
         return false;
     }
 
     // Call resize once to ensure the proper size has been set.
-    CrystalOnResize(AppState->Width, AppState->Height);
-    AppState->Instance->OnResize(AppState->Instance, AppState->Width, AppState->Height);
+    CrystalOnResize(EngineStatePtr->Width, EngineStatePtr->Height);
+    EngineStatePtr->Instance->OnResize(EngineStatePtr->Instance, EngineStatePtr->Width, EngineStatePtr->Height);
 
     return true;
 }
 
-Bool8 ApplicationRun()
+Bool8 EngineRun()
 {
-    AppState->IsRunning = true;
-    ClockStart(&AppState->Clock);
-    ClockUpdate(&AppState->Clock);
-    AppState->PreviousTime = AppState->Clock.Elapsed;
+    EngineStatePtr->IsRunning = true;
+    ClockStart(&EngineStatePtr->Clock);
+    ClockUpdate(&EngineStatePtr->Clock);
+    EngineStatePtr->PreviousTime = EngineStatePtr->Clock.Elapsed;
     // Float64 RunningTime = 0;
     UInt8 FrameCount = 0;
     Float64 TargetFrameRate = 120.0;
@@ -373,18 +365,18 @@ Bool8 ApplicationRun()
 
     FLDEBUG("%s", GetMemoryUsageString());
 
-    while(AppState->IsRunning)
+    while(EngineStatePtr->IsRunning)
         {
             if (!PlatformPollEvents())
             {
-                AppState->IsRunning = false;
+                EngineStatePtr->IsRunning = false;
             }
 
-            if (!AppState->IsSuspended)
+            if (!EngineStatePtr->IsSuspended)
             {
-                ClockUpdate(&AppState->Clock);
-                Float64 CurrentTime = AppState->Clock.Elapsed;
-                Float64 DeltaTime = (CurrentTime - AppState->PreviousTime);
+                ClockUpdate(&EngineStatePtr->Clock);
+                Float64 CurrentTime = EngineStatePtr->Clock.Elapsed;
+                Float64 DeltaTime = (CurrentTime - EngineStatePtr->PreviousTime);
                 Float64 FrameStartTime = PlatformGetAbsoluteTime();
 
                 // Update the job system.
@@ -392,10 +384,10 @@ Bool8 ApplicationRun()
 
                 MetricsUpdate(FrameElapsedTime);
 
-                if (!AppState->Instance->Update(AppState->Instance, (Float32)DeltaTime))
+                if (!EngineStatePtr->Instance->Update(EngineStatePtr->Instance, (Float32)DeltaTime))
                 {
                     FLFATAL("The Game's Update Function failed! shutting down application");
-                    AppState->IsRunning = false;
+                    EngineStatePtr->IsRunning = false;
                     break;
                 }
 
@@ -404,9 +396,9 @@ Bool8 ApplicationRun()
                 Packet.DeltaTime = DeltaTime;
                 
                 // Call the game's render routine.
-                if (!AppState->Instance->Render(AppState->Instance, &Packet, (Float32)DeltaTime)) {
+                if (!EngineStatePtr->Instance->Render(EngineStatePtr->Instance, &Packet, (Float32)DeltaTime)) {
                     FLFATAL("Game render failed, shutting down.");
-                    AppState->IsRunning = false;
+                    EngineStatePtr->IsRunning = false;
                     break;
                 }
 
@@ -443,50 +435,50 @@ Bool8 ApplicationRun()
             // this frame ends.
             InputUpdate(DeltaTime);
 
-                AppState->PreviousTime = CurrentTime;
+                EngineStatePtr->PreviousTime = CurrentTime;
             }
         }
 
-    AppState->IsRunning = false;
+    EngineStatePtr->IsRunning = false;
 
     // Shut down the game.
-    AppState->Instance->Shutdown(AppState->Instance);
+    EngineStatePtr->Instance->Shutdown(EngineStatePtr->Instance);
 
-    EventUnregister(EVENT_APPLICATION_QUIT, 0, ApplicationOnEvent);
-    EventUnregister(EVENT_RESIZED, 0, ApplicationOnResize);
+    EventUnregister(EVENT_APPLICATION_QUIT, 0, EngineOnEvent);
+    EventUnregister(EVENT_RESIZED, 0, EngineOnResize);
 
-    InputSystemShutdown(AppState->InputState);
+    InputSystemShutdown(EngineStatePtr->InputState);
 
-    FontSystemShutdown(AppState->FontState);
+    FontSystemShutdown(EngineStatePtr->FontState);
 
-    RenderViewSystemShutdown(AppState->RendererViewState);
+    RenderViewSystemShutdown(EngineStatePtr->RendererViewState);
 
-    GeometrySystemShutdown(AppState->GeometryState);
+    GeometrySystemShutdown(EngineStatePtr->GeometryState);
 
-    MaterialSystemShutdown(AppState->MaterialState);
+    MaterialSystemShutdown(EngineStatePtr->MaterialState);
 
-    TextureSystemShutdown(AppState->TextureState);
+    TextureSystemShutdown(EngineStatePtr->TextureState);
 
-    ShaderSystemShutdown(AppState->ShaderState);
+    ShaderSystemShutdown(EngineStatePtr->ShaderState);
 
-    CrystalShutdown(AppState->CrystalState);
+    CrystalShutdown(EngineStatePtr->CrystalState);
 
-    ResourceSystemShutdown(AppState->ResourceState);
+    ResourceSystemShutdown(EngineStatePtr->ResourceState);
 
-    JobSystemShutdown(AppState->JobState);
+    JobSystemShutdown(EngineStatePtr->JobState);
 
-    PlatformSystemShutdown(&AppState->PlatformState);
+    PlatformSystemShutdown(&EngineStatePtr->PlatformState);
 
-    EventSystemShutdown(AppState->EventState);
+    EventSystemShutdown(EngineStatePtr->EventState);
 
-    ConsoleShutdown(AppState->ConsoleState);
+    ConsoleShutdown(EngineStatePtr->ConsoleState);
 
     MemorySystemShutdown();
 
     return true;
 }
 
-Bool8 ApplicationOnEvent(UInt16 Code, void* Sender, void* Receiver, EventContext Context)
+Bool8 EngineOnEvent(UInt16 Code, void* Sender, void* Receiver, EventContext Context)
 {
     (void)Receiver;
     (void)Sender;
@@ -497,14 +489,14 @@ Bool8 ApplicationOnEvent(UInt16 Code, void* Sender, void* Receiver, EventContext
         case EVENT_APPLICATION_QUIT:
         {
             FLDEBUG("Event Code APP_QUIT Recieved, Shutting Down.");
-            AppState->IsRunning = false;
+            EngineStatePtr->IsRunning = false;
             return true;
         }
     }
     return false;
 }
 
-Bool8 ApplicationOnResize(UInt16 Code, void* Sender, void* Receiver, EventContext Context)
+Bool8 EngineOnResize(UInt16 Code, void* Sender, void* Receiver, EventContext Context)
 {
     (void)Receiver;
     (void)Sender;
@@ -513,23 +505,23 @@ Bool8 ApplicationOnResize(UInt16 Code, void* Sender, void* Receiver, EventContex
         UInt16 Width = Context.Data.UInt16[0];
         UInt16 Height = Context.Data.UInt16[1];
 
-        if (Width != AppState->Width || Height != AppState->Height)
+        if (Width != EngineStatePtr->Width || Height != EngineStatePtr->Height)
         {
-            AppState->Width = Width;
-            AppState->Height = Height;
+            EngineStatePtr->Width = Width;
+            EngineStatePtr->Height = Height;
 
             // FLTRACE("Window Resize: %i, %i", Width, Height);
 
              if (Width == 0 || Height == 0) {
                 FLINFO("Window minimized, suspending application.");
-                AppState->IsSuspended = true;
+                EngineStatePtr->IsSuspended = true;
                 return true;
             } else {
-                if (AppState->IsSuspended) {
+                if (EngineStatePtr->IsSuspended) {
                     FLINFO("Window restored, resuming application.");
-                    AppState->IsSuspended = false;
+                    EngineStatePtr->IsSuspended = false;
                 }
-                AppState->Instance->OnResize(AppState->Instance, Width, Height);
+                EngineStatePtr->Instance->OnResize(EngineStatePtr->Instance, Width, Height);
                 CrystalOnResize(Width, Height);
             }
         }

@@ -1,3 +1,3 @@
 #include "Game.h"
 
-void GameSetupCommands(Game* Instance);
+void GameSetupCommands(Application* Instance);

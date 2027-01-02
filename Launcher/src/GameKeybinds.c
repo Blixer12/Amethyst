@@ -13,7 +13,7 @@ void GameOnEscapeCallback(Keys Key, KeymapEntryBindType Type, KeymapModifier Mod
 }
 
 void GameOnYaw(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
 
     Float32 TurnRate = 2.0f;
@@ -27,7 +27,7 @@ void GameOnYaw(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, voi
 }
 
 void GameOnPitch(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
 
     Float32 TurnRate = 2.0f;
@@ -41,49 +41,49 @@ void GameOnPitch(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, v
 }
 
 void GameOnMoveForward(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
     static const Float32 TemporaryMoveSpeed = 50.0f;
     CameraMoveForward(State->WorldCamera, TemporaryMoveSpeed * State->DeltaTime);
 }
 
 void GameOnMoveBackward(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
     static const Float32 TemporaryMoveSpeed = 50.0f;
     CameraMoveBackward(State->WorldCamera, TemporaryMoveSpeed * State->DeltaTime);
 }
 
 void GameOnMoveLeft(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
     static const Float32 TemporaryMoveSpeed = 50.0f;
     CameraMoveLeft(State->WorldCamera, TemporaryMoveSpeed * State->DeltaTime);
 }
 
 void GameOnMoveRight(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
     static const Float32 TemporaryMoveSpeed = 50.0f;
     CameraMoveRight(State->WorldCamera, TemporaryMoveSpeed * State->DeltaTime);
 }
 
 void GameOnMoveUp(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
     static const Float32 TemporaryMoveSpeed = 50.0f;
     CameraMoveUp(State->WorldCamera, TemporaryMoveSpeed * State->DeltaTime);
 }
 
 void GameOnMoveDown(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
     static const Float32 TemporaryMoveSpeed = 50.0f;
     CameraMoveDown(State->WorldCamera, TemporaryMoveSpeed * State->DeltaTime);
 }
 
 void GameOnConsoleChangeVisibility(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
 
     Bool8 ConsoleVisible = DebugConsoleVisible();
@@ -100,24 +100,24 @@ void GameOnConsoleChangeVisibility(Keys Key, KeymapEntryBindType Type, KeymapMod
 void GameOnSetRenderModeDefault(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
     EventContext Data = {0};
     Data.Data.Int32[0] = RENDERER_VIEW_MODE_DEFAULT;
-    EventFire(EVENT_SET_RENDER_MODE, (Game*)UserData, Data);
+    EventFire(EVENT_SET_RENDER_MODE, (Application*)UserData, Data);
 }
 
 void GameOnSetRenderModeLighting(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
     EventContext Data = {0};
     Data.Data.Int32[0] = RENDERER_VIEW_MODE_LIGHTING;
-    EventFire(EVENT_SET_RENDER_MODE, (Game*)UserData, Data);
+    EventFire(EVENT_SET_RENDER_MODE, (Application*)UserData, Data);
 }
 
 void GameOnSetRenderModeNormals(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
     EventContext Data = {0};
     Data.Data.Int32[0] = RENDERER_VIEW_MODE_NORMALS;
-    EventFire(EVENT_SET_RENDER_MODE, (Game*)UserData, Data);
+    EventFire(EVENT_SET_RENDER_MODE, (Application*)UserData, Data);
 }
 
 void GameOnLoadScene(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
     EventContext Data = {0};
-    EventFire(EVENT_DEBUG1, (Game*)UserData, Data);
+    EventFire(EVENT_DEBUG1, (Application*)UserData, Data);
 }
 
 void GameOnConsoleScroll(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
@@ -129,7 +129,7 @@ void GameOnConsoleScroll(Keys Key, KeymapEntryBindType Type, KeymapModifier Modi
 }
 
 void GameOnConsoleScrollHold(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
 
     static Float32 AccumulatedTime = 0.0f;
@@ -151,7 +151,7 @@ void GameOnDebugTextureSwap(Keys Key, KeymapEntryBindType Type, KeymapModifier M
 }
 
 void GameOnDebugCamPosition(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
 
     FLDEBUG(
@@ -168,7 +168,7 @@ void GameOnDebugVsyncToggle(Keys Key, KeymapEntryBindType Type, KeymapModifier M
 }
 
 void GamePrintMemoryMetrics(Keys Key, KeymapEntryBindType Type, KeymapModifier Modifiers, void* UserData) {
-    Game* Instance = (Game*)UserData;
+    Application* Instance = (Application*)UserData;
     GameState* State = (GameState*)Instance->State;
 
     char* Usage = GetMemoryUsageString();
@@ -177,7 +177,7 @@ void GamePrintMemoryMetrics(Keys Key, KeymapEntryBindType Type, KeymapModifier M
     FLDEBUG("Allocations: %llu (%llu this frame)", State->AllocationCount, State->AllocationCount - State->PreviousAllocationCount);
 }
 
-void GameSetupKeymaps(Game* Instance) {
+void GameSetupKeymaps(Application* Instance) {
     // Global keymap.
     Keymap GlobalKeymap = KeymapCreate();
     KeymapBindingAdd(&GlobalKeymap, EscapeKey, KEYMAP_BIND_TYPE_PRESS, KEYMAP_MODIFIER_NONE_BIT, Instance, GameOnEscapeCallback);

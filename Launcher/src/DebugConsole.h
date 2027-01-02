@@ -8,6 +8,8 @@ void DebugConsoleCreate();
 void DebugConsoleDestroy();
 
 Bool8 DebugConsoleLoad();
+void DebugConsoleUnload();
+
 void DebugConsoleUpdate();
 
 struct UIText* DebugConsoleGetText();

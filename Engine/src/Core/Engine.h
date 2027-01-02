@@ -1,9 +1,9 @@
 /**
- * @file Application.h
+ * @file Engine.h
  * @author Blixer12
  * @brief This file contains structures and logic pertaining to the
- * overall engine application itself. 
- * The application is responsible for managing both the platform layers
+ * overall engine itself. 
+ * The engine is responsible for managing both the platform layers
  * as well as all systems within the engine.
  * 
  * @version 1.0
@@ -19,10 +19,11 @@
 #include "Systems/FontSystem.h"
 #include "Renderer/CrystalDef.inl"
 
-struct Game;
+struct Application;
 
-/**
- * @brief Configuration settings required for application and window initialization.
+/** 
+ * @brief Represents configuration for the application. The application config
+ * is fed to the engine on creation, so it knows how to configure itself internally.
  */
 typedef struct ApplicationConfig 
 {
@@ -49,21 +50,15 @@ typedef struct ApplicationConfig
 } ApplicationConfig;
 
 /**
- * @brief Creates the application, standing up the platform layer and all
+ * @brief Creates the engine, standing up the platform layer and all
  * underlying subsystems.
- * @param Instance A pointer to the game instance associated with the application
+ * @param Instance A pointer to the Application instance associated with the engine
  * @returns True on success; otherwise false.
  */
-FAPI Bool8 ApplicationCreate(struct Game* Instance);
+FAPI Bool8 EngineCreate(struct Application* Instance);
 
 /**
- * @brief Starts the main application loop.
+ * @brief Starts the main engine loop.
  * @returns True on success; otherwise false.
  */
-FAPI Bool8 ApplicationRun();
-
-/**
- * @brief Obtains the framebuffer size of the application.
- * @deprecated NOTE: This is temporary, and should be removed once FVars are in place.
- */
-void AppGetWindowSize(UInt32* Width, UInt32* Height);
+FAPI Bool8 EngineRun();

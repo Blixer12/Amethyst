@@ -8,7 +8,7 @@ void GameCommandExit(ConsoleCommandContext Context) {
     EventFire(EVENT_APPLICATION_QUIT, 0, (EventContext){0});
 }
 
-void GameSetupCommands(Game* Instance) {
+void GameSetupCommands(Application* Instance) {
     ConsoleRegisterCommand("Exit", 0, GameCommandExit);
     ConsoleRegisterCommand("Quit", 0, GameCommandExit);
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <Defines.h>
-#include <GameInstance.h>
+#include <AppInstance.h>
 #include <Math/MathDef.h>
 #include <Systems/CameraSystem.h>
 
@@ -47,14 +47,14 @@ typedef struct GameState {
 
 struct RenderPacket;
 
-Bool8 GameBoot(struct Game* Instance);
+Bool8 GameBoot(struct Application* Instance);
 
-Bool8 GameInitialize(Game* Instance);
+Bool8 GameInitialize(Application* Instance);
 
-Bool8 GameUpdate(Game* Instance, Float32 DeltaTime);
+Bool8 GameUpdate(Application* Instance, Float32 DeltaTime);
 
-Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime);
+Bool8 GameRender(Application* Instance, struct RenderPacket* Packet, Float32 DeltaTime);
 
-void GameOnResize(Game* Instance, UInt32 Width, UInt32 Height);
+void GameOnResize(Application* Instance, UInt32 Width, UInt32 Height);
 
-void GameShutdown(Game* Instance);
+void GameShutdown(Application* Instance);

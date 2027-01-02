@@ -1,3 +1,3 @@
 #include "Game.h"
 
-void GameSetupKeymaps(Game* Instance);
+void GameSetupKeymaps(Application* Instance);

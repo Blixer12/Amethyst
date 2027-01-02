@@ -19,6 +19,7 @@ typedef struct DebugConsoleState {
 
     Bool8 Updated;
     Bool8 Visible;
+    Bool8 Loaded;
 
     UIText TextControl;
     UIText EntryControl;
@@ -135,6 +136,7 @@ void DebugConsoleCreate() {
         StatePtr->LineOffset = 0;
         StatePtr->Lines = VectorCreate(char*);
         StatePtr->Visible = false;
+        StatePtr->Loaded = false;
 
         // NOTE: update the text based on number of lines to display and
         // the number of lines offset from the bottom. A UI Text object is 
@@ -144,35 +146,6 @@ void DebugConsoleCreate() {
 
         // Register as a console consumer.
         ConsoleRegisterConsumer(0, DebugConsoleConsumerWrite);
-    }
-}
-
-void DebugConsoleDestroy() {
-    if (StatePtr) {
-        // Unregister event receivers
-        EventUnregister(EVENT_KEY_PRESSED, 0, DebugConsoleOnKey);
-        EventUnregister(EVENT_KEY_RELEASED, 0, DebugConsoleOnKey);
-
-        // Destroy UI text controls (frees renderbuffers and shader instance resources).
-        UITextDestroy(&StatePtr->TextControl);
-        UITextDestroy(&StatePtr->EntryControl);
-
-        // Free individual line strings and destroy the Lines vector.
-        if (StatePtr->Lines) {
-            UInt32 LineCount = VectorSize(StatePtr->Lines);
-            for (UInt32 i = 0; i < LineCount; ++i) {
-                if (StatePtr->Lines[i]) {
-                    UInt32 LineLength = StringLength(StatePtr->Lines[i]);
-                    FMFree(StatePtr->Lines[i], sizeof(char) * (LineLength + 1), MEMORY_TAG_STRING);
-                }
-            }
-            VectorDestroy(StatePtr->Lines);
-            StatePtr->Lines = 0;
-        }
-
-        // Free console state itself and reset pointer.
-        FMFree(StatePtr, sizeof(DebugConsoleState), MEMORY_TAG_GAME);
-        StatePtr = 0;
     }
 }
 
@@ -193,6 +166,7 @@ Bool8 DebugConsoleLoad() {
     // Create another ui text control for rendering typed text.
     if (!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 48, "", &StatePtr->EntryControl)) {
         FLFATAL("Unable to create entry text control for debug console.");
+        UITextDestroy(&StatePtr->TextControl);
         return false;
     }
 
@@ -201,7 +175,47 @@ Bool8 DebugConsoleLoad() {
     EventRegister(EVENT_KEY_PRESSED, 0, DebugConsoleOnKey);
     EventRegister(EVENT_KEY_RELEASED, 0, DebugConsoleOnKey);
 
+    StatePtr->Loaded = true;
+
     return true;
+}
+
+void DebugConsoleUnload() {
+    if (StatePtr) {
+        // Unregister event receivers
+        EventUnregister(EVENT_KEY_PRESSED, 0, DebugConsoleOnKey);
+        EventUnregister(EVENT_KEY_RELEASED, 0, DebugConsoleOnKey);
+
+        // Destroy UI text controls (frees renderbuffers and shader instance resources).
+        UITextDestroy(&StatePtr->TextControl);
+        UITextDestroy(&StatePtr->EntryControl);
+
+        StatePtr->Loaded = false;
+    }
+}
+
+void DebugConsoleDestroy() {
+    if (StatePtr) {
+        if (StatePtr->Loaded) {
+            DebugConsoleUnload();
+        }
+        // Free individual line strings and destroy the Lines vector.
+        if (StatePtr->Lines) {
+            UInt32 LineCount = VectorSize(StatePtr->Lines);
+            for (UInt32 i = 0; i < LineCount; ++i) {
+                if (StatePtr->Lines[i]) {
+                    UInt32 LineLength = StringLength(StatePtr->Lines[i]);
+                    FMFree(StatePtr->Lines[i], sizeof(char) * (LineLength + 1), MEMORY_TAG_STRING);
+                }
+            }
+            VectorDestroy(StatePtr->Lines);
+            StatePtr->Lines = 0;
+        }
+
+        // Free console state itself and reset pointer.
+        FMFree(StatePtr, sizeof(DebugConsoleState), MEMORY_TAG_GAME);
+        StatePtr = 0;
+    }
 }
 
 void DebugConsoleUpdate() {

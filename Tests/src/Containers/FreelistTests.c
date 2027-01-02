@@ -19,7 +19,7 @@ UInt8 FreelistShouldCreateAndDestroy() {
     FreelistCreate(TotalSize, &MemoryRequirement, 0, 0);
 
     // Allocate and create the freelist.
-    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     FreelistCreate(TotalSize, &MemoryRequirement, Block, &List);
 
     // Verify that the memory was assigned.
@@ -31,7 +31,7 @@ UInt8 FreelistShouldCreateAndDestroy() {
     // Destroy and verify that the memory was unassigned.
     FreelistDestroy(&List);
     ExpectShouldBe(0, List.Memory);
-    FMFree(Block, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Block, MemoryRequirement, MEMORY_TAG_ENGINE);
 
     return true;
 }
@@ -45,7 +45,7 @@ UInt8 FreelistShouldAllocateOneAndFreeOne() {
     FreelistCreate(TotalSize, &MemoryRequirement, 0, 0);
 
     // Allocate and create the freelist.
-    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     FreelistCreate(TotalSize, &MemoryRequirement, Block, &List);
 
     // Allocate some space.
@@ -71,7 +71,7 @@ UInt8 FreelistShouldAllocateOneAndFreeOne() {
     // Destroy and verify that the memory was unassigned.
     FreelistDestroy(&List);
     ExpectShouldBe(0, List.Memory);
-    FMFree(Block, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Block, MemoryRequirement, MEMORY_TAG_ENGINE);
 
     return true;
 }
@@ -85,7 +85,7 @@ UInt8 FreelistShouldAllocateOneAndFreeMulti() {
     FreelistCreate(TotalSize, &MemoryRequirement, 0, 0);
 
     // Allocate and create the freelist.
-    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     FreelistCreate(TotalSize, &MemoryRequirement, Block, &List);
 
     // Allocate some space.
@@ -154,7 +154,7 @@ UInt8 FreelistShouldAllocateOneAndFreeMulti() {
     // Destroy and verify that the memory was unassigned.
     FreelistDestroy(&List);
     ExpectShouldBe(0, List.Memory);
-    FMFree(Block, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Block, MemoryRequirement, MEMORY_TAG_ENGINE);
 
     return true;
 }
@@ -168,7 +168,7 @@ UInt8 FreelistShouldAllocateOneAndFreeMultiVaryingSizes() {
     FreelistCreate(TotalSize, &MemoryRequirement, 0, 0);
 
     // Allocate and create the freelist.
-    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     FreelistCreate(TotalSize, &MemoryRequirement, Block, &List);
 
     // Allocate some space.
@@ -238,7 +238,7 @@ UInt8 FreelistShouldAllocateOneAndFreeMultiVaryingSizes() {
     // Destroy and verify that the memory was unassigned.
     FreelistDestroy(&List);
     ExpectShouldBe(0, List.Memory);
-    FMFree(Block, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Block, MemoryRequirement, MEMORY_TAG_ENGINE);
 
     return true;
 }
@@ -252,7 +252,7 @@ UInt8 FreelistShouldAllocateToFullAndFailToAllocateMore() {
     FreelistCreate(TotalSize, &MemoryRequirement, 0, 0);
 
     // Allocate and create the freelist.
-    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     FreelistCreate(TotalSize, &MemoryRequirement, Block, &List);
 
     // Allocate all space.
@@ -280,7 +280,7 @@ UInt8 FreelistShouldAllocateToFullAndFailToAllocateMore() {
     // Destroy and verify that the memory was unassigned.
     FreelistDestroy(&List);
     ExpectShouldBe(0, List.Memory);
-    FMFree(Block, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Block, MemoryRequirement, MEMORY_TAG_ENGINE);
 
     return true;
 }
@@ -349,7 +349,7 @@ UInt8 FreelistMultipleAllocateAndFreeRandom() {
     FreelistCreate(TotalSize, &MemoryRequirement, 0, 0);
 
     // Allocate and create the freelist.
-    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Block = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     FreelistCreate(TotalSize, &MemoryRequirement, Block, &List);
 
     // Verify free space.
@@ -407,7 +407,7 @@ UInt8 FreelistMultipleAllocateAndFreeRandom() {
     // Destroy and verify that the memory was unassigned.
     FreelistDestroy(&List);
     ExpectShouldBe(0, List.Memory);
-    FMFree(Block, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Block, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 

@@ -1,7 +1,7 @@
 /**
- * @file GameInstance.h
+ * @file AppInstance.h
  * @author Blixer12
- * @brief This file contains types to be consumed by the game library.
+ * @brief This file contains types to be consumed by the application library.
  * @version 1.0
  * @date 2026-10-11
  * 
@@ -11,21 +11,21 @@
 
 #pragma once
 
-#include "Core/Application.h"
+#include "Core/Engine.h"
 #include "Memory/LinearAllocator.h"
 
 struct RenderPacket;
 
-typedef struct GameFrameData {
+typedef struct AppFrameData {
     // A vector of world geometries to be rendered this frame.
     GeometryRenderData* WorldGeometries;
-} GameFrameData;
+} AppFrameData;
 
 /**
  * @brief Represents the basic game state in a game.
  * Called for creation by the application.
  */
-typedef struct Game {
+typedef struct Application {
     /** @brief The application configuration. */
     ApplicationConfig AppConfig;
 
@@ -35,14 +35,14 @@ typedef struct Game {
      * @param Instance A pointer to the game instance.
      * @returns True on success; otherwise false.
      */
-    Bool8 (*Boot)(struct Game* Instance);
+    Bool8 (*Boot)(struct Application* Instance);
 
     /** 
      * @brief Function pointer to game's initialize function. 
      * @param Instance A pointer to the game instance.
      * @returns True on success; otherwise false.
      * */
-    Bool8 (*Initialize)(struct Game* Instance);
+    Bool8 (*Initialize)(struct Application* Instance);
 
     /** 
      * @brief Function pointer to game's update function. 
@@ -50,7 +50,7 @@ typedef struct Game {
      * @param DeltaTime The time in seconds since the last frame.
      * @returns True on success; otherwise false.
      * */
-    Bool8 (*Update)(struct Game* Instance, Float32 DeltaTime);
+    Bool8 (*Update)(struct Application* Instance, Float32 DeltaTime);
 
     /** 
      * @brief Function pointer to game's render function. 
@@ -59,7 +59,7 @@ typedef struct Game {
      * @param DeltaTime The time in seconds since the last frame.
      * @returns True on success; otherwise false.
      * */
-    Bool8 (*Render)(struct Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime);
+    Bool8 (*Render)(struct Application* Instance, struct RenderPacket* Packet, Float32 DeltaTime);
 
      /** 
      * @brief Function pointer to handle resizes, if applicable. 
@@ -67,22 +67,22 @@ typedef struct Game {
      * @param Width The width of the window in pixels.
      * @param Height The height of the window in pixels.
      * */
-    void (*OnResize)(struct Game* Instance, UInt32 Width, UInt32 Height);
+    void (*OnResize)(struct Application* Instance, UInt32 Width, UInt32 Height);
 
     /**
      * @brief Shuts down the game, prompting release of resources.
      * @param Instance A pointer to the game instance.
      */
-    void (*Shutdown)(struct Game* Instance);
+    void (*Shutdown)(struct Application* Instance);
 
-    /** @brief Game-specific game state. Created and managed by the game. */
+    /** @brief Application-specific game state. Created and managed by the game. */
     void* State;
 
     /** @brief The required size for the game state */
     UInt64 StateMemoryRequirement;
 
-    /** @brief A block of memory to hold the application state. Created and managed by the engine. */
-    void* ApplicationState;
+    /** @brief A block of memory to hold the engine state. Created and managed by the engine. */
+    void* EngineState;
 
     /** 
      * @brief An allocator used for allocations needing to be made every frame. Contents are wiped
@@ -91,5 +91,5 @@ typedef struct Game {
     LinearAllocator FrameAllocator;
 
     /** @brief Data which is built up, used and discarded every frame. */
-    GameFrameData FrameData;
-} Game;
+    AppFrameData FrameData;
+} Application;

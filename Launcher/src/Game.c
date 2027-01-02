@@ -34,7 +34,7 @@ Bool8 ConfigureRenderViews(ApplicationConfig* Config);
 
 Bool8 GameOnEvent(UInt16 Code, void* Sender, void* Receiver, EventContext Context) {
     (void)Sender;
-    Game* Instance = (Game*)Receiver;
+    Application* Instance = (Application*)Receiver;
     GameState* State = (GameState*)Instance->State;
 
     switch (Code) {
@@ -49,7 +49,7 @@ Bool8 GameOnEvent(UInt16 Code, void* Sender, void* Receiver, EventContext Contex
 
 Bool8 GameOnDebugEvent(UInt16 Code, void* Sender, void* Receiver, EventContext Data) {
     (void)Sender;
-    Game* Instance = (Game*)Receiver;
+    Application* Instance = (Application*)Receiver;
     GameState* State = (GameState*)Instance->State;
 
     if (Code == EVENT_DEBUG0) {
@@ -129,7 +129,7 @@ Bool8 GameOnKey(UInt16 Code, void* Sender, void* Receiver, EventContext Context)
     return false;
 }
 
-Bool8 GameBoot(struct Game *Instance) {
+Bool8 GameBoot(struct Application *Instance) {
     FLINFO("Booting Launcher");
 
     DebugConsoleCreate();
@@ -177,7 +177,7 @@ Bool8 GameBoot(struct Game *Instance) {
     return true;
 }
 
-Bool8 GameInitialize(Game* Instance) {
+Bool8 GameInitialize(Application* Instance) {
     FLDEBUG("GameInitialized() called!");
 
     DebugConsoleLoad();
@@ -196,11 +196,11 @@ Bool8 GameInitialize(Game* Instance) {
     // Move debug text to bottom of screen
     UITextSetPosition(&State->TestText, Vec3Create(20, State->Height - 164, 0));
 
-    if (!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 48, "Hello!\nこんにちは、", &State->TestSysText)) {
+    if (!UITextCreate(UI_TEXT_TYPE_SYSTEM, "Noto Sans CJK JP", 48, "Hello!\nこんにちは!", &State->TestSysText)) {
         FLERROR("Failed to load basic UI system text.");
         return false;
     }
-    UITextSetPosition(&State->TestSysText, Vec3Create(500, 550, 0));
+    UITextSetPosition(&State->TestSysText, Vec3Create(20, State->Height - 256, 0));
 
     // Skybox
     if (!SkyboxCreate("BlueSky", &State->Skybox)) {
@@ -321,7 +321,7 @@ Bool8 GameInitialize(Game* Instance) {
     // Move it and rotate it some
     // Quaternion Rotation = QuaternionFromAxisAngle((Vec3){.x = 0, .y = 0, .z = 1}, DegreesToRadians(-45.0f), false);
     // TransformTranslateRotate(&State->UIMeshes[0].Transform, (Vec3){.x = 5, .y = 5, .z = 0}, Rotation);
-    TransformTranslate(&State->UIMeshes[0].Transform, (Vec3){.x = 650, .y = 20, .z = 0});
+    TransformSetPosition(&State->UIMeshes[0].Transform, (Vec3){.x = (State->Width - 128) * 0.5f, .y = 20, .z = 0});
 
     // State->TestGeometry = GeometrySystemGetDefault();
     // TODO: end temp
@@ -338,7 +338,7 @@ Bool8 GameInitialize(Game* Instance) {
     EventRegister(EVENT_KEY_PRESSED, Instance, GameOnKey);
     EventRegister(EVENT_KEY_RELEASED, Instance, GameOnKey);
 
-    FMZeroMemory(&Instance->FrameData, sizeof(GameFrameData));
+    FMZeroMemory(&Instance->FrameData, sizeof(AppFrameData));
 
     FMZeroMemory(&State->UpdateClock, sizeof(Clock));
     FMZeroMemory(&State->RenderClock, sizeof(Clock));
@@ -346,7 +346,7 @@ Bool8 GameInitialize(Game* Instance) {
     return true;
 }
 
-void GameShutdown(Game* Instance) {
+void GameShutdown(Application* Instance) {
     GameState* State = (GameState*)Instance->State;
 
     // TODO: Temp
@@ -364,6 +364,7 @@ void GameShutdown(Game* Instance) {
     EventUnregister(EVENT_KEY_PRESSED, Instance, GameOnKey);
     EventUnregister(EVENT_KEY_RELEASED, Instance, GameOnKey);
 
+    // Seperate methods because one might want to unload the text and events, but not the entire Debug Console
     DebugConsoleDestroy();
 }
 
@@ -375,7 +376,7 @@ static Float32 WrapDegrees180(Float32 Degrees) {
     return Wrapped - 180.0f;
 }
 
-Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
+Bool8 GameUpdate(Application* Instance, Float32 DeltaTime) {
     // Ensure this is cleaned up to avoid leaking memory.
     // TODO: Need a version of this that uses the frame allocator.
     if (Instance->FrameData.WorldGeometries) {
@@ -387,7 +388,7 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
     LinearAllocatorFreeAll(&Instance->FrameAllocator);
 
     // Clear frame data
-    FMZeroMemory(&Instance->FrameData, sizeof(GameFrameData));
+    FMZeroMemory(&Instance->FrameData, sizeof(AppFrameData));
 
     GameState* State = (GameState*)Instance->State;
 
@@ -500,13 +501,20 @@ Bool8 GameUpdate(Game* Instance, Float32 DeltaTime) {
     }
 
     char* VSyncText = CrystalFlagEnabled(CRYSTAL_CONFIG_FLAG_VSYNC_ENABLED_BIT) ? "Yes" : "No";
+    char HoveredText[32];
+    if (State->HoveredObjectID == InvalidID) {
+        StringFormat(HoveredText, "None");
+    } else {
+        StringFormat(HoveredText, "%u", State->HoveredObjectID);
+    }
+
     char TextBuffer[2048];
     StringFormat(
         TextBuffer,
         "\
 FPS: %5.1f(%4.1fms) Position: [%7.3f %7.3f %7.3f] Rotation: [%7.3f, %7.3f, %7.3f]\n\
 Update: %8.3fus, Render: %8.3fus Mouse: (%-5d, %-5d) L=%s R=%s NDC: (%.6f, %.6f)\n\
-VSync: %s Drawn: %-5u Hovered: %s%u",
+VSync: %s Drawn: %-5u Hovered: %s",
         FPS,
         FrameTime,
         Position.x, Position.y, Position.z,
@@ -520,8 +528,7 @@ VSync: %s Drawn: %-5u Hovered: %s%u",
         MouseYNDC,
         VSyncText,
         DrawCount,
-        State->HoveredObjectID == InvalidID ? "None" : "",
-        State->HoveredObjectID == InvalidID ? '\0' : State->HoveredObjectID);
+        HoveredText);
     UITextSetText(&State->TestText, TextBuffer);
 
     DebugConsoleUpdate();
@@ -532,7 +539,7 @@ VSync: %s Drawn: %-5u Hovered: %s%u",
     return true;
 }
 
-Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime) {
+Bool8 GameRender(Application* Instance, struct RenderPacket* Packet, Float32 DeltaTime) {
     (void)DeltaTime;
     GameState* State = (GameState*)Instance->State;
 
@@ -618,7 +625,7 @@ Bool8 GameRender(Game* Instance, struct RenderPacket* Packet, Float32 DeltaTime)
     return true;
 }
 
-void GameOnResize(Game* Instance, UInt32 Width, UInt32 Height) {
+void GameOnResize(Application* Instance, UInt32 Width, UInt32 Height) {
     GameState* State = (GameState*)Instance->State;
 
     State->Width = Width;
@@ -627,6 +634,8 @@ void GameOnResize(Game* Instance, UInt32 Width, UInt32 Height) {
     // TODO: temp
     // Move debug text to new bottom of screen.
     UITextSetPosition(&State->TestText, Vec3Create(20, State->Height - 164, 0));
+    UITextSetPosition(&State->TestSysText, Vec3Create(20, State->Height - 256, 0));
+    TransformSetPosition(&State->UIMeshes[0].Transform, (Vec3){.x = (State->Width - 128) * 0.5f, .y = 20, .z = 0});
     // TODO: end temp
 }
 

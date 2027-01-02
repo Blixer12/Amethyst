@@ -16,7 +16,7 @@ static MetricsState* StatePtr = 0;
 
 void MetricsInitialize() {
     if (!StatePtr) {
-        StatePtr = FMAllocate(sizeof(MetricsState), MEMORY_TAG_APPLICATION);
+        StatePtr = FMAllocate(sizeof(MetricsState), MEMORY_TAG_ENGINE);
     }
 }
 

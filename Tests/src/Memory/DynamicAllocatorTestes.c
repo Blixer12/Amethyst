@@ -15,7 +15,7 @@ UInt8 DynamicAllocatorShouldCreateAndDestroy() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(1024, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -25,7 +25,7 @@ UInt8 DynamicAllocatorShouldCreateAndDestroy() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -41,7 +41,7 @@ UInt8 DynamicAllocatorSingleAllocationAllSpace() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -66,7 +66,7 @@ UInt8 DynamicAllocatorSingleAllocationAllSpace() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -85,7 +85,7 @@ UInt8 DynamicAllocatorMultiAllocationAllSpace() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -140,7 +140,7 @@ UInt8 DynamicAllocatorMultiAllocationAllSpace() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -159,7 +159,7 @@ UInt8 DynamicAllocatorMultiAllocationOverAllocate() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -202,7 +202,7 @@ UInt8 DynamicAllocatorMultiAllocationOverAllocate() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -221,7 +221,7 @@ UInt8 DynamicAllocatorMultiAllocationMostSpaceRequestTooBig() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -264,7 +264,7 @@ UInt8 DynamicAllocatorMultiAllocationMostSpaceRequestTooBig() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -280,7 +280,7 @@ UInt8 DynamicAllocatorSingleAllocAligned() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -313,7 +313,7 @@ UInt8 DynamicAllocatorSingleAllocAligned() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -347,7 +347,7 @@ UInt8 DynamicAllocatorMultipleAllocAlignedDifferentAlignments() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -495,7 +495,7 @@ UInt8 DynamicAllocatorMultipleAllocAlignedDifferentAlignments() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -563,7 +563,7 @@ UInt8 DynamicAllocatorMultipleAllocAlignedDifferentAlignmentsRandom() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -600,7 +600,7 @@ UInt8 DynamicAllocatorMultipleAllocAlignedDifferentAlignmentsRandom() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 
@@ -631,7 +631,7 @@ UInt8 DynamicAllocatorMultipleAllocAndFreeAlignedDifferentAlignmentsRandom() {
     ExpectToBeTrue(Result);
 
     // Actually create the allocator.
-    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_APPLICATION);
+    void* Memory = FMAllocate(MemoryRequirement, MEMORY_TAG_ENGINE);
     Result = DynamicAllocatorCreate(TotalAllocatorSize, &MemoryRequirement, Memory, &Alloc);
     ExpectToBeTrue(Result);
     ExpectShouldNotBe(0, Alloc.Memory);
@@ -685,7 +685,7 @@ UInt8 DynamicAllocatorMultipleAllocAndFreeAlignedDifferentAlignmentsRandom() {
     // Destroy the allocator.
     DynamicAllocatorDestroy(&Alloc);
     ExpectShouldBe(0, Alloc.Memory);
-    FMFree(Memory, MemoryRequirement, MEMORY_TAG_APPLICATION);
+    FMFree(Memory, MemoryRequirement, MEMORY_TAG_ENGINE);
     return true;
 }
 

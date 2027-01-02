@@ -22,7 +22,7 @@ static const char* MemoryTagStrings[MEMORY_TAG_MAX_TAGS] = {
     "RING_QUEUE      ",
     "BST             ",
     "STRING          ",
-    "APPLICATION     ",
+    "ENGINE          ",
     "JOB             ",
     "TEXTURE         ",
     "SHADER          ",
